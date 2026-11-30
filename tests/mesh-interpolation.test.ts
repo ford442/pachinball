@@ -182,6 +182,19 @@ describe('MeshInterpolationSystem pre-step snapshot', () => {
     system.dispose()
   })
 
+  it('pins #523: a teleport with no snap blends from the stale pre-step pose', async () => {
+    const { MeshInterpolationSystem } = await import('../src/game/physics/mesh-interpolation')
+    const system = new MeshInterpolationSystem()
+    const { state, drawn, bound } = setup()
+
+    system.capturePreStep(bound) // pre-step pose x = 0
+    state.x = 50 // the ball is teleported inside the tick
+    system.syncMeshes(0.5, bound)
+
+    expect(drawn).toEqual([25])
+    system.dispose()
+  })
+
   it('writes the interpolated body position into the caller-owned vector without allocating', async () => {
     const { MeshInterpolationSystem } = await import('../src/game/physics/mesh-interpolation')
     const { Vector3 } = await import('@babylonjs/core')
