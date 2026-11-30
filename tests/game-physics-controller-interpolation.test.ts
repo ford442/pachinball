@@ -280,4 +280,54 @@ describe('GamePhysicsController mesh interpolation', () => {
     const controller = new GamePhysicsController(host)
     expect(controller.getBallPosition(new Vector3())).toBeNull()
   })
+
+  it('#523: after a pose snap getBallPosition returns the teleported pose at any alpha', () => {
+    const { body, state } = makeBody({ position: { x: 0, y: 0, z: 0 } })
+    const mesh: BindingMesh = { position: new Vector3(), rotationQuaternion: new Quaternion() }
+    const { host } = makeHost({ bindings: [{ rigidBody: body, mesh }], ballBody: body })
+    const controller = new GamePhysicsController(host)
+    const internals = controller as unknown as {
+      capturePreStep: () => void
+      syncMeshes: (alpha: number) => void
+      frame: { alpha: number }
+    }
+
+    internals.syncMeshes(1)
+    internals.capturePreStep() // pose before the tick: x = 0
+    state.position = { x: 3, y: 0, z: 30 } // teleported inside the tick
+    controller.requestPoseSnap(body as never)
+
+    const out = new Vector3()
+    for (const alpha of [0, 0.1, 0.5, 0.9]) {
+      internals.frame.alpha = alpha
+      controller.getBallPosition(out)
+      expect(out.x).toBe(3)
+      expect(out.z).toBe(30)
+      internals.syncMeshes(alpha)
+      expect(mesh.position.z).toBe(30)
+    }
+  })
+
+  it('blends rotation along the short arc across the quaternion double cover', () => {
+    const { body, state } = makeBody()
+    const mesh: BindingMesh = { position: new Vector3(), rotationQuaternion: new Quaternion() }
+    const { host } = makeHost({ bindings: [{ rigidBody: body, mesh }] })
+    const controller = new GamePhysicsController(host)
+    const internals = controller as unknown as { capturePreStep: () => void; syncMeshes: (alpha: number) => void }
+
+    internals.syncMeshes(1)
+    internals.capturePreStep() // identity
+    // A 20° yaw written as -q: the same orientation, opposite hemisphere.
+    const half = (20 * Math.PI) / 180 / 2
+    state.rotation = { x: 0, y: -Math.sin(half), z: 0, w: -Math.cos(half) }
+    internals.syncMeshes(0.5)
+
+    // Halfway is a 10° yaw (up to sign), never the long way round. The test mock's slerp is an
+    // unnormalised lerp, so normalise first (without the sign guard it collapses towards zero).
+    const q = mesh.rotationQuaternion!
+    const len = Math.hypot(q.x, q.y, q.z, q.w)
+    expect(len).toBeGreaterThan(0.9)
+    const angle = 2 * Math.acos(Math.min(1, Math.abs(q.w) / len))
+    expect(angle).toBeCloseTo((10 * Math.PI) / 180, 4)
+  })
 })

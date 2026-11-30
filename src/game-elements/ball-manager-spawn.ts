@@ -139,6 +139,7 @@ export function resetBall(host: BallManagerHost): void {
     host.ballBody!.setAngvel(new host.rapier.Vector3(0, 0, 0), true)
     // Gentle pop on reset so player notices the ball reappearing in the lane
     host.ballBody!.applyImpulse(new host.rapier.Vector3(0, 0, 2.5), true)
+    host.view?.teleported?.(host.ballBody!)
   }
 
   host.view?.applyCampaignRewards()

@@ -257,6 +257,25 @@ describe('AdventureMode.switchToTrack', () => {
     expect(activeBodies.size).toBe(bodyCountAfterStart)
   })
 
+  it('requests a pose snap on start, track switch and respawn (#523)', async () => {
+    const { mode } = makeMode()
+    const snap = vi.fn()
+    mode.setPoseSnapRequester(snap)
+    const ball = { setLinvel: vi.fn(), setAngvel: vi.fn(), setTranslation: vi.fn(), collider: vi.fn(() => null) }
+    const mockCamera = new (hoisted.MockArcRotateCamera as unknown as new () => unknown)()
+
+    await mode.start(ball as never, mockCamera as never, undefined, AdventureTrackType.NEON_HELIX)
+    expect(snap).toHaveBeenCalledTimes(1)
+    expect(snap).toHaveBeenLastCalledWith(ball)
+
+    await mode.switchToTrack(AdventureTrackType.CYBER_CORE) // teleportActiveBallsToStart
+    expect(snap).toHaveBeenCalledTimes(2)
+    expect(snap).toHaveBeenLastCalledWith(ball)
+
+    mode.respawnBallAtStart(ball as never) // drain respawn / fallen-ball recovery
+    expect(snap).toHaveBeenCalledTimes(3)
+  })
+
   it('records teardown instrumentation with zero lingering bodies', async () => {
     const { mode } = makeMode()
     const mockBallBody = { setLinvel: vi.fn(), setAngvel: vi.fn(), setTranslation: vi.fn(), collider: vi.fn(() => null) }

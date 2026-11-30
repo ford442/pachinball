@@ -524,6 +524,7 @@ export class Game
     void this.prismCoreFeeder.loadInsertGltf(this.qualityTier)
     this.gaussCannon = new GaussCannonFeeder(this.scene, this.physics.getWorld(), this.physics.getPhysicsApi(), GameConfig.gaussCannon)
     this.quantumTunnel = new QuantumTunnelFeeder(this.scene, this.physics.getWorld(), this.physics.getPhysicsApi(), GameConfig.quantumTunnel)
+    this.quantumTunnel.setPoseSnapRequester((body) => this.physicsController?.requestPoseSnap(body))
   }
 
   /** Wire feeder callbacks after AdventureManager is ready (postInitManagers). */

@@ -109,9 +109,15 @@ export class BallPresentation implements BallView, TrailEffectsHost {
     readonly scene: Scene,
     /** Shared with `GameObjects` (mesh interpolation walks one list). */
     readonly bindings: PhysicsBinding[],
+    /** Snaps a teleported body's interpolated pose (`GamePhysicsController.requestPoseSnap`). */
+    private readonly requestPoseSnap: ((body: PhysicsBody) => void) | null = null,
   ) {
     this.matLib = getMaterialLibrary(scene)
     this.trailMaterialPool = new TrailMaterialPool(scene)
+  }
+
+  teleported(body: PhysicsBody): void {
+    this.requestPoseSnap?.(body)
   }
 
   /** The ball manager this view draws (set once by `BallManager`'s constructor). */

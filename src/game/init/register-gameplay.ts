@@ -13,10 +13,13 @@ import { GameObjects } from '../../objects'
 import { AdventureMode } from '../../adventure'
 import type { Game } from '../../game'
 import type { InitContext } from './init-context'
+import type { PhysicsBody } from '../../core/physics-api'
 
 export function registerGameplay(game: Game, { scene, world, rapier }: InitContext): void {
   game.gameObjects = new GameObjects(scene, world, rapier, GameConfig)
-  game.ballManager = new BallManager(world, rapier, new BallPresentation(scene, game.gameObjects.getBindings()))
+  // Teleports snap the interpolated pose (#523); the controller is resolved at call time.
+  const requestPoseSnap = (body: PhysicsBody): void => game.physicsController?.requestPoseSnap(body)
+  game.ballManager = new BallManager(world, rapier, new BallPresentation(scene, game.gameObjects.getBindings(), requestPoseSnap))
   game.ballManager.setOnGoldBallCollected((type, points) => {
     console.log(`[Game] Gold ball collected: ${type}, points: ${points}`)
   })
@@ -27,6 +30,7 @@ export function registerGameplay(game: Game, { scene, world, rapier }: InitConte
   }
   game.adventureMode = new AdventureMode(scene, world, rapier)
   game.adventureMode.setAccessibilityConfig(game.accessibility)
+  game.adventureMode.setPoseSnapRequester(requestPoseSnap)
 
   game.setupFeederEventHandlers()
 }
