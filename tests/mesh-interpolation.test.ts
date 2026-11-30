@@ -182,16 +182,17 @@ describe('MeshInterpolationSystem pre-step snapshot', () => {
     system.dispose()
   })
 
-  it('pins #523: a teleport with no snap blends from the stale pre-step pose', async () => {
+  it('#523: a snapped teleport draws the live pose, not a blend from the old one', async () => {
     const { MeshInterpolationSystem } = await import('../src/game/physics/mesh-interpolation')
     const system = new MeshInterpolationSystem()
-    const { state, drawn, bound } = setup()
+    const { state, body, drawn, bound } = setup()
 
     system.capturePreStep(bound) // pre-step pose x = 0
     state.x = 50 // the ball is teleported inside the tick
+    system.requestSnap(body as never)
     system.syncMeshes(0.5, bound)
 
-    expect(drawn).toEqual([25])
+    expect(drawn).toEqual([50])
     system.dispose()
   })
 
@@ -209,6 +210,94 @@ describe('MeshInterpolationSystem pre-step snapshot', () => {
 
     expect(result).toBe(out)
     expect(out.x).toBe(5)
+    system.dispose()
+  })
+
+  it('a teleport between ticks also draws the live pose, and blending resumes from there', async () => {
+    const { MeshInterpolationSystem } = await import('../src/game/physics/mesh-interpolation')
+    const system = new MeshInterpolationSystem()
+    const { state, body, drawn, bound } = setup()
+
+    system.capturePreStep(bound)
+    state.x = 10
+    system.syncMeshes(0.5, bound) // 5
+    state.x = 40 // async loader teleports between ticks
+    system.requestSnap(body as never)
+    system.syncMeshes(0.6, bound) // 40, not 0 → 40
+    system.capturePreStep(bound) // next tick starts at 40
+    state.x = 42
+    system.syncMeshes(0.5, bound) // 41
+
+    expect(drawn).toEqual([5, 40, 41])
+    system.dispose()
+  })
+
+  it('first sight still draws the live pose, and a snap of an unseen body is a no-op', async () => {
+    const { MeshInterpolationSystem } = await import('../src/game/physics/mesh-interpolation')
+    const system = new MeshInterpolationSystem()
+    const { state, body, drawn, bound } = setup()
+
+    state.x = 7
+    system.requestSnap(body as never)
+    system.syncMeshes(0.3, bound)
+
+    expect(drawn).toEqual([7])
+    system.dispose()
+  })
+
+  it('snapping allocates nothing after warm-up', async () => {
+    const { MeshInterpolationSystem } = await import('../src/game/physics/mesh-interpolation')
+    const { Vector3, Quaternion } = await import('@babylonjs/core')
+    const system = new MeshInterpolationSystem()
+    const { state, body, bound } = setup()
+
+    system.capturePreStep(bound)
+    system.requestSnap(body as never) // warm the queue array
+    system.syncMeshes(0.5, bound)
+
+    const vClone = vi.spyOn(Vector3.prototype, 'clone')
+    const qClone = vi.spyOn(Quaternion.prototype, 'clone')
+    for (let i = 0; i < 10; i++) {
+      state.x = i
+      system.requestSnap(body as never)
+      system.snapBody(body as never)
+      system.syncMeshes(0.5, bound)
+    }
+    expect(vClone).not.toHaveBeenCalled()
+    expect(qClone).not.toHaveBeenCalled()
+    system.dispose()
+  })
+
+  it('blends rotation along the short arc when the stored and live quaternions are in opposite hemispheres', async () => {
+    const { MeshInterpolationSystem } = await import('../src/game/physics/mesh-interpolation')
+    const { Quaternion } = await import('@babylonjs/core')
+    const system = new MeshInterpolationSystem()
+    const rot = { x: 0, y: 0, z: 0, w: 1 }
+    const body = {
+      isValid: () => true,
+      isFixed: () => false,
+      translation: () => ({ x: 0, y: 0, z: 0 }),
+      rotation: () => rot,
+      isSleeping: () => false,
+    }
+    const mesh = {
+      isDisposed: () => false,
+      parent: null,
+      position: { copyFrom: vi.fn() },
+      rotationQuaternion: { copyFrom: vi.fn() },
+      scaling: { set: vi.fn(), x: 1, y: 1, z: 1 },
+    }
+    const bound = [{ rigidBody: body as never, mesh: mesh as never }]
+    const slerp = vi.spyOn(Quaternion, 'SlerpToRef')
+
+    system.capturePreStep(bound) // stored (0, 0, 0, 1)
+    Object.assign(rot, { x: 0, y: 0.1, z: 0, w: -0.995 }) // same orientation family, other hemisphere
+    system.syncMeshes(0.5, bound)
+
+    const [from, to] = slerp.mock.calls[0]! as unknown[] as [{ w: number }, { x: number; y: number; z: number; w: number }]
+    expect(from.w).toBe(1)
+    expect(to.w).toBeCloseTo(0.995)
+    expect(to.y).toBeCloseTo(-0.1)
     system.dispose()
   })
 })

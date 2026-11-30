@@ -51,6 +51,16 @@ describe('QuantumTunnelFeeder', () => {
     expect(feeder.getState()).toBe(QuantumTunnelState.IDLE)
   })
 
+  it('requests a pose snap for the ball it teleports to the output portal (#523)', () => {
+    const snap = vi.fn()
+    feeder.setPoseSnapRequester(snap)
+    const input = FEEDER_TUNABLES['quantum-tunnel'].inputPosition
+    const ball = createMockBall({ x: input.x, y: input.y, z: input.z })
+    for (let i = 0; i < 200; i++) feeder.update(1 / 60, [ball as never])
+    expect(snap).toHaveBeenCalledTimes(1)
+    expect(snap).toHaveBeenCalledWith(ball)
+  })
+
   it('ejects with +X impulse toward center from left output wall', () => {
     const input = FEEDER_TUNABLES['quantum-tunnel'].inputPosition
     const ball = createMockBall({ x: input.x, y: input.y, z: input.z })

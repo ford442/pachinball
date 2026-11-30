@@ -581,6 +581,35 @@ describe('BallManager', () => {
       expect(impulseArg.z).toBeGreaterThan(0)
     })
 
+    it('requests a pose snap for the reused ball, so it is drawn in the lane at once (#523)', () => {
+      const snap = vi.fn()
+      const manager = new BallManager(
+        makeFakeWorld() as never,
+        makeFakeRapier() as never,
+        new BallPresentation({} as never, [], snap),
+      )
+      const fakeBody = makeFakeBody()
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ;(manager as any).ballBodies = [fakeBody]
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ;(manager as any).ballBody = fakeBody
+
+      manager.resetBall()
+
+      expect(snap).toHaveBeenCalledTimes(1)
+      expect(snap).toHaveBeenCalledWith(fakeBody)
+      // Snapped after the teleport, so the stored pose is the lane's.
+      const order = (fakeBody.setTranslation as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0]!
+      expect(snap.mock.invocationCallOrder[0]!).toBeGreaterThan(order)
+    })
+
+    it('a brand-new ball needs no snap (first sight draws its live pose)', () => {
+      const snap = vi.fn()
+      const manager = new BallManager(makeFakeWorld() as never, makeFakeRapier() as never, new BallPresentation({} as never, [], snap))
+      manager.resetBall()
+      expect(snap).not.toHaveBeenCalled()
+    })
+
     it('creates a new ball when none exists', () => {
       const manager = makeManager()
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

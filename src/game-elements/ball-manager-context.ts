@@ -43,6 +43,11 @@ export interface BallView {
   spawnEffect(position: Vec3Like, type: BallType, swarmBurst: boolean): void
   /** Gold ball spawn chime. */
   goldBallSpawned(type: BallType): void
+  /**
+   * An existing ball was teleported (reset to the lane): draw it at its new pose from the next
+   * frame instead of blending from the old one (#523). Presentation only.
+   */
+  teleported?(body: PhysicsBody): void
   /** Equipped campaign skin, applied whenever the ball is reset. */
   applyCampaignRewards(): void
 }

@@ -34,6 +34,12 @@ export class QuantumTunnelFeeder {
   /** Each portal's event-horizon disc (its first child), looked up once instead of per frame. */
   private readonly discByPortal = new Map<Mesh, Mesh>()
   private inputSensor: PhysicsBody | null = null
+  /** `GamePhysicsController.requestPoseSnap`: the ejected ball is drawn at the exit, not blended there (#523). */
+  private requestPoseSnap: ((body: PhysicsBody) => void) | null = null
+
+  setPoseSnapRequester(fn: ((body: PhysicsBody) => void) | null): void {
+    this.requestPoseSnap = fn
+  }
 
   private state: QuantumTunnelState = QuantumTunnelState.IDLE
   private stateTimer: number = 0
@@ -261,6 +267,7 @@ export class QuantumTunnelFeeder {
 
     // 1. Move to Output
     this.capturedBall.setTranslation({ x: outPos.x, y: outPos.y, z: outPos.z }, true)
+    this.requestPoseSnap?.(this.capturedBall)
 
     // 2. Apply Impulse (Towards Center)
     // Center is roughly 0,0,0. Left Wall is -11.5. Impulse +X.

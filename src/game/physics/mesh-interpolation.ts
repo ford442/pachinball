@@ -23,6 +23,13 @@ interface StoredPose {
  * `lerp(stored, current, alpha)` with a growing alpha, so the mesh keeps moving
  * between steps instead of freezing and then popping backward. A frame that runs
  * several ticks ends with the pose before the last one.
+ *
+ * A teleport of an existing body (ball reset, adventure respawn, tunnel eject) must not blend
+ * from the pose before it: the teleport site calls `requestSnap(body)` (through a narrow
+ * `requestPoseSnap` callback, so `game-elements` never imports this module), and the queue is
+ * drained before the next blend or interpolated read, making the stored pose the live one.
+ * Adventure movers (`kinematicBindings`) and the plunger rod are not bound here: they draw at
+ * tick rate.
  */
 export class MeshInterpolationSystem {
   private readonly prevPoses: Map<PhysicsBody, StoredPose> = new Map()
@@ -40,6 +47,44 @@ export class MeshInterpolationSystem {
   private readonly scratchInterpPos = new Vector3()
   private readonly scratchInterpRot = new Quaternion()
   private readonly scratchScale = new Vector3(1, 1, 1)
+  /** Bodies teleported since the last drain; reused, so a request allocates nothing after warm-up. */
+  private readonly pendingSnaps: PhysicsBody[] = []
+
+  /**
+   * Queue `body` for a pose snap: the next `syncMeshes` (or interpolated read) draws it at its live
+   * pose instead of blending from the pose before the teleport. Safe to call inside a tick or
+   * between ticks (async loaders).
+   */
+  requestSnap(body: PhysicsBody): void {
+    if (!this.pendingSnaps.includes(body)) this.pendingSnaps.push(body)
+  }
+
+  /**
+   * Make `body`'s stored pose its live one, read through the same `readPose` path `syncMeshes`
+   * uses. A body with no stored pose is left to the first-sight path; one whose live pose is
+   * not drawable loses its history and restarts from its next valid pose.
+   */
+  snapBody(body: PhysicsBody): void {
+    const stored = this.prevPoses.get(body)
+    if (!stored) return
+    if (typeof body.isValid === 'function' && !body.isValid()) {
+      this.prevPoses.delete(body)
+      return
+    }
+    if (!this.readPose(body)) {
+      this.prevPoses.delete(body)
+      return
+    }
+    stored.pos.copyFrom(this.scratchCurrPos)
+    stored.rot.copyFrom(this.scratchCurrRot)
+  }
+
+  private drainSnaps(): void {
+    const pending = this.pendingSnaps
+    if (pending.length === 0) return
+    for (let i = 0; i < pending.length; i++) this.snapBody(pending[i]!)
+    pending.length = 0
+  }
 
   /**
    * Snapshot every dynamic bound body's current pose as "the pose before this tick". Called
@@ -65,6 +110,7 @@ export class MeshInterpolationSystem {
    * Falls back to the live position for a body that is asleep, unknown, or not interpolated.
    */
   getInterpolatedPosition(body: PhysicsBody, alpha: number, out: Vector3): Vector3 {
+    this.drainSnaps()
     const t = body.translation()
     const stored = this.prevPoses.get(body)
     if (!stored || alpha >= 1 || body.isSleeping()) return out.set(t.x, t.y, t.z)
@@ -80,6 +126,7 @@ export class MeshInterpolationSystem {
    * (MENU, before the first tick), so the next blend does not start from a stale pose.
    */
   syncMeshes(alpha: number, bindings: InterpolationBinding[], snap = false): void {
+    this.drainSnaps()
     const pass = ++this.syncPass
 
     for (const binding of bindings) {
@@ -97,6 +144,11 @@ export class MeshInterpolationSystem {
 
       if (!snap && alpha < 1 && !body.isSleeping()) {
         const interpPos = Vector3.LerpToRef(prev.pos, this.scratchCurrPos, alpha, this.scratchInterpPos)
+        // q and -q are the same rotation: blend along the short arc (Babylon's slerp also checks).
+        const c = this.scratchCurrRot
+        if (prev.rot.x * c.x + prev.rot.y * c.y + prev.rot.z * c.z + prev.rot.w * c.w < 0) {
+          c.set(-c.x, -c.y, -c.z, -c.w)
+        }
         Quaternion.SlerpToRef(prev.rot, this.scratchCurrRot, alpha, this.scratchInterpRot)
         this.applyBindingPose(mesh, interpPos, this.scratchInterpRot)
       } else {
@@ -165,5 +217,6 @@ export class MeshInterpolationSystem {
 
   dispose(): void {
     this.prevPoses.clear()
+    this.pendingSnaps.length = 0
   }
 }

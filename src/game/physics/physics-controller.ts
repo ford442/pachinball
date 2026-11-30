@@ -47,6 +47,14 @@ export class GamePhysicsController extends SimPhysicsController {
     this.meshInterpolation.syncMeshes(alpha, this.host.gameObjects?.getBindings() || [], snap)
   }
 
+  /**
+   * A body was teleported (ball reset, respawn, tunnel eject): its mesh is drawn at the new pose
+   * from the next frame instead of blending from the old one. Presentation only; the sim is untouched.
+   */
+  requestPoseSnap(body: PhysicsBody): void {
+    this.meshInterpolation.requestSnap(body)
+  }
+
   /** Put the ghost ball where the primary ball is drawn this frame (after the mesh sync, same blend). */
   protected override placeGhost(): void {
     const ghost = this.host.ghostBallRenderer

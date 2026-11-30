@@ -33,6 +33,8 @@ export { AdventureTrackType }
 export class AdventureMode extends AdventurePortalMixin {
   /** Current zone/track type for zone transition detection */
   private currentZone: AdventureTrackType | null = null
+  /** `GamePhysicsController.requestPoseSnap`, or null headless / in tests. */
+  private requestPoseSnap: ((body: PhysicsBody) => void) | null = null
   /** Previous zone for transition intensity calculation */
   private previousZone: AdventureTrackType | null = null
 
@@ -252,6 +254,7 @@ export class AdventureMode extends AdventurePortalMixin {
     ballBody.setLinvel({ x: 0, y: 0, z: 0 }, true)
     ballBody.setAngvel({ x: 0, y: 0, z: 0 }, true)
     ballBody.setTranslation({ x: this.currentStartPos.x, y: this.currentStartPos.y, z: this.currentStartPos.z }, true)
+    this.requestPoseSnap?.(ballBody)
 
     // Store original camera to restore later
     this.tableCamera = currentCamera
@@ -514,6 +517,12 @@ export class AdventureMode extends AdventurePortalMixin {
       y: this.currentStartPos.y,
       z: this.currentStartPos.z,
     }, true)
+    this.requestPoseSnap?.(ballBody)
+  }
+
+  /** Presentation hook: a teleported ball's mesh is drawn at its new pose, not blended to it (#523). */
+  setPoseSnapRequester(fn: ((body: PhysicsBody) => void) | null): void {
+    this.requestPoseSnap = fn
   }
 
   private recoverFallenBalls(ballBodies: PhysicsBody[]): void {
