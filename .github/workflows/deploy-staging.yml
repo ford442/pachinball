@@ -168,7 +168,7 @@ jobs:
           npx playwright test --config=playwright.production.config.ts
           --project=chromium --project=mobile-chrome
 
-      - name: Visual audit (staging URL)
+      - name: 'Visual audit (staging URL)'
         if: env.DRY_RUN != 'true'
         env:
           BASE_URL: ${{ vars.STAGING_URL }}
