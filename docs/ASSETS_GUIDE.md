@@ -326,7 +326,7 @@ production uses the CDN unless `VITE_ASSET_URL` overrides):
 | REACH | `reach.mp4` | `reach.png` |
 | FEVER | `fever.mp4` | `fever.png` |
 | JACKPOT | `jackpot.mp4` | `jackpot.png` |
-| ADVENTURE | `adventure.mp4` | `adventure.png` |
+| ADVENTURE | none shipped (`''`: shader background only; a machine descriptor may name one) | none shipped |
 
 **Nexus character pack** (`characterLayer`): `public/backbox/nexus/{idle,reach,fever,jackpot}.png`
 

@@ -190,8 +190,11 @@ export const GameConfig = {
     get reachVideoPath(): string {
       return resolveBackboxAssetPath('reach', 'mp4')
     },
+    // No adventure clip or poster is shipped (public/backbox has none): '' keeps the shader background and
+    // asks the host for nothing, instead of one 404 per visit (the host answers it with a redirect off-site, #577).
+    // A machine descriptor can still name its own (machine-backbox.ts).
     get adventureVideoPath(): string {
-      return resolveBackboxAssetPath('adventure', 'mp4')
+      return ''
     },
 
     // State-specific image fallbacks
@@ -205,7 +208,7 @@ export const GameConfig = {
       return resolveBackboxAssetPath('reach', 'png')
     },
     get adventureImagePath(): string {
-      return resolveBackboxAssetPath('adventure', 'png')
+      return ''
     },
 
     /** Nexus character-pack posters (LCD walk-by if these fail to load). */
