@@ -100,7 +100,7 @@ jobs:
           npx playwright test --config=playwright.production.config.ts
           --project=chromium --project=mobile-chrome
 
-      - name: Visual audit (preview bundle: viewports, presets, tiers, states, contrast, baselines)
+      - name: "Visual audit (preview bundle: viewports, presets, tiers, states, contrast, baselines)"
         env:
           CI: 'true'
         run: npx playwright test --config=playwright.visual.config.ts
