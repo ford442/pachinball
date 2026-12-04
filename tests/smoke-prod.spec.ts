@@ -40,6 +40,10 @@ test('production runtime, gameplay, machine, adventure, lifecycle, and offline s
   page.on('pageerror', (error) => pageErrors.push(error.message))
   page.on('request', (request) => requests.push(request.url()))
   page.on('requestfailed', (request) => {
+    // Chrome cancels a range-served <video> once it has buffered enough (or when the clip is swapped): that is
+    // `net::ERR_ABORTED` on a `media` request, not a failure. A host with range support (Apache, the staging
+    // host) shows it where `vite preview` does not; a media 404 or 5xx is still caught by `badResponses`.
+    if (request.resourceType() === 'media' && request.failure()?.errorText === 'net::ERR_ABORTED') return
     failedRequests.push(`${request.url()} (${request.failure()?.errorText ?? 'failed'})`)
   })
   page.on('response', (response) => {

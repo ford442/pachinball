@@ -489,6 +489,12 @@ test.describe('states', () => {
           await route.continue()
         })
         await page.goto(QUERY, { waitUntil: 'commit' })
+        // `commit` returns before the render-blocking stylesheet: on a slow host the element exists, unstyled
+        await page.waitForFunction(
+          () => document.querySelectorAll('link[rel=stylesheet]').length > 0 && [...document.querySelectorAll<HTMLLinkElement>('link[rel=stylesheet]')].every((l) => l.sheet),
+          undefined,
+          { timeout: 60_000 },
+        )
         await expect(page.locator('#boot-progress')).toBeVisible({ timeout: 30_000 })
         await expect(page.locator('#boot-progress-label')).toHaveText(/loading/i)
         await expect(page.locator('#start-btn')).toBeDisabled()
