@@ -14,7 +14,7 @@
   align-items: center;
 }
 .campaign-link-code {
-  font-family: 'Orbitron', monospace;
+  font-family: var(--font-ui);
   letter-spacing: 0.2em;
   color: #00ff88;
 }
@@ -42,7 +42,7 @@
   border-radius: 4px;
   background: rgba(0, 0, 0, 0.65);
   color: #ff3355;
-  font: 600 12px 'Orbitron', monospace;
+  font: 600 12px var(--font-ui);
   letter-spacing: 0.1em;
   cursor: pointer;
 }
@@ -65,7 +65,7 @@
   border-radius: 6px;
   background: rgba(0, 0, 0, 0.75);
   color: #e8f8ff;
-  font: 13px 'Orbitron', monospace;
+  font: 13px var(--font-ui);
 }
 .live-banner .live-dot {
   color: #ff3355;

@@ -84,7 +84,7 @@ export class GameScenario {
     popup.style.cssText = `
       position: absolute; top: 20%; left: 50%;
       transform: translate(-50%, -50%);
-      font-family: 'Orbitron', sans-serif; font-size: 2rem; font-weight: 900;
+      font-family: var(--font-ui); font-size: 2rem; font-weight: 900;
       color: ${mode === 'dynamic' ? '#00ff88' : '#00d9ff'};
       text-shadow: 0 0 10px currentColor, 0 0 20px currentColor, 0 0 40px currentColor;
       pointer-events: none; z-index: 1000; opacity: 0;
@@ -224,7 +224,7 @@ export class GameScenario {
     popup.style.cssText = `
       position: absolute; top: 25%; left: 50%;
       transform: translate(-50%, -50%);
-      font-family: 'Orbitron', sans-serif; font-size: 1.2rem; font-weight: 700;
+      font-family: var(--font-ui); font-size: 1.2rem; font-weight: 700;
       color: #00ff88; text-align: center;
       text-shadow: 0 0 10px #00ff88, 0 0 20px #00ff88;
       pointer-events: none; z-index: 100; opacity: 0;
@@ -264,7 +264,7 @@ export class GameScenario {
     popup.style.cssText = `
       position: absolute; top: 30%; left: 50%;
       transform: translate(-50%, -50%);
-      font-family: 'Orbitron', sans-serif; font-size: 1.5rem; font-weight: 700;
+      font-family: var(--font-ui); font-size: 1.5rem; font-weight: 700;
       color: #ffd700; text-align: center;
       text-shadow: 0 0 10px #ffd700;
       pointer-events: none; z-index: 100;

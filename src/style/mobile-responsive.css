@@ -1,10 +1,4 @@
 /* Mobile: shrink cabinet to leave room for touch controls + safe area */
-@media (max-width: 768px) {
-  :root {
-    --cabinet-size: min(calc(85vh - var(--touch-controls-height) - var(--safe-area-bottom)), 85vw);
-  }
-}
-
 @media (min-width: 480px) and (max-width: 768px) {
   :root { --touch-controls-height: 160px; }
 }
@@ -146,7 +140,7 @@
   color: #ff0055;
   text-shadow: 0 0 10px rgba(255,0,85,0.5);
   box-shadow: 0 0 20px rgba(255,0,85,0.2);
-  font-family: 'Orbitron', sans-serif;
+  font-family: var(--font-ui);
   border-radius: 4px;
   z-index: 20;
   pointer-events: none;
@@ -160,3 +154,55 @@
 .toast.hidden { display: none; opacity: 0 }
 .toast.show { display: block; opacity: 1; transform: translateX(-50%) translateY(-10px) }
 
+
+/* ===================================================================
+   Release 3/5 visual audit (#577)
+   =================================================================== */
+
+/* Phones: the playfield was an 85vw box in a 100vw screen; use the width it has. */
+@media (max-width: 480px) {
+  :root {
+    --cabinet-size: min(calc(82vh - var(--safe-area-top) - var(--safe-area-bottom)), 94vw);
+  }
+  @supports (height: 100dvh) {
+    :root {
+      --cabinet-size: min(calc(82dvh - var(--safe-area-top) - var(--safe-area-bottom)), 94vw);
+    }
+  }
+}
+
+/* Keyboard instructions mean nothing on a touch screen and pushed Start below the fold. */
+@media (pointer: coarse), (max-width: 768px) {
+  #start-screen > p.keyboard-hint { display: none; }
+  #start-screen { padding: 1rem; min-width: 0; }
+  #menu-overlay h1 { font-size: 2.25rem; margin-bottom: 0.5rem; }
+}
+
+/* Touch targets >= 44 x 44 CSS px (WCAG 2.5.5 / Apple HIG) wherever the pointer is a finger. */
+@media (pointer: coarse) {
+  button,
+  select,
+  .secondary-btn,
+  .campaign-map-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  input[type='checkbox'] {
+    width: 24px;
+    height: 24px;
+    margin: 10px;
+  }
+  input[type='range'] { min-height: 44px; }
+}
+
+/* Nothing to pause behind the menu, and on a phone the button sat on the NEXUS title. */
+#menu-overlay:not(.hidden) ~ #pause-touch-button { display: none; }
+
+/* Phone menu: Start sits right under the best score; the rest of the menu scrolls below it. */
+@media (pointer: coarse), (max-width: 768px) {
+  #start-screen { display: flex; flex-direction: column; align-items: center; }
+  #start-screen > p:first-child { order: -2; margin-bottom: 0.25rem; }
+  #start-screen > #boot-progress,
+  #start-screen > #start-btn { order: -1; margin-top: 0.25rem; }
+  #start-screen > .daily-cascade-panel { align-self: stretch; }
+}

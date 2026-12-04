@@ -1,0 +1,6 @@
+/* Stylesheet injected into every toHaveScreenshot of tests/visual-audit.spec.ts (playwright.visual.config.ts).
+   The 3D canvas is software-rendered and animated: hide it so the baseline pins layout (cabinet box,
+   HUD, menu, overlays), which is what a CSS change can break. The canvas is audited by pixel
+   statistics in the spec. */
+#pachinball-canvas { visibility: hidden !important; }
+.toast, #power-toast, .live-badge { visibility: hidden !important; }

@@ -41,7 +41,7 @@ export function ensurePauseButton(state: GameUIRuntimeState): void {
     border-radius: 8px;
     background: rgba(0, 0, 0, 0.72);
     color: ${PALETTE.CYAN};
-    font-family: 'Orbitron', sans-serif;
+    font-family: var(--font-ui);
     font-size: 0.72rem;
     letter-spacing: 1px;
     z-index: 180;
@@ -72,7 +72,7 @@ export function updateHUD(state: GameUIRuntimeState, data: HUDData): void {
     state.comboElement.textContent = [comboLabel, multiballLabel].filter(Boolean).join(' | ')
   }
   if (state.bestHudElement && data.bestScore !== undefined) {
-    state.bestHudElement.textContent = String(data.bestScore)
+    state.bestHudElement.textContent = `Best: ${data.bestScore}`
   }
 }
 
@@ -99,7 +99,7 @@ export function updateComboChainMeter(
       gap: 6px;
       padding: 6px 8px;
       border-radius: 6px;
-      font-family: 'Orbitron', sans-serif;
+      font-family: var(--font-ui);
       font-size: 11px;
       color: ${PALETTE.GOLD};
       background: rgba(0, 0, 0, 0.65);
@@ -144,7 +144,7 @@ export function updateGoldBallDisplay(state: GameUIRuntimeState, goldPlated: num
       border: 2px solid #ffd700;
       border-radius: 8px;
       padding: 10px;
-      font-family: 'Orbitron', sans-serif;
+      font-family: var(--font-ui);
       color: #ffd700;
       z-index: 50;
       font-size: 14px;

@@ -36,3 +36,7 @@ native/src/.clangd
 .idea/
 headless_chrome/
 /*.png
+
+# Python bytecode (deploy.py is imported by tests/deploy-delta.test.ts)
+__pycache__/
+*.pyc

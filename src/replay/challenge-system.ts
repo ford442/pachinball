@@ -152,7 +152,7 @@ export class ChallengeSystem {
       border: 2px solid #00f0ff;
       border-radius: 20px;
       padding: 6px 20px;
-      font-family: 'Orbitron', monospace, sans-serif;
+      font-family: var(--font-ui), sans-serif;
       font-size: 0.85rem;
       color: #00f0ff;
       text-shadow: 0 0 8px #00f0ff;

@@ -61,9 +61,9 @@ export function backboxAssetUrl(relative: string): string {
   if (import.meta.env.VITE_ASSET_URL) {
     return `${import.meta.env.VITE_ASSET_URL}/pachinball/backbox/${relative}`
   }
-  if (import.meta.env.PROD) {
-    return `${PROD_ASSET_BASE}/pachinball/backbox/${relative}`
-  }
+  // Bundled with the build (public/backbox → dist/backbox), so production, preview and staging all
+  // serve it from their own origin. The CDN copy was a 404 for every file (a console error on every
+  // boot, #577); a CDN is still reachable through VITE_ASSET_URL.
   return assetUrl(`backbox/${relative}`)
 }
 

@@ -54,7 +54,7 @@
   height: 30px;
   padding: 0;
   margin: 0;
-  font-family: 'Orbitron', sans-serif;
+  font-family: var(--font-ui);
   font-size: 0.75rem;
   font-weight: 700;
   color: rgba(255, 255, 255, 0.7);
@@ -176,7 +176,7 @@
 
 .cabinet-btn {
   padding: 8px 14px;
-  font-family: 'Orbitron', sans-serif;
+  font-family: var(--font-ui);
   font-size: 0.7rem;
   font-weight: 600;
   color: rgba(255, 255, 255, 0.7);
@@ -242,7 +242,7 @@
 
 .levels-btn {
   padding: 8px 14px;
-  font-family: 'Orbitron', sans-serif;
+  font-family: var(--font-ui);
   font-size: 0.7rem;
   font-weight: 600;
   color: rgba(0, 217, 255, 0.9);
@@ -296,4 +296,15 @@
 #settings-overlay:not(.hidden) ~ #cabinet-selector,
 #settings-overlay:not(.hidden) ~ #levels-selector {
   display: none;
+}
+
+/* Last in the cascade on purpose: the pickers' own `display` above would otherwise win (#577). */
+/* The cabinet / map / campaign pickers are mouse tools: on a touch layout they sat on top of
+   the flipper buttons (and the stage map and Settings have their own entry in the menu). */
+@media (pointer: coarse), (max-width: 768px) {
+  #cabinet-selector,
+  #map-selector,
+  #levels-selector {
+    display: none;
+  }
 }

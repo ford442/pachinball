@@ -27,7 +27,7 @@ export function showPauseMenu(
     border-radius: 10px;
     padding: 14px;
     color: ${PALETTE.WHITE};
-    font-family: 'Orbitron', sans-serif;
+    font-family: var(--font-ui);
     pointer-events: auto;
     box-shadow: 0 0 18px ${PALETTE.CYAN};
   `

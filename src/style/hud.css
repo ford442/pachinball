@@ -12,7 +12,7 @@
 
 .hud-item {
   padding: 4px 8px;
-  background: rgba(0, 20, 40, 0.5);
+  background: rgba(0, 12, 28, 0.78); /* 0.5 let a bright playfield through: cyan text fell under 4.5:1 */
   border-left: 3px solid #00d9ff;
   color: #00d9ff;
   font-size: 0.9rem;
@@ -142,7 +142,7 @@ button {
   background: transparent;
   border: 2px solid #00d9ff;
   color: #00d9ff;
-  font-family: 'Orbitron';
+  font-family: var(--font-ui);
   cursor: pointer;
   text-transform: uppercase;
   font-weight: 700;
@@ -152,4 +152,56 @@ button:hover {
   background: #00d9ff;
   color: #000;
   box-shadow: 0 0 20px rgba(0, 217, 255, 0.4);
+}
+
+/* Boot progress: the menu used to sit over a black canvas with a dimmed Start and no sign of life. */
+#boot-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  margin: 0.75rem 0 0;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+#boot-progress[hidden] { display: none; }
+#boot-progress.failed { color: #ff8da6; }
+.boot-progress-bar {
+  position: relative;
+  display: block;
+  width: min(220px, 70%);
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgba(0, 217, 255, 0.2);
+}
+.boot-progress-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  border-radius: 2px;
+  background: #00d9ff;
+  animation: bootProgress 1.1s ease-in-out infinite alternate;
+}
+#boot-progress.failed .boot-progress-bar::after { animation: none; width: 100%; background: #ff4d6d; }
+@keyframes bootProgress { from { transform: translateX(0); } to { transform: translateX(150%); } }
+@media (prefers-reduced-motion: reduce) {
+  .boot-progress-bar::after { animation: none; width: 100%; opacity: 0.6; }
+}
+
+/* Touch layouts: the HUD is a compact row (it ran down the left edge, under the flipper buttons). */
+@media (pointer: coarse), (max-width: 768px) {
+  #hud {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 4px;
+    left: 8px;
+    right: 8px;
+  }
+  .hud-item {
+    font-size: 0.72rem;
+    padding: 2px 6px;
+  }
 }

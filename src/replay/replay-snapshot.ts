@@ -370,7 +370,7 @@ export function showReplayDivergenceToast(res: ReplaySnapshotResult, doc: Docume
     position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
     max-width: min(90vw, 560px); padding: 10px 18px; border-radius: 10px;
     background: rgba(40, 0, 10, 0.92); border: 1px solid #ff3366; color: #ffd6e0;
-    font: 600 0.85rem 'Orbitron', monospace, sans-serif; text-align: center;
+    font: 600 0.85rem var(--font-ui), sans-serif; text-align: center;
     z-index: 1600; pointer-events: none;
   `
   doc.body.appendChild(toast)

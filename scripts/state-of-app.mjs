@@ -35,7 +35,7 @@ function parseArgs(argv) {
     else throw new Error(`unknown argument ${a}`)
   }
   if (!opts.url) throw new Error('--url is required')
-  if (!opts.url.endsWith('/')) opts.url += '/'
+  if (!opts.url.endsWith('/') && !/\.html?$/.test(opts.url)) opts.url += '/'
   return opts
 }
 

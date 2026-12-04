@@ -141,6 +141,19 @@ def fetch_remote_sizes(config: DeployConfig) -> dict[str, int]:
     return {}
 
 
+# A file whose NAME carries no content hash can change without changing its size. `build-info.json` is
+# the sharp case: `{"buildId":"<12 hex>","wasmSha256":"<64 hex>"}` is 107 bytes for every commit, so a
+# size-only comparison skipped it and left the previous build's id live (the Release 3/5 staging deploy:
+# new index.html and assets, old build-info.json, and `verify-live.mjs` would have failed). Only hashed
+# `assets/*` and bulky media (models, textures, audio, backbox clips) are worth skipping by size.
+ALWAYS_UPLOAD_MAX_BYTES = 512 * 1024
+
+
+def always_upload(rel: str, size: int) -> bool:
+    """True for files that must be sent even when the remote copy has the same size."""
+    return not rel.startswith("assets/") and size <= ALWAYS_UPLOAD_MAX_BYTES
+
+
 def build_zip(build_path: Path, *, verbose: bool = True, skip_sizes: dict[str, int] | None = None) -> bytes:
     """Zip the contents of build_path into an in-memory archive."""
     buf = io.BytesIO()
@@ -148,7 +161,7 @@ def build_zip(build_path: Path, *, verbose: bool = True, skip_sizes: dict[str, i
         for rel in iter_build_files(build_path):
             rel_s = str(rel).replace("\\", "/")
             local_size = (build_path / rel).stat().st_size
-            if skip_sizes and skip_sizes.get(rel_s) == local_size:
+            if skip_sizes and skip_sizes.get(rel_s) == local_size and not always_upload(rel_s, local_size):
                 if verbose:
                     print(f"  = {rel} ({local_size} bytes, unchanged)")
                 continue
@@ -245,9 +258,13 @@ def deploy_bundle(config: DeployConfig, build_path: Path) -> bool:
         response = requests.post(
             url,
             files={"bundle": ("build.zip", zip_bytes, "application/zip")},
-            data={"target_folder": config.target_folder},
+            # force=1: the server otherwise skips any file whose size equals the remote copy's, which
+            # keeps a same-length index.html / sw.js / build-info.json from the previous build live.
+            # The zip already leaves out the unchanged hashed assets, so everything in it is meant.
+            data={"target_folder": config.target_folder, "force": "1"},
             headers=headers,
-            timeout=300,
+            # the storage manager unpacks over SFTP after receiving: ~25 min for a full 560-file bundle
+            timeout=int(os.environ.get("DEPLOY_TIMEOUT", "1800")),
         )
     except Exception as exc:
         print(f"  ✗ Upload exception: {exc}")
