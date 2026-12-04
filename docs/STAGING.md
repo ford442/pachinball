@@ -51,7 +51,10 @@ LIVE_URL=https://<host>/pachinball-staging/ node scripts/verify-live.mjs
 
 `deploy.py` skips a remote file of the same size only for hashed `assets/*` and files over 512 KB (media); every
 other file is always re-sent, because `build-info.json` is 107 bytes for every commit and a size-only comparison
-left the previous build id live. The client waits `DEPLOY_TIMEOUT` seconds (default 1800) for the server, which
+left the previous build id live. The server has the same rule of its own (a file whose size equals the remote
+copy's is reported under `skipped_files` and not written; the new `index.html` and `sw.js` differ from the old only in
+a same-length content hash), so the bundle POST carries `force=1`, which makes it write everything in the zip.
+The client waits `DEPLOY_TIMEOUT` seconds (default 1800) for the server, which
 unpacks a full bundle over SFTP for ~25 minutes; if it still times out, poll `build-info.json` rather than re-sending.
 
 `verify-live.mjs` fails unless the live `build-info.json` has this build's `buildId` (the commit SHA, with
@@ -67,6 +70,12 @@ node scripts/state-of-app.mjs --url https://<host>/pachinball-staging/ --out sta
 Boots the URL on a desktop and a Pixel 7 viewport and writes `report.json` (every console message, page
 errors, failed requests, `crossOriginIsolated`, the engine and renderer that booted, `build-info.json`, the
 state reached after START) plus `desktop-menu.png`, `desktop-play.png`, `mobile-menu.png`, `mobile-play.png`.
+`scripts/state-of-app-grid.mjs --url <url> --out <dir> [--only viewports|presets|tiers|states]` captures the
+Release 3/5 grid: every viewport (neo preset), all four presets at a phone and a laptop size, the three quality
+tiers, and the loading / boot-failure / offline-leaderboard / name-entry / game-over states. It writes the PNGs, a
+contact sheet (`grid.html`, `grid.png`) and `report.json` (console messages, page errors and failed requests;
+the deliberate boot-failure and offline sessions are excluded from the error count).
+
 The `staging-playwright-<sha>` artifact also contains the production smoke's menu, playing and game-over
 screenshots and Playwright diagnostics. The smoke checks offline service-worker boot, runtime errors and
 HTTP failures, and—when `VITE_ARCADE_URL` is configured—a leaderboard read. Use `--executable` /

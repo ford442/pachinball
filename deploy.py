@@ -258,7 +258,10 @@ def deploy_bundle(config: DeployConfig, build_path: Path) -> bool:
         response = requests.post(
             url,
             files={"bundle": ("build.zip", zip_bytes, "application/zip")},
-            data={"target_folder": config.target_folder},
+            # force=1: the server otherwise skips any file whose size equals the remote copy's, which
+            # keeps a same-length index.html / sw.js / build-info.json from the previous build live.
+            # The zip already leaves out the unchanged hashed assets, so everything in it is meant.
+            data={"target_folder": config.target_folder, "force": "1"},
             headers=headers,
             # the storage manager unpacks over SFTP after receiving: ~25 min for a full 560-file bundle
             timeout=int(os.environ.get("DEPLOY_TIMEOUT", "1800")),
