@@ -33,7 +33,7 @@ function parseArgs(argv) {
     else if (a === '--headers-only') opts.headersOnly = true
     else throw new Error(`unknown argument ${a}`)
   }
-  if (!opts.url.endsWith('/')) opts.url += '/'
+  if (!opts.url.endsWith('/') && !/\.html?$/.test(opts.url)) opts.url += '/'
   return opts
 }
 

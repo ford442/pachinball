@@ -16,7 +16,8 @@ import { defineConfig, devices } from '@playwright/test'
  * host that differs in fonts would need its own, hence the @baseline tag.
  */
 const remote = process.env.BASE_URL
-const baseURL = remote ? (remote.endsWith('/') ? remote : `${remote}/`) : 'http://localhost:4174/'
+// a URL naming the page (…/index.html) is kept: the test host lists a bare folder instead of serving its index.html
+const baseURL = remote ? (remote.endsWith('/') || /\.html?$/.test(remote) ? remote : `${remote}/`) : 'http://localhost:4174/'
 
 export default defineConfig({
   testDir: 'tests',

@@ -1,10 +1,9 @@
 import { defineConfig, devices } from '@playwright/test'
 
-const baseURL = process.env.BASE_URL?.endsWith('/')
-  ? process.env.BASE_URL
-  : process.env.BASE_URL
-    ? `${process.env.BASE_URL}/`
-    : 'http://localhost:4174/'
+// A folder URL gets its trailing slash; a URL naming the page (`…/pachinball-staging/index.html`) is kept as is: the
+// test host serves a directory listing for a bare folder, so `index.html` is the entry that actually boots the game.
+const rawBase = process.env.BASE_URL
+const baseURL = rawBase ? (rawBase.endsWith('/') || /\.html?$/.test(rawBase) ? rawBase : `${rawBase}/`) : 'http://localhost:4174/'
 
 export default defineConfig({
   testDir: 'tests',

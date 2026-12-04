@@ -28,8 +28,16 @@ unset or points at the production project; `verify-live.mjs` would otherwise fal
    - `sw.js` as JavaScript, served from the project root (the service worker scope is its folder).
    The build uses `base: './'`, so it works from any sub-path.
 3. **GitHub**: Settings → Environments → `staging`: secret `DEPLOY_TOKEN`, variable `STAGING_URL`
-   (with a trailing slash), optionally `DEPLOY_BASE_URL` and `VITE_ARCADE_URL`. The latter is embedded in
+   (`https://test.1ink.us/pachinball-staging/index.html`, see below), optionally `DEPLOY_BASE_URL` and `VITE_ARCADE_URL`. The latter is embedded in
    the production build and enables the smoke test's read-only leaderboard fetch.
+
+### The entry URL names `index.html`
+
+`test.1ink.us` does not map a bare folder to its `index.html`: `…/pachinball-staging/` answers 200 with an Apache
+directory listing, so a browser (or the smoke spec) that opens the folder never finds `#start-btn`. Use the page
+itself as `STAGING_URL` / `BASE_URL` / `--url`; `playwright.production.config.ts`, `playwright.visual.config.ts`,
+`verify-live.mjs`, `state-of-app.mjs` and `state-of-app-grid.mjs` keep a URL ending in `.html` as it is (a folder
+URL still gets its trailing slash) and resolve `build-info.json`, `wasm/…` and `?query` against it.
 
 ## Deploy
 
