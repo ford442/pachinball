@@ -39,6 +39,7 @@
     "typecheck:compare": "node scripts/typecheck.mjs --compare",
     "lint": "eslint .",
     "check:bundle": "node scripts/check-bundle-size.mjs",
+    "test:visual": "playwright test -c playwright.visual.config.ts",
     "check:dist-wasm": "node scripts/check-dist-wasm.mjs",
     "check:unknown-casts": "node scripts/check-unknown-casts.mjs",
     "check:knip": "knip",

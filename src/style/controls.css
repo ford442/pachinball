@@ -1,12 +1,18 @@
 /* CONTROLS HINT */
 #controls-hint {
   position: fixed;
-  bottom: 10px;
-  width: 100%;
+  bottom: calc(10px + var(--safe-area-bottom));
+  left: var(--safe-area-left);
+  right: var(--safe-area-right);
   text-align: center;
-  color: #555;
+  color: #9aa3b2; /* #555 on the room gradient was 2.5:1; this is ~7:1 (WCAG AA 4.5) */
   font-size: .8rem;
   text-transform: uppercase;
+}
+
+/* Keyboard legend: nothing to show on a touch device, and it ran off a landscape phone. */
+@media (pointer: coarse), (max-width: 768px) {
+  #controls-hint { display: none; }
 }
 
 /* ===================================================================
@@ -126,7 +132,7 @@
 /* Flipper text label */
 .flipper-label {
   position: relative;
-  font-family: 'Orbitron', sans-serif;
+  font-family: var(--font-ui);
   font-size: 0.65rem;
   font-weight: 700;
   letter-spacing: 2px;

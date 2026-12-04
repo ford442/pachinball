@@ -9,6 +9,11 @@ import { createStandardMaterial } from '../materials/material-basic'
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import { Texture } from '@babylonjs/core/Materials/Textures/texture'
 import { VideoTexture } from '@babylonjs/core/Materials/Textures/videoTexture'
+// Side-effect imports: `VideoTexture` calls `engine.updateVideoTexture` every frame, which these install on
+// ThinEngine (WebGL2) and WebGPUEngine. Without them a playing backbox clip threw
+// "updateVideoTexture is not a function" each frame, which the bundled-art fix (#577) exposed.
+import '@babylonjs/core/Engines/Extensions/engine.videoTexture'
+import '@babylonjs/core/Engines/WebGPU/Extensions/engine.videoTexture'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'

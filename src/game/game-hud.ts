@@ -172,7 +172,7 @@ export class GameHUD {
         border: 1px solid #ffb700;
         border-radius: 4px;
         padding: 4px 8px;
-        font-family: 'Orbitron', sans-serif;
+        font-family: var(--font-ui);
         color: #ffb700;
         font-size: 12px;
         z-index: 50;

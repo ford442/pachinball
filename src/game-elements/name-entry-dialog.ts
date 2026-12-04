@@ -125,7 +125,7 @@ export class NameEntryDialog {
       }
       
       .name-entry-header {
-        font-family: 'Orbitron', sans-serif;
+        font-family: var(--font-ui);
         font-size: 2rem;
         font-weight: 900;
         color: #ff0055;
@@ -142,7 +142,7 @@ export class NameEntryDialog {
       
       .score-label {
         display: block;
-        font-family: 'Orbitron', sans-serif;
+        font-family: var(--font-ui);
         font-size: 0.7rem;
         color: rgba(255, 255, 255, 0.5);
         letter-spacing: 3px;
@@ -150,7 +150,7 @@ export class NameEntryDialog {
       }
       
       .score-value {
-        font-family: 'Orbitron', monospace;
+        font-family: var(--font-ui);
         font-size: 1.8rem;
         font-weight: 700;
         color: #fff;
@@ -158,7 +158,7 @@ export class NameEntryDialog {
       }
       
       .name-entry-rank {
-        font-family: 'Orbitron', sans-serif;
+        font-family: var(--font-ui);
         font-size: 1rem;
         color: #ffc800;
         text-shadow: 0 0 10px #ffc800;
@@ -167,7 +167,7 @@ export class NameEntryDialog {
       }
       
       .name-entry-prompt {
-        font-family: 'Orbitron', sans-serif;
+        font-family: var(--font-ui);
         font-size: 0.8rem;
         color: rgba(255, 255, 255, 0.6);
         letter-spacing: 4px;
@@ -187,7 +187,7 @@ export class NameEntryDialog {
         display: flex;
         align-items: center;
         justify-content: center;
-        font-family: 'Orbitron', monospace;
+        font-family: var(--font-ui);
         font-size: 3rem;
         font-weight: 700;
         color: rgba(255, 255, 255, 0.3);
@@ -231,7 +231,7 @@ export class NameEntryDialog {
         display: flex;
         justify-content: center;
         gap: 20px;
-        font-family: 'Orbitron', sans-serif;
+        font-family: var(--font-ui);
         font-size: 0.55rem;
         color: rgba(255, 255, 255, 0.4);
         letter-spacing: 1px;

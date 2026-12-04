@@ -58,7 +58,7 @@ export function renderCampaignMapStyles(): string {
 
         .campaign-map-header h2 {
           margin: 0;
-          font-family: 'Orbitron', sans-serif;
+          font-family: var(--font-ui);
           color: ${PALETTE.CYAN};
           text-shadow: 0 0 20px rgba(0, 217, 255, 0.5);
           letter-spacing: 4px;
@@ -82,7 +82,7 @@ export function renderCampaignMapStyles(): string {
           background: ${PALETTE.GOLD};
           border-radius: 6px;
           padding: 6px 12px;
-          font-family: 'Orbitron', sans-serif;
+          font-family: var(--font-ui);
           font-size: 0.75rem;
           font-weight: 700;
           cursor: pointer;
@@ -236,7 +236,7 @@ export function renderCampaignMapStyles(): string {
           border-radius: 50%;
           background: linear-gradient(135deg, ${PALETTE.CYAN}, #0088aa);
           color: #000;
-          font-family: 'Orbitron', sans-serif;
+          font-family: var(--font-ui);
           font-weight: 700;
           font-size: 0.75rem;
         }
@@ -274,7 +274,7 @@ export function renderCampaignMapStyles(): string {
           flex-shrink: 0;
           padding: 1px 6px;
           border-radius: 4px;
-          font-family: 'Orbitron', sans-serif;
+          font-family: var(--font-ui);
           font-size: 0.65rem;
           font-weight: 700;
           color: #000;
@@ -306,12 +306,12 @@ export function renderCampaignMapStyles(): string {
           font-size: 0.95rem;
           letter-spacing: 1px;
           color: ${PALETTE.CYAN};
-          font-family: 'Orbitron', sans-serif;
+          font-family: var(--font-ui);
         }
 
         .campaign-shards {
           color: ${PALETTE.GOLD};
-          font-family: 'Orbitron', sans-serif;
+          font-family: var(--font-ui);
           font-size: 0.85rem;
           font-weight: 700;
         }

@@ -149,6 +149,8 @@ export class LeaderboardSystem {
     } catch (err) {
       this.consecutiveFailures++
       console.warn(`[Leaderboard] Refresh failed (${this.consecutiveFailures}/${this.maxRetries}):`, err)
+      // Never leave the panel blank: offline (or no arcade endpoint) is a state, not an empty list.
+      if (this.scores.length === 0) this.showStatus('Leaderboard unavailable offline. Scores will appear when you are back online.')
       
       if (this.consecutiveFailures >= this.maxRetries) {
         console.error('[Leaderboard] Max retries exceeded. Pausing polling for 5 minutes.')
@@ -213,6 +215,7 @@ export class LeaderboardSystem {
     if (this.overlay) {
       this.overlay.style.display = 'block'
     }
+    if (this.scores.length === 0 && this.lastRefresh === 0) this.showStatus('Loading scores…')
     void this.refresh()
   }
 
@@ -237,13 +240,14 @@ export class LeaderboardSystem {
       top: 50%;
       left: 50%;
       transform: translate(-50%, -50%);
-      width: 400px;
+      width: min(400px, calc(100vw - 32px));
+      box-sizing: border-box;
       max-height: 80vh;
       background: rgba(0, 0, 0, 0.9);
       border: 2px solid #00ff88;
       border-radius: 8px;
       padding: 20px;
-      font-family: 'Courier New', monospace;
+      font-family: var(--font-ui);
       color: #00ff88;
       display: none;
       z-index: 1000;
@@ -293,6 +297,16 @@ export class LeaderboardSystem {
     document.body.appendChild(overlay)
     this.overlay = overlay
     this.scoreList = scoreList
+  }
+
+  /** One centred line in the (empty) score list: loading, offline. */
+  private showStatus(text: string): void {
+    if (!this.scoreList) return
+    const line = document.createElement('div')
+    line.setAttribute('role', 'status')
+    line.style.cssText = 'text-align: center; padding: 20px;'
+    line.textContent = text
+    this.scoreList.replaceChildren(line)
   }
 
   setOnSpectateCallback(cb: (replayId: string) => void): void {

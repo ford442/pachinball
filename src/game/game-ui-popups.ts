@@ -38,7 +38,7 @@ export function showCabinetPopup(state: GameUIRuntimeState, name: string): void 
     top: 40%;
     left: 50%;
     transform: translate(-50%, -50%);
-    font-family: 'Orbitron', sans-serif;
+    font-family: var(--font-ui);
     font-size: 1.5rem;
     font-weight: 700;
     color: #ffffff;
@@ -87,7 +87,7 @@ export function showMapNamePopup(state: GameUIRuntimeState, name: string, color:
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%) scale(0.8);
-    font-family: 'Orbitron', sans-serif;
+    font-family: var(--font-ui);
     font-size: 2.5rem;
     font-weight: 900;
     color: ${color};
@@ -253,6 +253,14 @@ export function setStartButtonEnabled(enabled: boolean, error?: string): void {
   btn.style.cursor = enabled ? 'pointer' : 'not-allowed'
   btn.title = enabled ? '' : (error ?? 'Loading cabinet…')
   if (error) btn.textContent = 'Load failed'
+  // The progress line under the menu: shown while booting, the failure text if it failed, gone once live.
+  const progress = document.getElementById('boot-progress')
+  if (progress) {
+    progress.hidden = enabled
+    progress.classList.toggle('failed', !!error)
+    const label = document.getElementById('boot-progress-label')
+    if (label) label.textContent = error ? 'Could not load. See the message above.' : 'Loading cabinet…'
+  }
   // Start live means the boot made it: a "still loading" banner no longer applies.
   if (enabled) document.getElementById('boot-error')?.setAttribute('hidden', '')
 }
@@ -298,7 +306,7 @@ export function showMessage(state: GameUIRuntimeState, message: string, duration
     border: 1px solid #00d9ff;
     border-radius: 4px;
     padding: 10px 20px;
-    font-family: 'Orbitron', sans-serif;
+    font-family: var(--font-ui);
     color: #00d9ff;
     z-index: 100;
   `
@@ -351,7 +359,7 @@ export function showRewardToast(
     border-radius: 8px;
     padding: 10px 12px;
     color: ${PALETTE.GOLD};
-    font-family: 'Orbitron', sans-serif;
+    font-family: var(--font-ui);
     z-index: 210;
     pointer-events: none;
     box-shadow: ${reducedMotion ? 'none' : `0 0 12px ${PALETTE.GOLD}`};
@@ -434,7 +442,7 @@ export function showPortalOverlay(
 
   overlay.innerHTML = `
     <div class="cpo-headline" data-testid="campaign-portal-headline" style="
-      font-family: 'Orbitron', monospace;
+      font-family: var(--font-ui);
       font-size: clamp(1.8rem, 5vw, 3.2rem);
       font-weight: 900;
       letter-spacing: 6px;
@@ -444,7 +452,7 @@ export function showPortalOverlay(
     ">${headline}</div>
     <div class="cpo-subtitle" style="
       margin-top: 10px;
-      font-family: 'Orbitron', monospace;
+      font-family: var(--font-ui);
       font-size: clamp(0.9rem, 2vw, 1.3rem);
       letter-spacing: 3px;
       color: ${subColor};
@@ -585,7 +593,7 @@ export function showScoringBreakdown(
     border-radius: 8px;
     padding: 12px;
     color: ${PALETTE.WHITE};
-    font-family: 'Orbitron', sans-serif;
+    font-family: var(--font-ui);
     z-index: 240;
     box-shadow: ${reducedMotion ? 'none' : `0 0 12px ${PALETTE.CYAN}`};
     opacity: 0;
@@ -648,7 +656,7 @@ export function updateCountdownTimer(
       top: 14px;
       left: 50%;
       transform: translateX(-50%);
-      font-family: 'Orbitron', monospace;
+      font-family: var(--font-ui);
       font-size: 1.4rem;
       font-weight: 700;
       letter-spacing: 2px;

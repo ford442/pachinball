@@ -1,15 +1,29 @@
 
 :root {
   /* Cabinet sizing – 1:1.1 aspect ratio for immersive 3D view */
-  --cabinet-size: min(85vh, 85vw);  /* square-ish container */
+  /* The box is 1.1x as tall as wide: 82vh of size is ~0.9 of the screen, clear of the notch and
+     the home bar, and above the keyboard legend (85vh ran into it on a 1366x768 laptop, and
+     past the inset on a landscape phone wider than the 768 px query below). */
+  --cabinet-size: min(calc(82vh - var(--safe-area-top) - var(--safe-area-bottom)), 85vw);
   --cabinet-width: var(--cabinet-size);
   --cabinet-height: calc(var(--cabinet-size) * 1.1);
   --split-perc: 0.4;          /* top screen = 40% of height */
   --bezel-height: 12px;       /* visual separator thickness */
   
   /* Safe area insets for mobile devices */
+  --safe-area-top: env(safe-area-inset-top, 0px);
+  --safe-area-right: env(safe-area-inset-right, 0px);
   --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-area-left: env(safe-area-inset-left, 0px);
   --touch-controls-height: 140px;
+
+  /* One UI font stack. Orbitron is not shipped (no @font-face), so it applies only where it is
+     installed; the fallbacks keep every control, overlay and HUD on the same face (#577). */
+  --font-ui: 'Orbitron', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+@supports (height: 100dvh) {
+  :root { --cabinet-size: min(calc(82dvh - var(--safe-area-top) - var(--safe-area-bottom)), 85vw); }
 }
 
 /* Body – dark "arcade room" with floor/wall gradient */
@@ -26,8 +40,12 @@ body {
   justify-content: center;
   align-items: center;
   height: 100vh;
+  height: 100dvh; /* a phone's collapsing URL bar must not push Start below the fold */
+  box-sizing: border-box;
+  /* viewport-fit=cover: keep the cabinet out of the notch / home-indicator / rounded corners */
+  padding: var(--safe-area-top) var(--safe-area-right) var(--safe-area-bottom) var(--safe-area-left);
   overflow: hidden;
-  font-family: 'Orbitron', sans-serif;
+  font-family: var(--font-ui);
   color: #00d9ff;
   perspective: 1000px;
 }
@@ -49,16 +67,36 @@ body::before {
   z-index: -1;
 }
 
+html { overflow: hidden; }
+
+button, input, select, textarea { font-family: inherit; }
+
+/* Keyboard focus: the buttons restyle their own hover, never their focus (#577). */
+:focus-visible {
+  outline: 3px solid #ffd400;
+  outline-offset: 2px;
+}
+button:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 3px solid #ffd400;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px rgba(0, 0, 0, 0.85);
+}
+#start-screen button:focus-visible,
+#game-over-screen button:focus-visible,
+.settings-panel button:focus-visible { outline-offset: -5px; box-shadow: none; }
+
 /* Ambient glow behind machine */
 body::after {
   content: '';
   position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 120vh;
-  height: 120vh;
-  background: radial-gradient(circle, 
+  /* Fills the viewport and is clipped by it. It used to be a 120vh square centred on the page,
+     whose box stuck out of the viewport: scrollWidth 564 on a 360 px phone (the mobile layout
+     viewport widened to fit it) and scrollHeight 845 on a 768 px desktop. The gradient is the
+     same circle: farthest-corner radius of that square = 60vh * sqrt(2). */
+  inset: 0;
+  background: radial-gradient(circle 84.85vh at 50% 50%, 
     rgba(0,100,150,0.08) 0%, 
     rgba(0,50,80,0.03) 40%,
     transparent 70%
