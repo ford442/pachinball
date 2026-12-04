@@ -49,6 +49,11 @@ DEPLOY_PROJECT_NAME=pachinball-staging python deploy.py
 LIVE_URL=https://<host>/pachinball-staging/ node scripts/verify-live.mjs
 ```
 
+`deploy.py` skips a remote file of the same size only for hashed `assets/*` and files over 512 KB (media); every
+other file is always re-sent, because `build-info.json` is 107 bytes for every commit and a size-only comparison
+left the previous build id live. The client waits `DEPLOY_TIMEOUT` seconds (default 1800) for the server, which
+unpacks a full bundle over SFTP for ~25 minutes; if it still times out, poll `build-info.json` rather than re-sending.
+
 `verify-live.mjs` fails unless the live `build-info.json` has this build's `buildId` (the commit SHA, with
 `-dirty` if the tree was) and `wasmSha256`, `index.html` and the wasm carry COOP/COEP, the wasm is
 `application/wasm`, `sw.js` answers 200 as JavaScript, and every boot asset answers 200.
