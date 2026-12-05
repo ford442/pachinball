@@ -89,7 +89,11 @@ async function boot(page, url) {
 async function play(page) {
   await page.locator('#start-btn').click()
   await page.waitForFunction(() => window.game?.stateManager?.isPlaying?.() === true, undefined, { timeout: 90_000 })
-  await page.waitForTimeout(2500)
+  // Software GL at a phone's DPR runs at ~1 fps: a fixed delay can fire before the first frame has presented
+  // (a flat grey cabinet). Wait for the engine to have drawn a few frames instead.
+  const frame = await page.evaluate(() => window.game.engine.frameId)
+  await page.waitForFunction((from) => window.game.engine.frameId >= from + 4, frame, { timeout: 90_000 })
+  await page.waitForTimeout(1500)
 }
 
 async function shot(page, opts, shots, name, caption, group) {
