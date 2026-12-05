@@ -1,0 +1,7 @@
+
+Running 2 tests using 1 worker
+
+  ✓  1 [chromium] › tests/smoke-prod.spec.ts:22:1 › production runtime, gameplay, machine, adventure, lifecycle, and offline smoke (1.8m)
+  ✓  2 [mobile-chrome] › tests/smoke-prod.spec.ts:22:1 › production runtime, gameplay, machine, adventure, lifecycle, and offline smoke (59.0s)
+
+  2 passed (2.8m)
