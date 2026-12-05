@@ -1,8 +1,8 @@
 {
   "chunks": {
-    "entryGzipMaxKb": 240,
-    "babylonCoreGzipMaxKb": 680,
-    "rapierGzipMaxKb": 800,
+    "entryGzipMaxKb": 225,
+    "babylonCoreGzipMaxKb": 545,
+    "rapierGzipMaxKb": 775,
     "precacheTotalKiBMax": 6740,
     "initialJsGzipMaxKb": 256
   },

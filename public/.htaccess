@@ -1,0 +1,25 @@
+# Caching policy for the deployed build (Release 4/5). Checked by scripts/verify-live.mjs.
+#
+# - Content-hashed files (assets/*-<hash>.*, workbox-<hash>.js) never change under the same URL:
+#   cache them for a year, immutable.
+# - The files that name a build (index.html, sw.js, build-info.json, the web manifest) and the
+#   unhashed C++ physics bundle (wasm/*) are revalidated on every load (no-cache), so a new deploy
+#   is picked up by the service-worker update flow and no player keeps an old WASM next to new JS.
+# - Everything else (models, textures, audio, machines) keeps the server default.
+
+<IfModule mod_mime.c>
+  AddType application/wasm .wasm
+  AddType application/manifest+json .webmanifest
+</IfModule>
+
+<IfModule mod_headers.c>
+  <FilesMatch "^(index\.html|sw\.js|build-info\.json|manifest\.webmanifest)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  <FilesMatch "^PhysicsModule\.(wasm|js|worker\.js)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  <FilesMatch "^workbox-[A-Za-z0-9_-]{8,}\.js$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+</IfModule>
