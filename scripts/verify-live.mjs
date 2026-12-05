@@ -54,6 +54,26 @@ function isolationProblems(res, what) {
   return problems
 }
 
+/**
+ * Caching policy (Release 4/5, public/.htaccess): the files that name a build revalidate on every
+ * load; content-hashed assets are immutable. A stale sw.js / index.html / unhashed wasm keeps
+ * players on an old build or pairs new JS with an old physics binary.
+ */
+function cachingProblems(res, what, want) {
+  if (res.status !== 200) return []
+  const cc = (res.headers.get('cache-control') ?? '').toLowerCase()
+  if (want === 'no-cache' && !/\bno-cache\b|\bno-store\b|max-age=0\b/.test(cc)) {
+    return [`${what}: Cache-Control is "${cc || 'missing'}", want no-cache (a new deploy must be picked up)`]
+  }
+  if (want === 'immutable' && !(/\bimmutable\b/.test(cc) && /max-age=(\d{7,})/.test(cc))) {
+    return [`${what}: Cache-Control is "${cc || 'missing'}", want public, max-age=31536000, immutable`]
+  }
+  return []
+}
+
+/** Content-hashed Vite output (`assets/name-<8 char hash>.js`). */
+const HASHED_ASSET = /\/assets\/[^/]*-[A-Za-z0-9_-]{8}\.(js|mjs|css|wasm)$/
+
 /** Same-origin asset URLs index.html loads at boot. */
 function bootAssets(html, base) {
   const urls = new Set()
@@ -77,6 +97,7 @@ async function main() {
   report.index = index.status
   if (index.status !== 200) failures.push(`index.html: HTTP ${index.status}`)
   failures.push(...isolationProblems(index, 'index.html'))
+  failures.push(...cachingProblems(index, 'index.html', 'no-cache'))
   const html = index.status === 200 ? await index.text() : ''
 
   const wasm = await get(new URL('wasm/PhysicsModule.wasm', opts.url))
@@ -86,6 +107,7 @@ async function main() {
     failures.push(`wasm/PhysicsModule.wasm: Content-Type ${wasm.headers.get('content-type')}, want application/wasm (streaming compile needs it)`)
   }
   failures.push(...isolationProblems(wasm, 'wasm/PhysicsModule.wasm'))
+  failures.push(...cachingProblems(wasm, 'wasm/PhysicsModule.wasm', 'no-cache'))
   await wasm.body?.cancel()
 
   const sw = await get(new URL('sw.js', opts.url))
@@ -94,6 +116,7 @@ async function main() {
   else if (!/javascript|ecmascript/.test(sw.headers.get('content-type') ?? '')) {
     failures.push(`sw.js: Content-Type ${sw.headers.get('content-type')} is not a JavaScript type (the browser refuses to register it)`)
   }
+  failures.push(...cachingProblems(sw, 'sw.js', 'no-cache'))
   await sw.body?.cancel()
 
   const assets = bootAssets(html, opts.url)
@@ -101,6 +124,7 @@ async function main() {
   for (const asset of assets) {
     const res = await get(asset)
     if (res.status !== 200) failures.push(`${asset}: HTTP ${res.status}`)
+    if (HASHED_ASSET.test(new URL(asset).pathname)) failures.push(...cachingProblems(res, asset, 'immutable'))
     await res.body?.cancel()
   }
 
@@ -111,6 +135,7 @@ async function main() {
     for (let attempt = 0; attempt <= opts.retries; attempt++) {
       const res = await get(new URL('build-info.json', opts.url))
       live = res.status === 200 ? await res.json().catch(() => null) : null
+      if (attempt === 0) failures.push(...cachingProblems(res, 'build-info.json', 'no-cache'))
       if (res.status !== 200) await res.body?.cancel()
       if (live && live.buildId === local.buildId && live.wasmSha256 === local.wasmSha256) break
       if (attempt < opts.retries) await sleep(opts.delayMs)
