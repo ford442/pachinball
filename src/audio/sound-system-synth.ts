@@ -1,6 +1,5 @@
 import type { Vec3Like } from '../core/vec3-scalar'
 import { BallType } from '../config'
-import { resolveAssetUrl } from '../core/asset-urls'
 import {
   createImpactVoiceProfile,
   getPortalMotifFrequencies,
@@ -171,42 +170,17 @@ export function playSynthesizedNamedSound(state: SoundSystemSynthState, name: st
   }
 }
 
-export async function loadGoldBallSounds(state: SoundSystemSynthState): Promise<void> {
-  const soundFiles = [
-    { name: 'gold-plated-spawn', url: resolveAssetUrl('sounds/gold-spawn.mp3')! },
-    { name: 'solid-gold-spawn', url: resolveAssetUrl('sounds/solid-gold-spawn.mp3')! },
-    { name: 'gold-plated-collect', url: resolveAssetUrl('sounds/gold-collect.mp3')! },
-    { name: 'solid-gold-collect', url: resolveAssetUrl('sounds/solid-gold-collect.mp3')! },
-  ]
-
-  for (const { name, url } of soundFiles) {
-    try {
-      await loadSoundFile(state, name, url)
-    } catch {
-      createSynthesizedSound(state, name)
-    }
+/**
+ * The gold-ball spawn / collect cues are synthesized. They used to try `sounds/*.mp3` first, but no such
+ * files ship (public/ has no `sounds/`), so every boot made four requests the host answers with a redirect
+ * off-site (a CORS console error in the production smoke, #577) before falling back to the synth anyway.
+ * A recorded sample goes through the sample bank (`public/audio/`), not through this function.
+ */
+export function loadGoldBallSounds(state: SoundSystemSynthState): Promise<void> {
+  for (const name of ['gold-plated-spawn', 'solid-gold-spawn', 'gold-plated-collect', 'solid-gold-collect']) {
+    createSynthesizedSound(state, name)
   }
-}
-
-async function loadSoundFile(state: SoundSystemSynthState, name: string, url: string): Promise<void> {
-  if (!state.audioContext) return
-  const response = await fetch(url)
-  if (!response.ok) throw new Error(`Failed to fetch ${name}`)
-
-  const arrayBuffer = await response.arrayBuffer()
-  const audioBuffer = await state.audioContext.decodeAudioData(arrayBuffer)
-
-  state.synthesizedSounds.set(name, {
-    play: () => {
-      const source = state.audioContext!.createBufferSource()
-      source.buffer = audioBuffer
-      const gain = state.audioContext!.createGain()
-      gain.gain.value = state.sfxVolume
-      source.connect(gain)
-      gain.connect(state.sfxGain!)
-      source.start(0)
-    },
-  })
+  return Promise.resolve()
 }
 
 export function playImpact(

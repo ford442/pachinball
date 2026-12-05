@@ -49,14 +49,24 @@ refresh them from the CI artifact rather than loosening the tolerance.
 | 11 | The menu sat over a black canvas with a dimmed Start and no sign of life while booting | No progress state | `#boot-progress` ("Loading cabinet…" + indeterminate bar), "Could not load" on failure |
 | 12 | The leaderboard was a blank green box offline / before the first fetch, and 400 px wide on a 360 px screen | No status line; fixed width | "Loading scores…" / "Leaderboard unavailable offline…"; `min(400px, 100vw − 32px)` |
 | 13 | Touch controls under 44 px (measured: the add-map link, 74×38) | Fixed paddings | `min-height/min-width: 44px` under `(pointer: coarse)` |
+| 14 | `backbox/adventure.mp4` / `.png` requested on every adventure run, neither exists | The ADVENTURE state's default clip paths were never backed by files; the host answers a missing file with a redirect off-site (a failed request in the smoke) | Defaults are `''` (shader background only; a machine may still name its own); `tests/backbox-assets-shipped.test.ts` pins every default path to a shipped file |
+| 15 | Four `sounds/*.mp3` fetches per boot (CORS console error in the smoke), then the synth anyway | `loadGoldBallSounds` tried files that never shipped | Registers the synthesized cues directly (`tests/gold-ball-sounds.test.ts`) |
+| 16 | Deploy left the previous build live: `index.html`, `sw.js`, `build-info.json` unchanged | Hashed names of equal length keep a file's size, and both `deploy.py` and the storage manager skip a same-size file | Client always sends non-hashed small files, and the bundle POST carries `force=1` (docs/STAGING.md) |
+| 17 | The staging folder URL shows a directory listing, not the game | `test.1ink.us` does not map a folder to `index.html` | Configs / scripts / workflow accept and derive the `…/index.html` entry URL |
+| 18 | `deploy-staging.yml` was invalid YAML (an unquoted `: ` in a step name), failing CI's knip step on every push | Added by this audit | Step names quoted |
 
 ## Not done / follow-ups
 
-- **WGSL ≡ GLSL parity** and the HIGH-only SSAO / SSR / motion-blur look were not rendered here: the sandbox has
-  no WebGPU adapter and software GL omits the heavy passes. The tests run and assert when an adapter exists
+- **WGSL ≡ GLSL parity** and the HIGH-only SSAO / SSR / motion-blur look were not rendered here: the sandbox's software
+  WebGPU device is lost as soon as a canvas presents (`A valid external Instance reference no longer exists`, the same on a
+  local preview), and software GL omits the heavy passes. The tests run and assert when an adapter exists
   (`WEBGPU_CI`), and skip loudly when not.
 - **Orbitron** is still not shipped (a self-hosted woff2 is ~15–20 KB, and `precacheTotalKiB` is at 6718 / 6740):
   the fonts are now consistent, not the intended face. Shipping it is a budget decision.
+- **Zone intro videos** (`videos/zones/*.mp4`, 28 of them) are referenced but not shipped: filed as #599.
+- **Flaky delivery from the audit sandbox**: ~17 % of requests to the staging host failed (000 / 502) and a boot that loses a
+  chunk stalls on "Loading cabinet…" until the 30 s watchdog banner. The staging runs went through a retrying local relay
+  (see the State of the App report); CI's network does not need it.
 - On touch layouts the cabinet picker is hidden (it had no usable place); the menu has no cabinet entry yet.
 - Name entry and the leaderboard are built from inline styles, not CSS classes, which is why their fonts were
   missed by the stylesheet.

@@ -128,10 +128,15 @@ jobs:
             exit 1
           fi
           case "${STAGING_URL}" in
-            */pachinball|*/pachinball/)
+            */pachinball|*/pachinball/|*/pachinball/index.html)
               echo "::error::STAGING_URL points at the production project (${STAGING_URL})"
               exit 1;;
           esac
+          # test.1ink.us lists a bare folder instead of serving its index.html (docs/STAGING.md), so every
+          # check below opens the page itself, whether the variable names the folder or the page.
+          ENTRY="${STAGING_URL}"
+          case "${ENTRY}" in */) ENTRY="${ENTRY}index.html";; esac
+          echo "STAGING_ENTRY=${ENTRY}" >> "$GITHUB_ENV"
           [ "${DEPLOY_PROJECT_NAME}" != "pachinball" ] || { echo "::error::project is production"; exit 1; }
 
       - name: Transfer plan
@@ -154,13 +159,13 @@ jobs:
       - name: Verify the staging site
         if: env.DRY_RUN != 'true'
         env:
-          LIVE_URL: ${{ vars.STAGING_URL }}
+          LIVE_URL: ${{ env.STAGING_ENTRY }}
         run: node scripts/verify-live.mjs
 
       - name: Production runtime smoke (staging URL)
         if: env.DRY_RUN != 'true'
         env:
-          BASE_URL: ${{ vars.STAGING_URL }}
+          BASE_URL: ${{ env.STAGING_ENTRY }}
           ARCADE_SMOKE_URL: ${{ vars.VITE_ARCADE_URL }}
           WEBGPU_CI: '1'
           CI: 'true'
@@ -168,16 +173,16 @@ jobs:
           npx playwright test --config=playwright.production.config.ts
           --project=chromium --project=mobile-chrome
 
-      - name: Visual audit (staging URL)
+      - name: 'Visual audit (staging URL)'
         if: env.DRY_RUN != 'true'
         env:
-          BASE_URL: ${{ vars.STAGING_URL }}
+          BASE_URL: ${{ env.STAGING_ENTRY }}
           CI: 'true'
         run: npx playwright test --config=playwright.visual.config.ts
 
       - name: State of the App capture (console, menu + in-play screenshots, desktop and mobile)
         if: env.DRY_RUN != 'true'
-        run: node scripts/state-of-app.mjs --url "${{ vars.STAGING_URL }}" --out state-of-app
+        run: node scripts/state-of-app.mjs --url "${{ env.STAGING_ENTRY }}" --out state-of-app
 
       - name: Upload the capture
         if: always() && env.DRY_RUN != 'true'

@@ -79,21 +79,34 @@ async function newPage(browser, vp, report, label, extra = {}) {
   return { context, page }
 }
 
+/** Wait until the engine has drawn `n` more frames (software GL at a phone's DPR runs at ~1 fps). */
+async function settle(page, n, timeout = 90_000) {
+  const from = await page.evaluate(() => window.game.engine.frameId)
+  await page.waitForFunction((f) => window.game.engine.frameId >= f.from + f.n, { from, n }, { timeout })
+}
+
 async function boot(page, url) {
   await page.goto(new URL(QUERY, url).href, { waitUntil: 'load', timeout: 120_000 })
   await page.waitForFunction(() => !!window.game?.ready, undefined, { timeout: 180_000 })
   await page.evaluate(() => window.game.performanceMonitor.setOnSustainedJank(null))
+  await settle(page, 4)
   await page.waitForTimeout(1500)
 }
 
 async function play(page) {
   await page.locator('#start-btn').click()
   await page.waitForFunction(() => window.game?.stateManager?.isPlaying?.() === true, undefined, { timeout: 90_000 })
-  await page.waitForTimeout(2500)
+  // Software GL at a phone's DPR runs at ~1 fps: a fixed delay can fire before the first frame has presented
+  // (a flat grey cabinet). Wait for the engine to have drawn a few frames instead.
+  await settle(page, 4)
+  await page.waitForTimeout(1500)
 }
 
 async function shot(page, opts, shots, name, caption, group) {
   const file = `${slug(name)}.png`
+  // a shot that follows a UI change (preset, tier, overlay) must show a frame drawn after it; the failure
+  // pages have no game, so only wait when there is one
+  if (await page.evaluate(() => !!window.game?.engine)) await settle(page, 2, 20_000).catch(() => undefined) // a paused state draws nothing
   await page.screenshot({ path: path.join(opts.out, file) })
   shots.push({ file, caption, group })
   console.log(`  captured ${file}`)
