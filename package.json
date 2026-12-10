@@ -63,7 +63,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
-    "@playwright/test": "^1.57.0",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.11",
     "@valibot/to-json-schema": "^1.8.0",
     "ajv": "^6.12.6",
