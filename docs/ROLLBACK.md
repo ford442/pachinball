@@ -12,12 +12,14 @@ The repository owner decides (proposed; confirm before the release). Roll back o
 
 ## What to redeploy
 
-The previous release's archive: `<builds>/<buildId>/`, written by `npm run release:archive` (also the
-`release-<sha>` artifact of the Deploy run, which GitHub deletes after 90 days — attach a copy to the
-GitHub Release so it outlives that).
+The previous release's archive: `<builds>/<buildId>/`, written by `npm run release:archive`. Both the
+Deploy and Deploy staging runs upload it as the `release-<sha>` artifact before they upload to the site.
+GitHub deletes artifacts after 90 days — attach a copy to the GitHub Release so it outlives that.
 
 **`v1.0.0` has no previous release.** Production before it is an unstamped build with no archive. The
-only archived fallback for the first release is the `v1.0.0-rc.1` build that passed staging.
+only archived fallback for the first release is the `v1.0.0-rc.1` build that passed staging. Before
+deploying `v1.0.0`, download that staging run's artifact (`gh run download <run id> -n release-<sha>`)
+and check that it holds `<buildId>/build-info.json`.
 
 ## Steps
 
@@ -30,7 +32,7 @@ rsync -a --exclude release.json --exclude release-tapes/ <builds>/<buildId>/ rol
 
 # 2. Check the plan, then upload. DEPLOY_TOKEN comes from the environment or .env.deploy.
 DEPLOY_BUILD_DIR=rollback-dist python deploy.py --list-only
-DEPLOY_BUILD_DIR=rollback-dist python deploy.py
+DEPLOY_BUILD_DIR=rollback-dist python deploy.py --force-all   # every file; allow ~25 minutes
 
 # 3. The live site must serve that build: stamp, WASM bytes, headers, boot assets.
 node scripts/verify-live.mjs --dist rollback-dist --url <live URL>

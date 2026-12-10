@@ -41,6 +41,10 @@ function parseArgs(argv) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
+async function sha256(res) {
+  return createHash('sha256').update(Buffer.from(await res.arrayBuffer())).digest('hex')
+}
+
 /** GET with redirects not followed: a 302 to a 404 page must read as missing, not as 200. */
 async function get(url) {
   const res = await fetch(url, { redirect: 'manual', cache: 'no-store', headers: { 'cache-control': 'no-cache' } })
@@ -111,8 +115,9 @@ async function main() {
   failures.push(...isolationProblems(wasm, 'wasm/PhysicsModule.wasm'))
   failures.push(...cachingProblems(wasm, 'wasm/PhysicsModule.wasm', 'no-cache'))
   // Hash the bytes served, not just the stamp: build-info.json can be current while the binary is not.
-  const liveWasmSha256 = wasm.status === 200 ? createHash('sha256').update(Buffer.from(await wasm.arrayBuffer())).digest('hex') : null
-  report.liveWasmSha256 = liveWasmSha256
+  let liveWasmSha256 = null
+  if (!opts.headersOnly && wasm.status === 200) liveWasmSha256 = await sha256(wasm)
+  else await wasm.body?.cancel()
 
   const sw = await get(new URL('sw.js', opts.url))
   report.sw = sw.status
@@ -141,10 +146,18 @@ async function main() {
       live = res.status === 200 ? await res.json().catch(() => null) : null
       if (attempt === 0) failures.push(...cachingProblems(res, 'build-info.json', 'no-cache'))
       if (res.status !== 200) await res.body?.cancel()
-      if (live && live.buildId === local.buildId && live.wasmSha256 === local.wasmSha256) break
+      // A cache can serve the old binary for a while too: ask again along with the stamp.
+      if (attempt > 0 && liveWasmSha256 !== local.wasmSha256) {
+        const again = await get(new URL('wasm/PhysicsModule.wasm', opts.url))
+        if (again.status === 200) liveWasmSha256 = await sha256(again)
+        else await again.body?.cancel()
+      }
+      const stamped = live && live.buildId === local.buildId && live.wasmSha256 === local.wasmSha256
+      if (stamped && (wasm.status !== 200 || liveWasmSha256 === local.wasmSha256)) break
       if (attempt < opts.retries) await sleep(opts.delayMs)
     }
     report.live = live
+    report.liveWasmSha256 = liveWasmSha256
     if (!live) failures.push('build-info.json: missing (HTTP ≠ 200 or not JSON) — the live build predates the stamp')
     else {
       if (live.buildId !== local.buildId) failures.push(`build-info.json: live buildId ${live.buildId}, deployed ${local.buildId}`)
