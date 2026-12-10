@@ -8,6 +8,7 @@ Usage:
      python deploy.py
      python deploy.py --list-only          # dry-run: print transfer plan only
      python deploy.py --prune --dry-run    # list remote files absent from dist/
+     python deploy.py --force-all          # send every file, even same-sized ones (rollback)
 
 The deploy service zips dist/ locally and uploads a single bundle over HTTPS.
 SFTP credentials stay on the VPS; only DEPLOY_TOKEN is required locally.
@@ -237,13 +238,15 @@ def print_prune_plan(config: DeployConfig, build_path: Path) -> None:
     print("No files were deleted. --prune has no non-dry-run mode yet.")
 
 
-def deploy_bundle(config: DeployConfig, build_path: Path) -> bool:
+def deploy_bundle(config: DeployConfig, build_path: Path, *, force_all: bool = False) -> bool:
     """Zip the build and upload it as a single bundle."""
     url = f"{config.base_url}/api/deploy/{config.project_name}/bundle"
     headers = {"X-Deploy-Token": config.token}
 
-    print("Checking remote file sizes...")
-    skip_sizes = fetch_remote_sizes(config)
+    skip_sizes: dict[str, int] = {}
+    if not force_all:
+        print("Checking remote file sizes...")
+        skip_sizes = fetch_remote_sizes(config)
     print("Building zip archive...")
     zip_bytes = build_zip(build_path, skip_sizes=skip_sizes)
     print(f"Archive size: {len(zip_bytes) / 1024:.1f} KB\n")
@@ -302,6 +305,11 @@ def parse_args() -> argparse.Namespace:
         help="Required alongside --prune. Read-only: lists stale remote files without deleting them.",
     )
     parser.add_argument(
+        "--force-all",
+        action="store_true",
+        help="Upload every file, including media whose size matches the remote copy.",
+    )
+    parser.add_argument(
         "--env-file",
         default=ENV_FILE_NAME,
         help=f"Path to dotenv-style deploy config (default: {ENV_FILE_NAME}).",
@@ -345,7 +353,7 @@ def main() -> None:
         print(f"Warning: Could not contact {config.base_url} (continuing anyway).")
 
     print()
-    success = deploy_bundle(config, build_path)
+    success = deploy_bundle(config, build_path, force_all=args.force_all)
 
     print(f"\n=== {'Deployment complete' if success else 'Deployment finished with errors'} ===")
     sys.exit(0 if success else 1)

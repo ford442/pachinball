@@ -5,6 +5,7 @@
  * Fails unless
  *   - `build-info.json` matches the local `dist/build-info.json` (same `buildId`, i.e. commit,
  *     and the same `wasmSha256`: the verifier rejects every run played on another binary),
+ *     and the served `wasm/PhysicsModule.wasm` bytes hash to that `wasmSha256`,
  *   - `index.html` and `wasm/PhysicsModule.wasm` carry COOP `same-origin` + COEP `require-corp`
  *     (production headers live in the server config, outside this repo; without them
  *     `wasm-worker` silently loses SharedArrayBuffer), and the wasm is `application/wasm`,
@@ -17,6 +18,7 @@
  *   node scripts/verify-live.mjs --url <base/> --dist dist --retries 10 --delay-ms 15000
  *   node scripts/verify-live.mjs --headers-only                   # skip the build-info match
  */
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
@@ -38,6 +40,10 @@ function parseArgs(argv) {
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+async function sha256(res) {
+  return createHash('sha256').update(Buffer.from(await res.arrayBuffer())).digest('hex')
+}
 
 /** GET with redirects not followed: a 302 to a 404 page must read as missing, not as 200. */
 async function get(url) {
@@ -108,7 +114,10 @@ async function main() {
   }
   failures.push(...isolationProblems(wasm, 'wasm/PhysicsModule.wasm'))
   failures.push(...cachingProblems(wasm, 'wasm/PhysicsModule.wasm', 'no-cache'))
-  await wasm.body?.cancel()
+  // Hash the bytes served, not just the stamp: build-info.json can be current while the binary is not.
+  let liveWasmSha256 = null
+  if (!opts.headersOnly && wasm.status === 200) liveWasmSha256 = await sha256(wasm)
+  else await wasm.body?.cancel()
 
   const sw = await get(new URL('sw.js', opts.url))
   report.sw = sw.status
@@ -137,14 +146,25 @@ async function main() {
       live = res.status === 200 ? await res.json().catch(() => null) : null
       if (attempt === 0) failures.push(...cachingProblems(res, 'build-info.json', 'no-cache'))
       if (res.status !== 200) await res.body?.cancel()
-      if (live && live.buildId === local.buildId && live.wasmSha256 === local.wasmSha256) break
+      // A cache can serve the old binary for a while too: ask again along with the stamp.
+      if (attempt > 0 && liveWasmSha256 !== local.wasmSha256) {
+        const again = await get(new URL('wasm/PhysicsModule.wasm', opts.url))
+        if (again.status === 200) liveWasmSha256 = await sha256(again)
+        else await again.body?.cancel()
+      }
+      const stamped = live && live.buildId === local.buildId && live.wasmSha256 === local.wasmSha256
+      if (stamped && (wasm.status !== 200 || liveWasmSha256 === local.wasmSha256)) break
       if (attempt < opts.retries) await sleep(opts.delayMs)
     }
     report.live = live
+    report.liveWasmSha256 = liveWasmSha256
     if (!live) failures.push('build-info.json: missing (HTTP ≠ 200 or not JSON) — the live build predates the stamp')
     else {
       if (live.buildId !== local.buildId) failures.push(`build-info.json: live buildId ${live.buildId}, deployed ${local.buildId}`)
       if (live.wasmSha256 !== local.wasmSha256) failures.push(`build-info.json: live wasmSha256 ${live.wasmSha256}, deployed ${local.wasmSha256}`)
+    }
+    if (liveWasmSha256 && liveWasmSha256 !== local.wasmSha256) {
+      failures.push(`wasm/PhysicsModule.wasm: served SHA-256 ${liveWasmSha256}, deployed ${local.wasmSha256}`)
     }
   }
 

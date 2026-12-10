@@ -1,4 +1,4 @@
-# Deploy as code (#519 B): the one path from a green `main` commit (or a v* tag) to the live site.
+# Deploy as code (#519 B): the one path from a green `main` commit (or a release v* tag) to the live site.
 # Also runs weekly as a dry run (schedule) so the path is exercised even when nothing ships.
 #
 #   pinned emsdk → npm run build → check:dist-wasm → check:bundle → preview smoke on both
@@ -23,7 +23,9 @@ on:
         type: boolean
         default: false
   push:
-    tags: ['v*']
+    # Release tags only. A prerelease tag (v1.0.0-rc.1) goes to staging by hand (deploy-staging.yml),
+    # so the negation keeps it from uploading to production.
+    tags: ['v*', '!v*-*']
   # Weekly dry run of main (Mondays 05:41 UTC), so a broken deploy path goes red within a week
   # instead of rotting unnoticed (it went unrun from 2026-08-31 to 2026-11). A scheduled run
   # builds, gates and prints the transfer plan; it never uploads (see DRY_RUN below).
@@ -42,8 +44,11 @@ concurrency:
 jobs:
   deploy:
     name: build, gate, deploy, verify
-    # Only main or a tag ships. A dispatch from another branch fails here, before any build.
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
+    # Only main or a release tag ships. A dispatch from another branch fails here, before any build.
+    # A prerelease tag (it has a `-`) may only dry run: the push filter above does not cover dispatch.
+    if: >-
+      github.ref == 'refs/heads/main' ||
+      (startsWith(github.ref, 'refs/tags/') && (!contains(github.ref_name, '-') || inputs.dry_run == true))
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment: production
@@ -140,6 +145,15 @@ jobs:
       - name: Archive the release for the replay verifier (replays the goldens on the copy)
         run: npm run release:archive -- --to release-archive
 
+      # Kept before anything is uploaded: a build that then fails the live checks has still served
+      # players, and its runs only replay on this archive.
+      - name: Upload the release archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ github.sha }}
+          path: release-archive/
+          retention-days: 90
+
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
@@ -184,13 +198,6 @@ jobs:
         run: >
           npx playwright test --config=playwright.production.config.ts
           --project=chromium --project=mobile-chrome
-
-      - name: Upload the release archive
-        uses: actions/upload-artifact@v7
-        with:
-          name: release-${{ github.sha }}
-          path: release-archive/
-          retention-days: 90
 
       - name: Upload Playwright results on failure
         if: failure()

@@ -29,6 +29,12 @@ updates:
       - dependency-name: typescript
         update-types:
           - version-update:semver-major
+      # `@eslint/js` 10 peers `eslint ^10`; the repo is on eslint 9, so plain `npm ci` fails ERESOLVE
+      # (main red 2026-12-04 and 2026-12-10). Lift when `eslint`, `typescript-eslint` and
+      # `eslint-plugin-import-x` all support 10, and bump `eslint` and `@eslint/js` together.
+      - dependency-name: '@eslint/js'
+        update-types:
+          - version-update:semver-major
       # Rapier is the lazy dev / degrade physics path (`wasm-owner` is the default). 0.21.0 (#567) doubled
       # its chunk (1.6 MB gzip vs the 800 KB budget; dist/ over 40 MiB), removed
       # `numAdditionalFrictionIterations` (OP-1 tuning in src/game-elements/physics.ts) and its

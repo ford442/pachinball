@@ -83,6 +83,17 @@ jobs:
           npm run verify:replay
           npm run verify:replay:node
 
+      # A release candidate's only rollback copy (docs/ROLLBACK.md): deploy.yml never builds an RC tag.
+      - name: Archive the build (replays the goldens on the copy)
+        run: npm run release:archive -- --to release-archive
+
+      - name: Upload the release archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ github.sha }}
+          path: release-archive/
+          retention-days: 90
+
       - name: Built-bundle production smoke
         env:
           CI: 'true'
