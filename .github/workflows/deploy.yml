@@ -1,4 +1,4 @@
-# Deploy as code (#519 B): the one path from a green `main` commit (or a v* tag) to the live site.
+# Deploy as code (#519 B): the one path from a green `main` commit (or a release v* tag) to the live site.
 # Also runs weekly as a dry run (schedule) so the path is exercised even when nothing ships.
 #
 #   pinned emsdk → npm run build → check:dist-wasm → check:bundle → preview smoke on both
@@ -23,7 +23,9 @@ on:
         type: boolean
         default: false
   push:
-    tags: ['v*']
+    # Release tags only. A prerelease tag (v1.0.0-rc.1) goes to staging by hand (deploy-staging.yml),
+    # so the negation keeps it from uploading to production.
+    tags: ['v*', '!v*-*']
   # Weekly dry run of main (Mondays 05:41 UTC), so a broken deploy path goes red within a week
   # instead of rotting unnoticed (it went unrun from 2026-08-31 to 2026-11). A scheduled run
   # builds, gates and prints the transfer plan; it never uploads (see DRY_RUN below).

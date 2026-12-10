@@ -5,6 +5,7 @@
  * Fails unless
  *   - `build-info.json` matches the local `dist/build-info.json` (same `buildId`, i.e. commit,
  *     and the same `wasmSha256`: the verifier rejects every run played on another binary),
+ *     and the served `wasm/PhysicsModule.wasm` bytes hash to that `wasmSha256`,
  *   - `index.html` and `wasm/PhysicsModule.wasm` carry COOP `same-origin` + COEP `require-corp`
  *     (production headers live in the server config, outside this repo; without them
  *     `wasm-worker` silently loses SharedArrayBuffer), and the wasm is `application/wasm`,
@@ -17,6 +18,7 @@
  *   node scripts/verify-live.mjs --url <base/> --dist dist --retries 10 --delay-ms 15000
  *   node scripts/verify-live.mjs --headers-only                   # skip the build-info match
  */
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
@@ -108,7 +110,9 @@ async function main() {
   }
   failures.push(...isolationProblems(wasm, 'wasm/PhysicsModule.wasm'))
   failures.push(...cachingProblems(wasm, 'wasm/PhysicsModule.wasm', 'no-cache'))
-  await wasm.body?.cancel()
+  // Hash the bytes served, not just the stamp: build-info.json can be current while the binary is not.
+  const liveWasmSha256 = wasm.status === 200 ? createHash('sha256').update(Buffer.from(await wasm.arrayBuffer())).digest('hex') : null
+  report.liveWasmSha256 = liveWasmSha256
 
   const sw = await get(new URL('sw.js', opts.url))
   report.sw = sw.status
@@ -145,6 +149,9 @@ async function main() {
     else {
       if (live.buildId !== local.buildId) failures.push(`build-info.json: live buildId ${live.buildId}, deployed ${local.buildId}`)
       if (live.wasmSha256 !== local.wasmSha256) failures.push(`build-info.json: live wasmSha256 ${live.wasmSha256}, deployed ${local.wasmSha256}`)
+    }
+    if (liveWasmSha256 && liveWasmSha256 !== local.wasmSha256) {
+      failures.push(`wasm/PhysicsModule.wasm: served SHA-256 ${liveWasmSha256}, deployed ${local.wasmSha256}`)
     }
   }
 
