@@ -13,9 +13,10 @@ export default defineConfig({
   testDir: 'tests',
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
+  // `--bypass-lock`: Vite refuses a second preview of one project without it, and this config runs two.
   webServer: [
     {
-      command: 'npx vite preview --port 4174 --strictPort',
+      command: 'npx vite preview --port 4174 --strictPort --bypass-lock',
       url: 'http://localhost:4174',
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
@@ -23,7 +24,7 @@ export default defineConfig({
     // The same dist/ mounted under /pachinball/, as production serves it
     // (tests/preview-subdir.spec.ts). `--base` changes only where preview mounts it.
     {
-      command: 'npx vite preview --base /pachinball/ --port 4175 --strictPort',
+      command: 'npx vite preview --base /pachinball/ --port 4175 --strictPort --bypass-lock',
       url: 'http://localhost:4175/pachinball/',
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
