@@ -50,7 +50,11 @@ test.describe('Mobile touch smoke', () => {
     expect(l.x + l.width).toBeLessThan(r.x)
     expect(p.y).toBeGreaterThan(Math.min(l.y, r.y) - 20)
 
-    // Landscape stress (Pixel 7 landscape)
+    // Landscape stress (Pixel 7 landscape). START goes fullscreen on mobile, and Chromium refuses to
+    // resize a fullscreen window, so leave it first.
+    await page.evaluate(async () => {
+      if (document.fullscreenElement) await document.exitFullscreen()
+    })
     await page.setViewportSize({ width: 915, height: 412 })
     await page.waitForTimeout(300)
 

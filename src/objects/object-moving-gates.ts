@@ -35,6 +35,36 @@ export interface MovingGateState {
   hitTime: number
 }
 
+/** Seconds a gate takes to reach its open pose. */
+const GATE_OPEN_SECONDS = 0.5
+
+type Vec3 = { x: number; y: number; z: number }
+
+/**
+ * The gate's pose (position + Euler rotation) for its current sim state: base when closed, a
+ * linear blend toward the open pose over {@link GATE_OPEN_SECONDS} of `openTimer` when open.
+ * Depends on sim state only, never on the root node the renderer draws (#522).
+ */
+export function movingGatePose(
+  state: Pick<MovingGateState, 'isOpen' | 'openTimer' | 'animationType' | 'basePosition' | 'baseRotation' | 'openPosition' | 'openRotation'>,
+): { position: Vec3; rotation: Vec3 } {
+  const b = state.basePosition
+  const r = state.baseRotation
+  const position = { x: b.x, y: b.y, z: b.z }
+  const rotation = { x: r.x, y: r.y, z: r.z }
+  if (!state.isOpen) return { position, rotation }
+  const progress = Math.min(state.openTimer / GATE_OPEN_SECONDS, 1.0)
+  if (state.animationType === 'rotate') {
+    if (state.openRotation) rotation.y = r.y + (state.openRotation.y - r.y) * progress
+  } else if (state.openPosition) {
+    const o = state.openPosition
+    position.x = b.x + (o.x - b.x) * progress
+    position.y = b.y + (o.y - b.y) * progress
+    position.z = b.z + (o.z - b.z) * progress
+  }
+  return { position, rotation }
+}
+
 export class MovingGateBuilder {
   private scene: Scene
   private world: PhysicsWorldSink
@@ -256,13 +286,8 @@ export class MovingGateBuilder {
    */
    
   private animateGateClosing(state: MovingGateState, _duration?: number): void {
-    // Reset to base position/rotation
-    const root = state.mesh.parent as TransformNode
-    if (root) {
-      root.position.copyFrom(state.basePosition)
-      root.rotation.copyFrom(state.baseRotation)
-      this.syncGateBodyToRoot(state, root)
-    }
+    // Back to the base pose on this tick; the mesh follows through the interpolator.
+    this.syncGateBody(state)
   }
 
   /**
@@ -284,54 +309,31 @@ export class MovingGateBuilder {
       }
     }
 
-    const root = state.mesh.parent as TransformNode
-    if (!root) return
-
     if (state.isOpen) {
       state.openTimer += dt
-
-      // Animate to open position
-      if (state.animationType === 'slide' || state.animationType === 'lift') {
-        if (state.openPosition) {
-          const progress = Math.min(state.openTimer / 0.5, 1.0) // 0.5s animation
-          const currentPos = Vector3.Lerp(state.basePosition, state.openPosition, progress)
-          root.position.copyFrom(currentPos)
-        }
-      } else if (state.animationType === 'rotate') {
-        if (state.openRotation) {
-          const progress = Math.min(state.openTimer / 0.5, 1.0)
-          root.rotation.y = state.baseRotation.y + (state.openRotation.y - state.baseRotation.y) * progress
-        }
-      }
-
-      this.syncGateBodyToRoot(state, root)
+      this.syncGateBody(state)
 
       // Check if time to close
       if (state.openTimer >= state.openDuration) {
         this.closeGate(state, 0.5)
       }
     } else {
-      this.syncGateBodyToRoot(state, root)
+      this.syncGateBody(state)
     }
   }
 
-  private syncGateBodyToRoot(state: MovingGateState, root: TransformNode): void {
-    const nextTranslation = {
-      x: root.position.x,
-      y: root.position.y,
-      z: root.position.z,
-    }
-    state.body.setNextKinematicTranslation(nextTranslation)
-
-    if (root.rotationQuaternion) {
-      state.body.setNextKinematicRotation(root.rotationQuaternion)
-      return
-    }
-
-    state.body.setNextKinematicRotation(this.toQuaternion(root.rotation))
+  /**
+   * Set the gate body's kinematic target from the gate's own state (#522). It used to read the
+   * pose back from the gate's root node, which the mesh interpolator overwrites every render
+   * frame with an alpha-blended pose — so the collider's target depended on the render rate.
+   */
+  private syncGateBody(state: MovingGateState): void {
+    const pose = movingGatePose(state)
+    state.body.setNextKinematicTranslation(pose.position)
+    state.body.setNextKinematicRotation(this.toQuaternion(pose.rotation))
   }
 
-  private toQuaternion(rotation: Vector3): { x: number; y: number; z: number; w: number } {
+  private toQuaternion(rotation: Vec3): { x: number; y: number; z: number; w: number } {
     const halfX = rotation.x * 0.5
     const halfY = rotation.y * 0.5
     const halfZ = rotation.z * 0.5

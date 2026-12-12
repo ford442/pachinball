@@ -5,11 +5,11 @@
   "sw": 200,
   "assets": 30,
   "expected": {
-    "buildId": "67544e407f0f",
+    "buildId": "8e49a8a3738d",
     "wasmSha256": "1965ebf416dbf6e5a455461aedb51ed6e037ad5c242833aa5c34bb035f7e2012"
   },
   "live": {
-    "buildId": "67544e407f0f",
+    "buildId": "8e49a8a3738d",
     "wasmSha256": "1965ebf416dbf6e5a455461aedb51ed6e037ad5c242833aa5c34bb035f7e2012"
   }
 }

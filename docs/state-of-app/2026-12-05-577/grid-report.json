@@ -1,6 +1,6 @@
 {
   "url": "https://test.1ink.us/pachinball-staging/index.html (via local retrying relay)",
-  "capturedAt": "2026-12-05T00:08:04.500Z",
+  "capturedAt": "2026-12-05T01:19:23.389Z",
   "sessions": [
     {
       "label": "viewport 360x640",
@@ -15,7 +15,7 @@
         },
         {
           "type": "log",
-          "text": "BJS - [00:08:17]: Babylon.js v9.37.1 - WebGL2"
+          "text": "BJS - [01:19:59]: Babylon.js v9.38.0 - WebGL2"
         },
         {
           "type": "log",
@@ -23,7 +23,7 @@
         },
         {
           "type": "warning",
-          "text": "[.WebGL-0x3714013c8000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+          "text": "[.WebGL-0x43c003d7800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
         },
         {
           "type": "warning",
@@ -32,297 +32,18 @@
         {
           "type": "warning",
           "text": "[PWA] Service worker registration failed TypeError: Cannot read properties of undefined (reading 'waiting')\n    at http://127.0.0.1:8765/assets/workbox-window.prod.es5-Bd17z0YL.js:2:2838"
-        },
-        {
-          "type": "timeEnd",
-          "text": "[Bootstrap] Engine + Physics parallel init: 343.81103515625 ms"
-        },
-        {
-          "type": "log",
-          "text": "[Bootstrap] Render scale 1.50x CSS pixels (DPR 2.625)"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] settings_ui ⏳ start"
-        },
-        {
-          "type": "log",
-          "text": "[Accessibility] Settings loaded: {reducedMotion: false, shakeIntensity: 0.08, photosensitiveMode: false, qualityPreset: medium, enableFog: true} Accessibility: {reducedMotion: false, cameraShakeEnabled: true, flashFrequencyMax: 2, scanlineIntensity: 0.25, effectIntensity: 1}"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] settings_ui ✓ 1.4ms"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] render_bootstrap ⏳ start"
-        },
-        {
-          "type": "log",
-          "text": "[GameRenderer] Nexus Cascade arcade environment created — cabinet now feels legendary"
-        },
-        {
-          "type": "log",
-          "text": "[GameRenderer] ResizeObserver initialized"
-        },
-        {
-          "type": "log",
-          "text": "[Bootstrap] GPU caps: webgl2, hdr=rgba16f, msaa≤4, gpuTimer=no, f16=no, compressed=bc+astc+etc2"
-        },
-        {
-          "type": "log",
-          "text": "[GameRenderer] SceneOptimizer disabled via ?noopt=1"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] render_bootstrap ✓ 38.6ms"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] core_helpers ⏳ start"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] core_helpers ✓ 1.1ms"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] state_setup ⏳ start"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] state_setup ✓ 1.7ms"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] physics ⏳ start"
-        },
-        {
-          "type": "log",
-          "text": "[GameRenderer] Canvas resized: 338x372"
-        },
-        {
-          "type": "warning",
-          "text": "[.WebGL-0x3714013c8000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
         },
         {
           "type": "log",
           "text": "[Bootstrap] C++ WASM physics module warm-loaded"
         },
         {
-          "type": "log",
-          "text": "[StageDebug] physics ✓ 12.7ms"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] scene_rendering ⏳ start"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] scene_rendering ✓ 31.9ms"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] scene_gameplay ⏳ start"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] scene_gameplay ✓ 24.9ms"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] scene_optional ⏳ start"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] scene_optional ✓ 18.8ms"
-        },
-        {
-          "type": "log",
-          "text": "[MapSystem] Loaded 10 maps (static/hardcoded; skipped /api API)"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] scene_critical ⏳ start"
-        },
-        {
-          "type": "log",
-          "text": "[GameSceneBuilder] LCD playfield created"
-        },
-        {
-          "type": "log",
-          "text": "[Decoration] Nexus Cascade premium cyber-neon decorations applied — table now feels like a high-end arcade cabinet"
-        },
-        {
-          "type": "log",
-          "text": "[GameSceneBuilder] Critical scene built: 15 flipper meshes, 1 main ball meshes"
-        },
-        {
-          "type": "log",
-          "text": "[MaterialLibrary] Environment texture loaded and cached"
-        },
-        {
-          "type": "log",
-          "text": "[GameRenderer] Scene graph built: scene:render → scene:bloom → scene:imageProcessing → scene:sharpen"
-        },
-        {
-          "type": "info",
-          "text": "[NanoLoom] Insert glTF loaded (high): models/inserts/nano-loom/high.glb"
-        },
-        {
-          "type": "info",
-          "text": "[MagSpin] Insert glTF loaded (high): models/inserts/mag-spin/high.glb"
-        },
-        {
-          "type": "info",
-          "text": "[PrismCore] Insert glTF loaded (high): models/inserts/prism-core/high.glb"
-        },
-        {
-          "type": "log",
-          "text": "[Cabinet] Built Classic Pinball from glTF (high: models/cabinet/classic/high.glb, 4 meshes)"
-        },
-        {
-          "type": "log",
-          "text": "[Cabinet] Loaded glTF preset: Classic Pinball"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] scene_critical ✓ 606.8ms"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] scene_gameplay_build ⏳ start"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] scene_gameplay_build ✓ 100.0ms"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] input_runtime ⏳ start"
-        },
-        {
-          "type": "log",
-          "text": "[Input] Gamepad support enabled"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] input_runtime ✓ 1.8ms"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] managers_postinit ⏳ start"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] managers_postinit ✓ 0.6ms"
-        },
-        {
-          "type": "info",
-          "text": "[Bootstrap] GPU probe: backend=webgl2 featureLevel=webgl2 pp=full maxUBO/stage=? degrades=0"
+          "type": "warning",
+          "text": "[Bootstrap] Start still disabled after 30s; loading: engine + physics preload"
         },
         {
           "type": "timeEnd",
-          "text": "[Bootstrap] Game init: 1131.092041015625 ms"
-        },
-        {
-          "type": "timeEnd",
-          "text": "[Bootstrap] Total initialization: 1475.080078125 ms"
-        },
-        {
-          "type": "log",
-          "text": "[Bootstrap] Physics ready (wasm-owner)"
-        },
-        {
-          "type": "warning",
-          "text": "[.WebGL-0x3714013c8000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
-        },
-        {
-          "type": "warning",
-          "text": "[.WebGL-0x3714013c8000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] scene_cosmetic ⏳ start"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] scene_cosmetic ✓ 71.9ms"
-        },
-        {
-          "type": "log",
-          "text": "[Display] Backbox graph built: backbox:clear → backbox:physical → backbox:grid → backbox:reels → backbox:video → backbox:image → backbox:character → backbox:lcd → backbox:crt → backbox:jackpot"
-        },
-        {
-          "type": "log",
-          "text": "[Cabinet] Built Neo Arcade from glTF (high: models/cabinet/neo/high.glb, 4 meshes)"
-        },
-        {
-          "type": "log",
-          "text": "[Cabinet] Loaded glTF preset: Neo Arcade"
-        },
-        {
-          "type": "log",
-          "text": "[CabinetManager] Loaded Neo Arcade"
-        },
-        {
-          "type": "log",
-          "text": "[SoundSystem] Synthesized game sounds created"
-        },
-        {
-          "type": "log",
-          "text": "[SoundSystem] Core audio ready — gold ball sounds loading in background"
-        },
-        {
-          "type": "log",
-          "text": "[SoundSystem] Initialized successfully"
-        },
-        {
-          "type": "log",
-          "text": "[Game] State changed: MENU -> PLAYING"
-        },
-        {
-          "type": "log",
-          "text": "[SoundSystem] Sample bank ready (9 SFX, 2 stems)"
-        },
-        {
-          "type": "log",
-          "text": "[SoundSystem] Playing music: Attract Loop"
-        }
-      ],
-      "pageErrors": [],
-      "failedRequests": []
-    },
-    {
-      "label": "viewport 390x844",
-      "console": [
-        {
-          "type": "warning",
-          "text": "No available adapters."
-        },
-        {
-          "type": "log",
-          "text": "[Bootstrap] Renderer preference: WebGL2 (WebGL2 preference)"
-        },
-        {
-          "type": "log",
-          "text": "BJS - [00:08:43]: Babylon.js v9.37.1 - WebGL2"
-        },
-        {
-          "type": "log",
-          "text": "[Bootstrap] Active renderer: ThinEngine"
-        },
-        {
-          "type": "warning",
-          "text": "Service Worker registration blocked by Playwright"
-        },
-        {
-          "type": "warning",
-          "text": "[PWA] Service worker registration failed TypeError: Cannot read properties of undefined (reading 'waiting')\n    at http://127.0.0.1:8765/assets/workbox-window.prod.es5-Bd17z0YL.js:2:2838"
-        },
-        {
-          "type": "timeEnd",
-          "text": "[Bootstrap] Engine + Physics parallel init: 193.138916015625 ms"
+          "text": "[Bootstrap] Engine + Physics parallel init: 540.993896484375 ms"
         },
         {
           "type": "log",
@@ -362,7 +83,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] render_bootstrap ✓ 35.8ms"
+          "text": "[StageDebug] render_bootstrap ✓ 37.2ms"
         },
         {
           "type": "log",
@@ -370,7 +91,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] core_helpers ✓ 1.3ms"
+          "text": "[StageDebug] core_helpers ✓ 0.8ms"
         },
         {
           "type": "log",
@@ -378,7 +99,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] state_setup ✓ 1.8ms"
+          "text": "[StageDebug] state_setup ✓ 1.7ms"
         },
         {
           "type": "log",
@@ -386,7 +107,549 @@
         },
         {
           "type": "log",
+          "text": "[StageDebug] physics ✓ 0.8ms"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] scene_rendering ⏳ start"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] scene_rendering ✓ 26.0ms"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] scene_gameplay ⏳ start"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] scene_gameplay ✓ 23.1ms"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] scene_optional ⏳ start"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] scene_optional ✓ 14.1ms"
+        },
+        {
+          "type": "log",
+          "text": "[GameRenderer] Canvas resized: 338x372"
+        },
+        {
+          "type": "warning",
+          "text": "[.WebGL-0x43c003d7800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+        },
+        {
+          "type": "log",
+          "text": "[MapSystem] Loaded 10 maps (static/hardcoded; skipped /api API)"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] scene_critical ⏳ start"
+        },
+        {
+          "type": "log",
+          "text": "[GameSceneBuilder] LCD playfield created"
+        },
+        {
+          "type": "log",
+          "text": "[Decoration] Nexus Cascade premium cyber-neon decorations applied — table now feels like a high-end arcade cabinet"
+        },
+        {
+          "type": "log",
+          "text": "[GameSceneBuilder] Critical scene built: 15 flipper meshes, 1 main ball meshes"
+        },
+        {
+          "type": "log",
+          "text": "[MaterialLibrary] Environment texture loaded and cached"
+        },
+        {
+          "type": "log",
+          "text": "[GameRenderer] Scene graph built: scene:render → scene:bloom → scene:imageProcessing → scene:sharpen"
+        },
+        {
+          "type": "log",
+          "text": "[Cabinet] Built Classic Pinball from glTF (high: models/cabinet/classic/high.glb, 4 meshes)"
+        },
+        {
+          "type": "log",
+          "text": "[Cabinet] Loaded glTF preset: Classic Pinball"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] scene_critical ✓ 557.1ms"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] scene_gameplay_build ⏳ start"
+        },
+        {
+          "type": "info",
+          "text": "[PrismCore] Insert glTF loaded (high): models/inserts/prism-core/high.glb"
+        },
+        {
+          "type": "info",
+          "text": "[MagSpin] Insert glTF loaded (high): models/inserts/mag-spin/high.glb"
+        },
+        {
+          "type": "info",
+          "text": "[NanoLoom] Insert glTF loaded (high): models/inserts/nano-loom/high.glb"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] scene_gameplay_build ✓ 119.2ms"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] input_runtime ⏳ start"
+        },
+        {
+          "type": "log",
+          "text": "[Input] Gamepad support enabled"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] input_runtime ✓ 1.5ms"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] managers_postinit ⏳ start"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] managers_postinit ✓ 0.4ms"
+        },
+        {
+          "type": "info",
+          "text": "[Bootstrap] GPU probe: backend=webgl2 featureLevel=webgl2 pp=full maxUBO/stage=? degrades=0"
+        },
+        {
+          "type": "timeEnd",
+          "text": "[Bootstrap] Game init: 1103.924072265625 ms"
+        },
+        {
+          "type": "timeEnd",
+          "text": "[Bootstrap] Total initialization: 1645.1240234375 ms"
+        },
+        {
+          "type": "log",
+          "text": "[Bootstrap] Physics ready (wasm-owner)"
+        },
+        {
+          "type": "warning",
+          "text": "[.WebGL-0x43c003d7800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+        },
+        {
+          "type": "warning",
+          "text": "[.WebGL-0x43c003d7800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] scene_cosmetic ⏳ start"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] scene_cosmetic ✓ 79.6ms"
+        },
+        {
+          "type": "log",
+          "text": "[Display] Backbox graph built: backbox:clear → backbox:physical → backbox:grid → backbox:reels → backbox:video → backbox:image → backbox:character → backbox:lcd → backbox:crt → backbox:jackpot"
+        },
+        {
+          "type": "log",
+          "text": "[Cabinet] Built Neo Arcade from glTF (high: models/cabinet/neo/high.glb, 4 meshes)"
+        },
+        {
+          "type": "log",
+          "text": "[Cabinet] Loaded glTF preset: Neo Arcade"
+        },
+        {
+          "type": "log",
+          "text": "[CabinetManager] Loaded Neo Arcade"
+        },
+        {
+          "type": "log",
+          "text": "[SoundSystem] Synthesized game sounds created"
+        },
+        {
+          "type": "log",
+          "text": "[SoundSystem] Core audio ready — gold ball sounds loading in background"
+        },
+        {
+          "type": "log",
+          "text": "[SoundSystem] Initialized successfully"
+        },
+        {
+          "type": "log",
+          "text": "[Game] State changed: MENU -> PLAYING"
+        }
+      ],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "label": "viewport 390x844",
+      "console": [
+        {
+          "type": "warning",
+          "text": "No available adapters."
+        },
+        {
+          "type": "log",
+          "text": "[Bootstrap] Renderer preference: WebGL2 (WebGL2 preference)"
+        },
+        {
+          "type": "log",
+          "text": "BJS - [01:20:41]: Babylon.js v9.38.0 - WebGL2"
+        },
+        {
+          "type": "log",
+          "text": "[Bootstrap] Active renderer: ThinEngine"
+        },
+        {
+          "type": "warning",
+          "text": "Service Worker registration blocked by Playwright"
+        },
+        {
+          "type": "warning",
+          "text": "[PWA] Service worker registration failed TypeError: Cannot read properties of undefined (reading 'waiting')\n    at http://127.0.0.1:8765/assets/workbox-window.prod.es5-Bd17z0YL.js:2:2838"
+        },
+        {
+          "type": "log",
+          "text": "[Bootstrap] C++ WASM physics module warm-loaded"
+        },
+        {
+          "type": "timeEnd",
+          "text": "[Bootstrap] Engine + Physics parallel init: 11856.39208984375 ms"
+        },
+        {
+          "type": "log",
+          "text": "[Bootstrap] Render scale 1.50x CSS pixels (DPR 2.625)"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] settings_ui ⏳ start"
+        },
+        {
+          "type": "log",
+          "text": "[Accessibility] Settings loaded: {reducedMotion: false, shakeIntensity: 0.08, photosensitiveMode: false, qualityPreset: medium, enableFog: true} Accessibility: {reducedMotion: false, cameraShakeEnabled: true, flashFrequencyMax: 2, scanlineIntensity: 0.25, effectIntensity: 1}"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] settings_ui ✓ 1.4ms"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] render_bootstrap ⏳ start"
+        },
+        {
+          "type": "log",
+          "text": "[GameRenderer] Nexus Cascade arcade environment created — cabinet now feels legendary"
+        },
+        {
+          "type": "log",
+          "text": "[GameRenderer] ResizeObserver initialized"
+        },
+        {
+          "type": "log",
+          "text": "[Bootstrap] GPU caps: webgl2, hdr=rgba16f, msaa≤4, gpuTimer=no, f16=no, compressed=bc+astc+etc2"
+        },
+        {
+          "type": "log",
+          "text": "[GameRenderer] SceneOptimizer disabled via ?noopt=1"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] render_bootstrap ✓ 49.7ms"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] core_helpers ⏳ start"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] core_helpers ✓ 1.1ms"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] state_setup ⏳ start"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] state_setup ✓ 2.5ms"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] physics ⏳ start"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] physics ✓ 1.0ms"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] scene_rendering ⏳ start"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] scene_rendering ✓ 9.2ms"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] scene_gameplay ⏳ start"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] scene_gameplay ✓ 25.6ms"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] scene_optional ⏳ start"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] scene_optional ✓ 15.7ms"
+        },
+        {
+          "type": "log",
           "text": "[GameRenderer] Canvas resized: 367x403"
+        },
+        {
+          "type": "log",
+          "text": "[MapSystem] Loaded 10 maps (static/hardcoded; skipped /api API)"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] scene_critical ⏳ start"
+        },
+        {
+          "type": "log",
+          "text": "[GameSceneBuilder] LCD playfield created"
+        },
+        {
+          "type": "log",
+          "text": "[Decoration] Nexus Cascade premium cyber-neon decorations applied — table now feels like a high-end arcade cabinet"
+        },
+        {
+          "type": "log",
+          "text": "[GameSceneBuilder] Critical scene built: 15 flipper meshes, 1 main ball meshes"
+        },
+        {
+          "type": "log",
+          "text": "[MaterialLibrary] Environment texture loaded and cached"
+        },
+        {
+          "type": "log",
+          "text": "[GameRenderer] Scene graph built: scene:render → scene:bloom → scene:imageProcessing → scene:sharpen"
+        },
+        {
+          "type": "log",
+          "text": "[Cabinet] Built Classic Pinball from glTF (high: models/cabinet/classic/high.glb, 4 meshes)"
+        },
+        {
+          "type": "log",
+          "text": "[Cabinet] Loaded glTF preset: Classic Pinball"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] scene_critical ✓ 573.7ms"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] scene_gameplay_build ⏳ start"
+        },
+        {
+          "type": "info",
+          "text": "[PrismCore] Insert glTF loaded (high): models/inserts/prism-core/high.glb"
+        },
+        {
+          "type": "info",
+          "text": "[MagSpin] Insert glTF loaded (high): models/inserts/mag-spin/high.glb"
+        },
+        {
+          "type": "info",
+          "text": "[NanoLoom] Insert glTF loaded (high): models/inserts/nano-loom/high.glb"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] scene_gameplay_build ✓ 120.1ms"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] input_runtime ⏳ start"
+        },
+        {
+          "type": "log",
+          "text": "[Input] Gamepad support enabled"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] input_runtime ✓ 1.5ms"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] managers_postinit ⏳ start"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] managers_postinit ✓ 0.5ms"
+        },
+        {
+          "type": "info",
+          "text": "[Bootstrap] GPU probe: backend=webgl2 featureLevel=webgl2 pp=full maxUBO/stage=? degrades=0"
+        },
+        {
+          "type": "timeEnd",
+          "text": "[Bootstrap] Game init: 1333.180908203125 ms"
+        },
+        {
+          "type": "timeEnd",
+          "text": "[Bootstrap] Total initialization: 13189.692138671875 ms"
+        },
+        {
+          "type": "log",
+          "text": "[Bootstrap] Physics ready (wasm-owner)"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] scene_cosmetic ⏳ start"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] scene_cosmetic ✓ 85.1ms"
+        },
+        {
+          "type": "log",
+          "text": "[Display] Backbox graph built: backbox:clear → backbox:physical → backbox:grid → backbox:reels → backbox:video → backbox:image → backbox:character → backbox:lcd → backbox:crt → backbox:jackpot"
+        },
+        {
+          "type": "log",
+          "text": "[Cabinet] Built Neo Arcade from glTF (high: models/cabinet/neo/high.glb, 4 meshes)"
+        },
+        {
+          "type": "log",
+          "text": "[Cabinet] Loaded glTF preset: Neo Arcade"
+        },
+        {
+          "type": "log",
+          "text": "[CabinetManager] Loaded Neo Arcade"
+        },
+        {
+          "type": "log",
+          "text": "[SoundSystem] Synthesized game sounds created"
+        },
+        {
+          "type": "log",
+          "text": "[SoundSystem] Core audio ready — gold ball sounds loading in background"
+        },
+        {
+          "type": "log",
+          "text": "[SoundSystem] Initialized successfully"
+        },
+        {
+          "type": "log",
+          "text": "[Game] State changed: MENU -> PLAYING"
+        }
+      ],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "label": "viewport 768x1024",
+      "console": [
+        {
+          "type": "warning",
+          "text": "No available adapters."
+        },
+        {
+          "type": "log",
+          "text": "[Bootstrap] Renderer preference: WebGL2 (WebGL2 preference)"
+        },
+        {
+          "type": "log",
+          "text": "BJS - [01:21:25]: Babylon.js v9.38.0 - WebGL2"
+        },
+        {
+          "type": "log",
+          "text": "[Bootstrap] Active renderer: ThinEngine"
+        },
+        {
+          "type": "warning",
+          "text": "Service Worker registration blocked by Playwright"
+        },
+        {
+          "type": "warning",
+          "text": "[PWA] Service worker registration failed TypeError: Cannot read properties of undefined (reading 'waiting')\n    at http://127.0.0.1:8765/assets/workbox-window.prod.es5-Bd17z0YL.js:2:2838"
+        },
+        {
+          "type": "timeEnd",
+          "text": "[Bootstrap] Engine + Physics parallel init: 217.60205078125 ms"
+        },
+        {
+          "type": "log",
+          "text": "[Bootstrap] Render scale 1.50x CSS pixels (DPR 2.625)"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] settings_ui ⏳ start"
+        },
+        {
+          "type": "log",
+          "text": "[Accessibility] Settings loaded: {reducedMotion: false, shakeIntensity: 0.08, photosensitiveMode: false, qualityPreset: medium, enableFog: true} Accessibility: {reducedMotion: false, cameraShakeEnabled: true, flashFrequencyMax: 2, scanlineIntensity: 0.25, effectIntensity: 1}"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] settings_ui ✓ 1.2ms"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] render_bootstrap ⏳ start"
+        },
+        {
+          "type": "log",
+          "text": "[GameRenderer] Nexus Cascade arcade environment created — cabinet now feels legendary"
+        },
+        {
+          "type": "log",
+          "text": "[GameRenderer] ResizeObserver initialized"
+        },
+        {
+          "type": "log",
+          "text": "[Bootstrap] GPU caps: webgl2, hdr=rgba16f, msaa≤4, gpuTimer=no, f16=no, compressed=bc+astc+etc2"
+        },
+        {
+          "type": "log",
+          "text": "[GameRenderer] SceneOptimizer disabled via ?noopt=1"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] render_bootstrap ✓ 33.1ms"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] core_helpers ⏳ start"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] core_helpers ✓ 1.1ms"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] state_setup ⏳ start"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] state_setup ✓ 1.7ms"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] physics ⏳ start"
+        },
+        {
+          "type": "log",
+          "text": "[GameRenderer] Canvas resized: 653x718"
         },
         {
           "type": "log",
@@ -394,7 +657,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] physics ✓ 25.2ms"
+          "text": "[StageDebug] physics ✓ 46.6ms"
         },
         {
           "type": "log",
@@ -410,7 +673,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_gameplay ✓ 24.9ms"
+          "text": "[StageDebug] scene_gameplay ✓ 24.4ms"
         },
         {
           "type": "log",
@@ -418,7 +681,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_optional ✓ 14.8ms"
+          "text": "[StageDebug] scene_optional ✓ 19.2ms"
         },
         {
           "type": "log",
@@ -450,7 +713,11 @@
         },
         {
           "type": "info",
-          "text": "[PrismCore] Insert glTF loaded (high): models/inserts/prism-core/high.glb"
+          "text": "[MagSpin] Insert glTF loaded (high): models/inserts/mag-spin/high.glb"
+        },
+        {
+          "type": "info",
+          "text": "[NanoLoom] Insert glTF loaded (high): models/inserts/nano-loom/high.glb"
         },
         {
           "type": "log",
@@ -462,7 +729,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_critical ✓ 585.5ms"
+          "text": "[StageDebug] scene_critical ✓ 591.4ms"
         },
         {
           "type": "log",
@@ -470,15 +737,11 @@
         },
         {
           "type": "info",
-          "text": "[NanoLoom] Insert glTF loaded (high): models/inserts/nano-loom/high.glb"
-        },
-        {
-          "type": "info",
-          "text": "[MagSpin] Insert glTF loaded (high): models/inserts/mag-spin/high.glb"
+          "text": "[PrismCore] Insert glTF loaded (high): models/inserts/prism-core/high.glb"
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_gameplay_build ✓ 107.2ms"
+          "text": "[StageDebug] scene_gameplay_build ✓ 118.5ms"
         },
         {
           "type": "log",
@@ -498,7 +761,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] managers_postinit ✓ 0.4ms"
+          "text": "[StageDebug] managers_postinit ✓ 0.5ms"
         },
         {
           "type": "info",
@@ -506,11 +769,11 @@
         },
         {
           "type": "timeEnd",
-          "text": "[Bootstrap] Game init: 1123.801025390625 ms"
+          "text": "[Bootstrap] Game init: 1155.0458984375 ms"
         },
         {
           "type": "timeEnd",
-          "text": "[Bootstrap] Total initialization: 1317.0478515625 ms"
+          "text": "[Bootstrap] Total initialization: 1372.762939453125 ms"
         },
         {
           "type": "log",
@@ -522,7 +785,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_cosmetic ✓ 103.2ms"
+          "text": "[StageDebug] scene_cosmetic ✓ 103.0ms"
         },
         {
           "type": "log",
@@ -569,273 +832,6 @@
       "failedRequests": []
     },
     {
-      "label": "viewport 768x1024",
-      "console": [
-        {
-          "type": "warning",
-          "text": "No available adapters."
-        },
-        {
-          "type": "log",
-          "text": "[Bootstrap] Renderer preference: WebGL2 (WebGL2 preference)"
-        },
-        {
-          "type": "log",
-          "text": "BJS - [00:09:12]: Babylon.js v9.37.1 - WebGL2"
-        },
-        {
-          "type": "log",
-          "text": "[Bootstrap] Active renderer: ThinEngine"
-        },
-        {
-          "type": "warning",
-          "text": "Service Worker registration blocked by Playwright"
-        },
-        {
-          "type": "warning",
-          "text": "[PWA] Service worker registration failed TypeError: Cannot read properties of undefined (reading 'waiting')\n    at http://127.0.0.1:8765/assets/workbox-window.prod.es5-Bd17z0YL.js:2:2838"
-        },
-        {
-          "type": "timeEnd",
-          "text": "[Bootstrap] Engine + Physics parallel init: 223.7021484375 ms"
-        },
-        {
-          "type": "log",
-          "text": "[Bootstrap] Render scale 1.50x CSS pixels (DPR 2.625)"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] settings_ui ⏳ start"
-        },
-        {
-          "type": "log",
-          "text": "[Accessibility] Settings loaded: {reducedMotion: false, shakeIntensity: 0.08, photosensitiveMode: false, qualityPreset: medium, enableFog: true} Accessibility: {reducedMotion: false, cameraShakeEnabled: true, flashFrequencyMax: 2, scanlineIntensity: 0.25, effectIntensity: 1}"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] settings_ui ✓ 1.4ms"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] render_bootstrap ⏳ start"
-        },
-        {
-          "type": "log",
-          "text": "[GameRenderer] Nexus Cascade arcade environment created — cabinet now feels legendary"
-        },
-        {
-          "type": "log",
-          "text": "[GameRenderer] ResizeObserver initialized"
-        },
-        {
-          "type": "log",
-          "text": "[Bootstrap] GPU caps: webgl2, hdr=rgba16f, msaa≤4, gpuTimer=no, f16=no, compressed=bc+astc+etc2"
-        },
-        {
-          "type": "log",
-          "text": "[GameRenderer] SceneOptimizer disabled via ?noopt=1"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] render_bootstrap ✓ 37.3ms"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] core_helpers ⏳ start"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] core_helpers ✓ 1.4ms"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] state_setup ⏳ start"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] state_setup ✓ 1.9ms"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] physics ⏳ start"
-        },
-        {
-          "type": "log",
-          "text": "[GameRenderer] Canvas resized: 653x718"
-        },
-        {
-          "type": "log",
-          "text": "[Bootstrap] C++ WASM physics module warm-loaded"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] physics ✓ 28.0ms"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] scene_rendering ⏳ start"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] scene_rendering ✓ 8.8ms"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] scene_gameplay ⏳ start"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] scene_gameplay ✓ 19.8ms"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] scene_optional ⏳ start"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] scene_optional ✓ 15.0ms"
-        },
-        {
-          "type": "log",
-          "text": "[MapSystem] Loaded 10 maps (static/hardcoded; skipped /api API)"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] scene_critical ⏳ start"
-        },
-        {
-          "type": "log",
-          "text": "[GameSceneBuilder] LCD playfield created"
-        },
-        {
-          "type": "log",
-          "text": "[Decoration] Nexus Cascade premium cyber-neon decorations applied — table now feels like a high-end arcade cabinet"
-        },
-        {
-          "type": "log",
-          "text": "[GameSceneBuilder] Critical scene built: 15 flipper meshes, 1 main ball meshes"
-        },
-        {
-          "type": "log",
-          "text": "[MaterialLibrary] Environment texture loaded and cached"
-        },
-        {
-          "type": "log",
-          "text": "[GameRenderer] Scene graph built: scene:render → scene:bloom → scene:imageProcessing → scene:sharpen"
-        },
-        {
-          "type": "log",
-          "text": "[Cabinet] Built Classic Pinball from glTF (high: models/cabinet/classic/high.glb, 4 meshes)"
-        },
-        {
-          "type": "log",
-          "text": "[Cabinet] Loaded glTF preset: Classic Pinball"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] scene_critical ✓ 583.7ms"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] scene_gameplay_build ⏳ start"
-        },
-        {
-          "type": "info",
-          "text": "[PrismCore] Insert glTF loaded (high): models/inserts/prism-core/high.glb"
-        },
-        {
-          "type": "info",
-          "text": "[NanoLoom] Insert glTF loaded (high): models/inserts/nano-loom/high.glb"
-        },
-        {
-          "type": "info",
-          "text": "[MagSpin] Insert glTF loaded (high): models/inserts/mag-spin/high.glb"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] scene_gameplay_build ✓ 153.3ms"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] input_runtime ⏳ start"
-        },
-        {
-          "type": "log",
-          "text": "[Input] Gamepad support enabled"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] input_runtime ✓ 1.6ms"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] managers_postinit ⏳ start"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] managers_postinit ✓ 0.6ms"
-        },
-        {
-          "type": "info",
-          "text": "[Bootstrap] GPU probe: backend=webgl2 featureLevel=webgl2 pp=full maxUBO/stage=? degrades=0"
-        },
-        {
-          "type": "timeEnd",
-          "text": "[Bootstrap] Game init: 1162.3779296875 ms"
-        },
-        {
-          "type": "timeEnd",
-          "text": "[Bootstrap] Total initialization: 1386.295166015625 ms"
-        },
-        {
-          "type": "log",
-          "text": "[Bootstrap] Physics ready (wasm-owner)"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] scene_cosmetic ⏳ start"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] scene_cosmetic ✓ 120.4ms"
-        },
-        {
-          "type": "log",
-          "text": "[Display] Backbox graph built: backbox:clear → backbox:physical → backbox:grid → backbox:reels → backbox:video → backbox:image → backbox:character → backbox:lcd → backbox:crt → backbox:jackpot"
-        },
-        {
-          "type": "log",
-          "text": "[Cabinet] Built Neo Arcade from glTF (high: models/cabinet/neo/high.glb, 4 meshes)"
-        },
-        {
-          "type": "log",
-          "text": "[Cabinet] Loaded glTF preset: Neo Arcade"
-        },
-        {
-          "type": "log",
-          "text": "[CabinetManager] Loaded Neo Arcade"
-        },
-        {
-          "type": "log",
-          "text": "[SoundSystem] Synthesized game sounds created"
-        },
-        {
-          "type": "log",
-          "text": "[SoundSystem] Core audio ready — gold ball sounds loading in background"
-        },
-        {
-          "type": "log",
-          "text": "[SoundSystem] Initialized successfully"
-        },
-        {
-          "type": "log",
-          "text": "[Game] State changed: MENU -> PLAYING"
-        }
-      ],
-      "pageErrors": [],
-      "failedRequests": []
-    },
-    {
       "label": "viewport 1366x768",
       "console": [
         {
@@ -848,7 +844,7 @@
         },
         {
           "type": "log",
-          "text": "BJS - [00:09:58]: Babylon.js v9.37.1 - WebGL2"
+          "text": "BJS - [01:22:17]: Babylon.js v9.38.0 - WebGL2"
         },
         {
           "type": "log",
@@ -864,7 +860,7 @@
         },
         {
           "type": "timeEnd",
-          "text": "[Bootstrap] Engine + Physics parallel init: 219.4130859375 ms"
+          "text": "[Bootstrap] Engine + Physics parallel init: 215.96484375 ms"
         },
         {
           "type": "log",
@@ -876,7 +872,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] settings_ui ✓ 1.4ms"
+          "text": "[StageDebug] settings_ui ✓ 1.3ms"
         },
         {
           "type": "log",
@@ -900,7 +896,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] render_bootstrap ✓ 35.7ms"
+          "text": "[StageDebug] render_bootstrap ✓ 38.1ms"
         },
         {
           "type": "log",
@@ -908,7 +904,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] core_helpers ✓ 0.9ms"
+          "text": "[StageDebug] core_helpers ✓ 1.1ms"
         },
         {
           "type": "log",
@@ -916,7 +912,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] state_setup ✓ 2.2ms"
+          "text": "[StageDebug] state_setup ✓ 1.6ms"
         },
         {
           "type": "log",
@@ -932,7 +928,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] physics ✓ 10.6ms"
+          "text": "[StageDebug] physics ✓ 9.6ms"
         },
         {
           "type": "log",
@@ -940,7 +936,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_rendering ✓ 6.3ms"
+          "text": "[StageDebug] scene_rendering ✓ 5.7ms"
         },
         {
           "type": "log",
@@ -948,7 +944,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_gameplay ✓ 21.6ms"
+          "text": "[StageDebug] scene_gameplay ✓ 16.3ms"
         },
         {
           "type": "log",
@@ -956,7 +952,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_optional ✓ 17.6ms"
+          "text": "[StageDebug] scene_optional ✓ 14.2ms"
         },
         {
           "type": "log",
@@ -980,19 +976,11 @@
         },
         {
           "type": "log",
+          "text": "[MaterialLibrary] Environment texture loaded and cached"
+        },
+        {
+          "type": "log",
           "text": "[GameRenderer] Scene graph built: scene:render → scene:bloom → scene:imageProcessing → scene:sharpen"
-        },
-        {
-          "type": "info",
-          "text": "[PrismCore] Insert glTF loaded (high): models/inserts/prism-core/high.glb"
-        },
-        {
-          "type": "info",
-          "text": "[MagSpin] Insert glTF loaded (high): models/inserts/mag-spin/high.glb"
-        },
-        {
-          "type": "info",
-          "text": "[NanoLoom] Insert glTF loaded (high): models/inserts/nano-loom/high.glb"
         },
         {
           "type": "log",
@@ -1004,15 +992,27 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_critical ✓ 546.8ms"
+          "text": "[StageDebug] scene_critical ✓ 614.6ms"
         },
         {
           "type": "log",
           "text": "[StageDebug] scene_gameplay_build ⏳ start"
         },
         {
+          "type": "info",
+          "text": "[NanoLoom] Insert glTF loaded (high): models/inserts/nano-loom/high.glb"
+        },
+        {
+          "type": "info",
+          "text": "[MagSpin] Insert glTF loaded (high): models/inserts/mag-spin/high.glb"
+        },
+        {
+          "type": "info",
+          "text": "[PrismCore] Insert glTF loaded (high): models/inserts/prism-core/high.glb"
+        },
+        {
           "type": "log",
-          "text": "[StageDebug] scene_gameplay_build ✓ 114.8ms"
+          "text": "[StageDebug] scene_gameplay_build ✓ 116.9ms"
         },
         {
           "type": "log",
@@ -1024,7 +1024,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] input_runtime ✓ 1.6ms"
+          "text": "[StageDebug] input_runtime ✓ 1.4ms"
         },
         {
           "type": "log",
@@ -1032,7 +1032,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] managers_postinit ✓ 0.5ms"
+          "text": "[StageDebug] managers_postinit ✓ 0.4ms"
         },
         {
           "type": "info",
@@ -1040,11 +1040,11 @@
         },
         {
           "type": "timeEnd",
-          "text": "[Bootstrap] Game init: 1138.4580078125 ms"
+          "text": "[Bootstrap] Game init: 1148.400146484375 ms"
         },
         {
           "type": "timeEnd",
-          "text": "[Bootstrap] Total initialization: 1358.01708984375 ms"
+          "text": "[Bootstrap] Total initialization: 1364.47705078125 ms"
         },
         {
           "type": "log",
@@ -1056,11 +1056,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_cosmetic ✓ 94.6ms"
-        },
-        {
-          "type": "log",
-          "text": "[MaterialLibrary] Environment texture loaded and cached"
+          "text": "[StageDebug] scene_cosmetic ✓ 87.6ms"
         },
         {
           "type": "log",
@@ -1111,7 +1107,7 @@
         },
         {
           "type": "log",
-          "text": "BJS - [00:10:27]: Babylon.js v9.37.1 - WebGL2"
+          "text": "BJS - [01:23:16]: Babylon.js v9.38.0 - WebGL2"
         },
         {
           "type": "log",
@@ -1127,7 +1123,7 @@
         },
         {
           "type": "timeEnd",
-          "text": "[Bootstrap] Engine + Physics parallel init: 227.0859375 ms"
+          "text": "[Bootstrap] Engine + Physics parallel init: 516.56689453125 ms"
         },
         {
           "type": "log",
@@ -1139,7 +1135,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] settings_ui ✓ 1.3ms"
+          "text": "[StageDebug] settings_ui ✓ 1.7ms"
         },
         {
           "type": "log",
@@ -1163,7 +1159,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] render_bootstrap ✓ 34.5ms"
+          "text": "[StageDebug] render_bootstrap ✓ 43.1ms"
         },
         {
           "type": "log",
@@ -1171,7 +1167,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] core_helpers ✓ 1.1ms"
+          "text": "[StageDebug] core_helpers ✓ 1.7ms"
         },
         {
           "type": "log",
@@ -1179,7 +1175,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] state_setup ✓ 1.7ms"
+          "text": "[StageDebug] state_setup ✓ 2.3ms"
         },
         {
           "type": "log",
@@ -1195,7 +1191,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] physics ✓ 10.7ms"
+          "text": "[StageDebug] physics ✓ 56.0ms"
         },
         {
           "type": "log",
@@ -1203,7 +1199,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_rendering ✓ 6.4ms"
+          "text": "[StageDebug] scene_rendering ✓ 7.3ms"
         },
         {
           "type": "log",
@@ -1211,7 +1207,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_gameplay ✓ 19.3ms"
+          "text": "[StageDebug] scene_gameplay ✓ 16.5ms"
         },
         {
           "type": "log",
@@ -1219,7 +1215,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_optional ✓ 15.5ms"
+          "text": "[StageDebug] scene_optional ✓ 14.1ms"
         },
         {
           "type": "log",
@@ -1251,11 +1247,11 @@
         },
         {
           "type": "info",
-          "text": "[PrismCore] Insert glTF loaded (high): models/inserts/prism-core/high.glb"
+          "text": "[NanoLoom] Insert glTF loaded (high): models/inserts/nano-loom/high.glb"
         },
         {
           "type": "info",
-          "text": "[NanoLoom] Insert glTF loaded (high): models/inserts/nano-loom/high.glb"
+          "text": "[PrismCore] Insert glTF loaded (high): models/inserts/prism-core/high.glb"
         },
         {
           "type": "info",
@@ -1271,7 +1267,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_critical ✓ 556.4ms"
+          "text": "[StageDebug] scene_critical ✓ 547.1ms"
         },
         {
           "type": "log",
@@ -1279,7 +1275,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_gameplay_build ✓ 120.0ms"
+          "text": "[StageDebug] scene_gameplay_build ✓ 116.4ms"
         },
         {
           "type": "log",
@@ -1291,7 +1287,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] input_runtime ✓ 1.5ms"
+          "text": "[StageDebug] input_runtime ✓ 1.4ms"
         },
         {
           "type": "log",
@@ -1307,11 +1303,11 @@
         },
         {
           "type": "timeEnd",
-          "text": "[Bootstrap] Game init: 1157.822998046875 ms"
+          "text": "[Bootstrap] Game init: 1107.942138671875 ms"
         },
         {
           "type": "timeEnd",
-          "text": "[Bootstrap] Total initialization: 1385.014892578125 ms"
+          "text": "[Bootstrap] Total initialization: 1624.655029296875 ms"
         },
         {
           "type": "log",
@@ -1323,7 +1319,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_cosmetic ✓ 102.9ms"
+          "text": "[StageDebug] scene_cosmetic ✓ 76.0ms"
         },
         {
           "type": "log",
@@ -1374,7 +1370,7 @@
         },
         {
           "type": "log",
-          "text": "BJS - [00:11:32]: Babylon.js v9.37.1 - WebGL2"
+          "text": "BJS - [01:24:04]: Babylon.js v9.38.0 - WebGL2"
         },
         {
           "type": "log",
@@ -1389,8 +1385,12 @@
           "text": "[PWA] Service worker registration failed TypeError: Cannot read properties of undefined (reading 'waiting')\n    at http://127.0.0.1:8765/assets/workbox-window.prod.es5-Bd17z0YL.js:2:2838"
         },
         {
+          "type": "log",
+          "text": "[Bootstrap] C++ WASM physics module warm-loaded"
+        },
+        {
           "type": "timeEnd",
-          "text": "[Bootstrap] Engine + Physics parallel init: 546.5859375 ms"
+          "text": "[Bootstrap] Engine + Physics parallel init: 462.7900390625 ms"
         },
         {
           "type": "log",
@@ -1402,7 +1402,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] settings_ui ✓ 1.8ms"
+          "text": "[StageDebug] settings_ui ✓ 2.0ms"
         },
         {
           "type": "log",
@@ -1426,7 +1426,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] render_bootstrap ✓ 39.3ms"
+          "text": "[StageDebug] render_bootstrap ✓ 44.1ms"
         },
         {
           "type": "log",
@@ -1434,7 +1434,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] core_helpers ✓ 1.6ms"
+          "text": "[StageDebug] core_helpers ✓ 0.9ms"
         },
         {
           "type": "log",
@@ -1442,7 +1442,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] state_setup ✓ 2.0ms"
+          "text": "[StageDebug] state_setup ✓ 2.2ms"
         },
         {
           "type": "log",
@@ -1450,15 +1450,7 @@
         },
         {
           "type": "log",
-          "text": "[GameRenderer] Canvas resized: 1181x1299"
-        },
-        {
-          "type": "log",
-          "text": "[Bootstrap] C++ WASM physics module warm-loaded"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] physics ✓ 11.4ms"
+          "text": "[StageDebug] physics ✓ 1.0ms"
         },
         {
           "type": "log",
@@ -1466,7 +1458,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_rendering ✓ 7.2ms"
+          "text": "[StageDebug] scene_rendering ✓ 8.3ms"
         },
         {
           "type": "log",
@@ -1474,7 +1466,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_gameplay ✓ 24.6ms"
+          "text": "[StageDebug] scene_gameplay ✓ 20.4ms"
         },
         {
           "type": "log",
@@ -1482,7 +1474,11 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_optional ✓ 19.0ms"
+          "text": "[StageDebug] scene_optional ✓ 17.6ms"
+        },
+        {
+          "type": "log",
+          "text": "[GameRenderer] Canvas resized: 1181x1299"
         },
         {
           "type": "log",
@@ -1513,10 +1509,6 @@
           "text": "[GameRenderer] Scene graph built: scene:render → scene:bloom → scene:imageProcessing → scene:sharpen"
         },
         {
-          "type": "info",
-          "text": "[PrismCore] Insert glTF loaded (high): models/inserts/prism-core/high.glb"
-        },
-        {
           "type": "log",
           "text": "[Cabinet] Built Classic Pinball from glTF (high: models/cabinet/classic/high.glb, 4 meshes)"
         },
@@ -1526,11 +1518,15 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_critical ✓ 586.9ms"
+          "text": "[StageDebug] scene_critical ✓ 608.4ms"
         },
         {
           "type": "log",
           "text": "[StageDebug] scene_gameplay_build ⏳ start"
+        },
+        {
+          "type": "info",
+          "text": "[PrismCore] Insert glTF loaded (high): models/inserts/prism-core/high.glb"
         },
         {
           "type": "info",
@@ -1542,7 +1538,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_gameplay_build ✓ 120.3ms"
+          "text": "[StageDebug] scene_gameplay_build ✓ 195.0ms"
         },
         {
           "type": "log",
@@ -1554,7 +1550,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] input_runtime ✓ 1.4ms"
+          "text": "[StageDebug] input_runtime ✓ 3.0ms"
         },
         {
           "type": "log",
@@ -1562,7 +1558,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] managers_postinit ✓ 0.5ms"
+          "text": "[StageDebug] managers_postinit ✓ 0.8ms"
         },
         {
           "type": "info",
@@ -1570,11 +1566,11 @@
         },
         {
           "type": "timeEnd",
-          "text": "[Bootstrap] Game init: 1127.695068359375 ms"
+          "text": "[Bootstrap] Game init: 1306.155029296875 ms"
         },
         {
           "type": "timeEnd",
-          "text": "[Bootstrap] Total initialization: 1674.4580078125 ms"
+          "text": "[Bootstrap] Total initialization: 1769.169921875 ms"
         },
         {
           "type": "log",
@@ -1586,7 +1582,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_cosmetic ✓ 95.9ms"
+          "text": "[StageDebug] scene_cosmetic ✓ 120.8ms"
         },
         {
           "type": "log",
@@ -1619,6 +1615,14 @@
         {
           "type": "log",
           "text": "[Game] State changed: MENU -> PLAYING"
+        },
+        {
+          "type": "log",
+          "text": "[SoundSystem] Sample bank ready (9 SFX, 2 stems)"
+        },
+        {
+          "type": "log",
+          "text": "[SoundSystem] Playing music: Attract Loop"
         }
       ],
       "pageErrors": [],
@@ -1637,7 +1641,7 @@
         },
         {
           "type": "log",
-          "text": "BJS - [00:12:41]: Babylon.js v9.37.1 - WebGL2"
+          "text": "BJS - [01:25:35]: Babylon.js v9.38.0 - WebGL2"
         },
         {
           "type": "log",
@@ -1652,12 +1656,8 @@
           "text": "[PWA] Service worker registration failed TypeError: Cannot read properties of undefined (reading 'waiting')\n    at http://127.0.0.1:8765/assets/workbox-window.prod.es5-Bd17z0YL.js:2:2838"
         },
         {
-          "type": "log",
-          "text": "[Bootstrap] C++ WASM physics module warm-loaded"
-        },
-        {
           "type": "timeEnd",
-          "text": "[Bootstrap] Engine + Physics parallel init: 11876.06494140625 ms"
+          "text": "[Bootstrap] Engine + Physics parallel init: 422.172119140625 ms"
         },
         {
           "type": "log",
@@ -1673,7 +1673,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] settings_ui ✓ 1.3ms"
+          "text": "[StageDebug] settings_ui ✓ 1.4ms"
         },
         {
           "type": "log",
@@ -1697,7 +1697,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] render_bootstrap ✓ 38.3ms"
+          "text": "[StageDebug] render_bootstrap ✓ 36.9ms"
         },
         {
           "type": "log",
@@ -1713,39 +1713,11 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] state_setup ✓ 1.7ms"
+          "text": "[StageDebug] state_setup ✓ 2.4ms"
         },
         {
           "type": "log",
           "text": "[StageDebug] physics ⏳ start"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] physics ✓ 0.7ms"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] scene_rendering ⏳ start"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] scene_rendering ✓ 7.3ms"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] scene_gameplay ⏳ start"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] scene_gameplay ✓ 17.4ms"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] scene_optional ⏳ start"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] scene_optional ✓ 13.1ms"
         },
         {
           "type": "log",
@@ -1754,6 +1726,66 @@
         {
           "type": "log",
           "text": "[MapSystem] Loaded 10 maps (static/hardcoded; skipped /api API)"
+        },
+        {
+          "type": "log",
+          "text": "[MaterialLibrary] Environment texture loaded and cached"
+        },
+        {
+          "type": "log",
+          "text": "[GameRenderer] Scene graph built: scene:render → scene:bloom → scene:imageProcessing → scene:sharpen"
+        },
+        {
+          "type": "log",
+          "text": "[Bootstrap] C++ WASM physics module warm-loaded"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] physics ✓ 11556.3ms"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] scene_rendering ⏳ start"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] scene_rendering ✓ 7.9ms"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] scene_gameplay ⏳ start"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] scene_gameplay ✓ 21.3ms"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] scene_optional ⏳ start"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] scene_optional ✓ 15.7ms"
+        },
+        {
+          "type": "info",
+          "text": "[PrismCore] Insert glTF loaded (high): models/inserts/prism-core/high.glb"
+        },
+        {
+          "type": "info",
+          "text": "[NanoLoom] Insert glTF loaded (high): models/inserts/nano-loom/high.glb"
+        },
+        {
+          "type": "warning",
+          "text": "[Bootstrap] Start still disabled after 30s; loading: scene_optional (Optional toys + adventure extras)"
+        },
+        {
+          "type": "warning",
+          "text": "[InsertGltf] High LOD failed (models/inserts/mag-spin/high.glb), falling back to simple: Error: [CabinetGltf] Timed out after 10000ms loading models/inserts/mag-spin/high.glb\n    at http://127.0.0.1:8765/assets/index-DnG9GtDS.js:25:13792"
+        },
+        {
+          "type": "info",
+          "text": "[MagSpin] Insert glTF loaded (simple): models/inserts/mag-spin/simple.glb"
         },
         {
           "type": "log",
@@ -1773,14 +1805,6 @@
         },
         {
           "type": "log",
-          "text": "[MaterialLibrary] Environment texture loaded and cached"
-        },
-        {
-          "type": "info",
-          "text": "[MagSpin] Insert glTF loaded (high): models/inserts/mag-spin/high.glb"
-        },
-        {
-          "type": "log",
           "text": "[Cabinet] Built Classic Pinball from glTF (high: models/cabinet/classic/high.glb, 4 meshes)"
         },
         {
@@ -1789,23 +1813,15 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_critical ✓ 800.2ms"
+          "text": "[StageDebug] scene_critical ✓ 275.3ms"
         },
         {
           "type": "log",
           "text": "[StageDebug] scene_gameplay_build ⏳ start"
         },
         {
-          "type": "info",
-          "text": "[PrismCore] Insert glTF loaded (high): models/inserts/prism-core/high.glb"
-        },
-        {
-          "type": "info",
-          "text": "[NanoLoom] Insert glTF loaded (high): models/inserts/nano-loom/high.glb"
-        },
-        {
           "type": "log",
-          "text": "[StageDebug] scene_gameplay_build ✓ 106.8ms"
+          "text": "[StageDebug] scene_gameplay_build ✓ 92.6ms"
         },
         {
           "type": "log",
@@ -1825,7 +1841,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] managers_postinit ✓ 0.5ms"
+          "text": "[StageDebug] managers_postinit ✓ 0.4ms"
         },
         {
           "type": "info",
@@ -1833,11 +1849,11 @@
         },
         {
           "type": "timeEnd",
-          "text": "[Bootstrap] Game init: 1578.5341796875 ms"
+          "text": "[Bootstrap] Game init: 23762.087890625 ms"
         },
         {
           "type": "timeEnd",
-          "text": "[Bootstrap] Total initialization: 13454.73876953125 ms"
+          "text": "[Bootstrap] Total initialization: 24184.453125 ms"
         },
         {
           "type": "log",
@@ -1849,7 +1865,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_cosmetic ✓ 76.0ms"
+          "text": "[StageDebug] scene_cosmetic ✓ 71.7ms"
         },
         {
           "type": "log",
@@ -1908,7 +1924,7 @@
         },
         {
           "type": "log",
-          "text": "BJS - [00:13:02]: Babylon.js v9.37.1 - WebGL2"
+          "text": "BJS - [01:26:26]: Babylon.js v9.38.0 - WebGL2"
         },
         {
           "type": "log",
@@ -1923,12 +1939,8 @@
           "text": "[PWA] Service worker registration failed TypeError: Cannot read properties of undefined (reading 'waiting')\n    at http://127.0.0.1:8765/assets/workbox-window.prod.es5-Bd17z0YL.js:2:2838"
         },
         {
-          "type": "log",
-          "text": "[Bootstrap] C++ WASM physics module warm-loaded"
-        },
-        {
           "type": "timeEnd",
-          "text": "[Bootstrap] Engine + Physics parallel init: 236.971923828125 ms"
+          "text": "[Bootstrap] Engine + Physics parallel init: 229.153076171875 ms"
         },
         {
           "type": "log",
@@ -1944,7 +1956,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] settings_ui ✓ 1.3ms"
+          "text": "[StageDebug] settings_ui ✓ 1.4ms"
         },
         {
           "type": "log",
@@ -1968,7 +1980,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] render_bootstrap ✓ 32.8ms"
+          "text": "[StageDebug] render_bootstrap ✓ 35.7ms"
         },
         {
           "type": "log",
@@ -1976,7 +1988,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] core_helpers ✓ 0.7ms"
+          "text": "[StageDebug] core_helpers ✓ 1.2ms"
         },
         {
           "type": "log",
@@ -1984,7 +1996,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] state_setup ✓ 1.6ms"
+          "text": "[StageDebug] state_setup ✓ 1.8ms"
         },
         {
           "type": "log",
@@ -1992,7 +2004,15 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] physics ✓ 0.7ms"
+          "text": "[GameRenderer] Canvas resized: 295x325"
+        },
+        {
+          "type": "log",
+          "text": "[Bootstrap] C++ WASM physics module warm-loaded"
+        },
+        {
+          "type": "log",
+          "text": "[StageDebug] physics ✓ 13.9ms"
         },
         {
           "type": "log",
@@ -2000,7 +2020,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_rendering ✓ 6.0ms"
+          "text": "[StageDebug] scene_rendering ✓ 7.0ms"
         },
         {
           "type": "log",
@@ -2008,7 +2028,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_gameplay ✓ 17.0ms"
+          "text": "[StageDebug] scene_gameplay ✓ 22.0ms"
         },
         {
           "type": "log",
@@ -2016,11 +2036,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_optional ✓ 13.2ms"
-        },
-        {
-          "type": "log",
-          "text": "[GameRenderer] Canvas resized: 295x325"
+          "text": "[StageDebug] scene_optional ✓ 20.8ms"
         },
         {
           "type": "log",
@@ -2051,6 +2067,14 @@
           "text": "[GameRenderer] Scene graph built: scene:render → scene:bloom → scene:imageProcessing → scene:sharpen"
         },
         {
+          "type": "info",
+          "text": "[PrismCore] Insert glTF loaded (high): models/inserts/prism-core/high.glb"
+        },
+        {
+          "type": "info",
+          "text": "[MagSpin] Insert glTF loaded (high): models/inserts/mag-spin/high.glb"
+        },
+        {
           "type": "log",
           "text": "[Cabinet] Built Classic Pinball from glTF (high: models/cabinet/classic/high.glb, 4 meshes)"
         },
@@ -2060,7 +2084,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_critical ✓ 605.7ms"
+          "text": "[StageDebug] scene_critical ✓ 562.9ms"
         },
         {
           "type": "log",
@@ -2068,19 +2092,11 @@
         },
         {
           "type": "info",
-          "text": "[PrismCore] Insert glTF loaded (high): models/inserts/prism-core/high.glb"
-        },
-        {
-          "type": "info",
           "text": "[NanoLoom] Insert glTF loaded (high): models/inserts/nano-loom/high.glb"
         },
         {
-          "type": "info",
-          "text": "[MagSpin] Insert glTF loaded (high): models/inserts/mag-spin/high.glb"
-        },
-        {
           "type": "log",
-          "text": "[StageDebug] scene_gameplay_build ✓ 121.4ms"
+          "text": "[StageDebug] scene_gameplay_build ✓ 116.0ms"
         },
         {
           "type": "log",
@@ -2100,7 +2116,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] managers_postinit ✓ 0.6ms"
+          "text": "[StageDebug] managers_postinit ✓ 0.5ms"
         },
         {
           "type": "info",
@@ -2108,11 +2124,11 @@
         },
         {
           "type": "timeEnd",
-          "text": "[Bootstrap] Game init: 1235.94091796875 ms"
+          "text": "[Bootstrap] Game init: 1101.10302734375 ms"
         },
         {
           "type": "timeEnd",
-          "text": "[Bootstrap] Total initialization: 1473.14111328125 ms"
+          "text": "[Bootstrap] Total initialization: 1330.384033203125 ms"
         },
         {
           "type": "log",
@@ -2124,7 +2140,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_cosmetic ✓ 93.7ms"
+          "text": "[StageDebug] scene_cosmetic ✓ 83.1ms"
         },
         {
           "type": "log",
@@ -2157,6 +2173,14 @@
         {
           "type": "log",
           "text": "[Game] State changed: MENU -> PLAYING"
+        },
+        {
+          "type": "log",
+          "text": "[SoundSystem] Sample bank ready (9 SFX, 2 stems)"
+        },
+        {
+          "type": "log",
+          "text": "[SoundSystem] Playing music: Attract Loop"
         }
       ],
       "pageErrors": [],
@@ -2175,7 +2199,7 @@
         },
         {
           "type": "log",
-          "text": "BJS - [00:13:39]: Babylon.js v9.37.1 - WebGL2"
+          "text": "BJS - [01:27:05]: Babylon.js v9.38.0 - WebGL2"
         },
         {
           "type": "log",
@@ -2190,8 +2214,12 @@
           "text": "[PWA] Service worker registration failed TypeError: Cannot read properties of undefined (reading 'waiting')\n    at http://127.0.0.1:8765/assets/workbox-window.prod.es5-Bd17z0YL.js:2:2838"
         },
         {
+          "type": "log",
+          "text": "[Bootstrap] C++ WASM physics module warm-loaded"
+        },
+        {
           "type": "timeEnd",
-          "text": "[Bootstrap] Engine + Physics parallel init: 315.969970703125 ms"
+          "text": "[Bootstrap] Engine + Physics parallel init: 540.381103515625 ms"
         },
         {
           "type": "log",
@@ -2207,7 +2235,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] settings_ui ✓ 2.0ms"
+          "text": "[StageDebug] settings_ui ✓ 1.9ms"
         },
         {
           "type": "log",
@@ -2231,7 +2259,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] render_bootstrap ✓ 50.1ms"
+          "text": "[StageDebug] render_bootstrap ✓ 51.6ms"
         },
         {
           "type": "log",
@@ -2239,7 +2267,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] core_helpers ✓ 1.4ms"
+          "text": "[StageDebug] core_helpers ✓ 1.1ms"
         },
         {
           "type": "log",
@@ -2247,7 +2275,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] state_setup ✓ 1.8ms"
+          "text": "[StageDebug] state_setup ✓ 2.4ms"
         },
         {
           "type": "log",
@@ -2255,15 +2283,7 @@
         },
         {
           "type": "log",
-          "text": "[GameRenderer] Canvas resized: 630x693"
-        },
-        {
-          "type": "log",
-          "text": "[Bootstrap] C++ WASM physics module warm-loaded"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] physics ✓ 97.5ms"
+          "text": "[StageDebug] physics ✓ 1.1ms"
         },
         {
           "type": "log",
@@ -2271,7 +2291,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_rendering ✓ 8.9ms"
+          "text": "[StageDebug] scene_rendering ✓ 9.1ms"
         },
         {
           "type": "log",
@@ -2279,7 +2299,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_gameplay ✓ 19.2ms"
+          "text": "[StageDebug] scene_gameplay ✓ 30.0ms"
         },
         {
           "type": "log",
@@ -2287,7 +2307,11 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_optional ✓ 15.3ms"
+          "text": "[StageDebug] scene_optional ✓ 21.4ms"
+        },
+        {
+          "type": "log",
+          "text": "[GameRenderer] Canvas resized: 630x693"
         },
         {
           "type": "log",
@@ -2318,6 +2342,10 @@
           "text": "[GameRenderer] Scene graph built: scene:render → scene:bloom → scene:imageProcessing → scene:sharpen"
         },
         {
+          "type": "info",
+          "text": "[PrismCore] Insert glTF loaded (high): models/inserts/prism-core/high.glb"
+        },
+        {
           "type": "log",
           "text": "[Cabinet] Built Classic Pinball from glTF (high: models/cabinet/classic/high.glb, 4 meshes)"
         },
@@ -2327,15 +2355,11 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_critical ✓ 510.0ms"
+          "text": "[StageDebug] scene_critical ✓ 586.6ms"
         },
         {
           "type": "log",
           "text": "[StageDebug] scene_gameplay_build ⏳ start"
-        },
-        {
-          "type": "info",
-          "text": "[PrismCore] Insert glTF loaded (high): models/inserts/prism-core/high.glb"
         },
         {
           "type": "info",
@@ -2347,7 +2371,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_gameplay_build ✓ 135.7ms"
+          "text": "[StageDebug] scene_gameplay_build ✓ 139.3ms"
         },
         {
           "type": "log",
@@ -2375,11 +2399,11 @@
         },
         {
           "type": "timeEnd",
-          "text": "[Bootstrap] Game init: 1178.2021484375 ms"
+          "text": "[Bootstrap] Game init: 1169.22802734375 ms"
         },
         {
           "type": "timeEnd",
-          "text": "[Bootstrap] Total initialization: 1494.324951171875 ms"
+          "text": "[Bootstrap] Total initialization: 1709.76611328125 ms"
         },
         {
           "type": "log",
@@ -2391,7 +2415,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_cosmetic ✓ 91.0ms"
+          "text": "[StageDebug] scene_cosmetic ✓ 101.7ms"
         },
         {
           "type": "log",
@@ -2424,6 +2448,14 @@
         {
           "type": "log",
           "text": "[Game] State changed: MENU -> PLAYING"
+        },
+        {
+          "type": "log",
+          "text": "[SoundSystem] Sample bank ready (9 SFX, 2 stems)"
+        },
+        {
+          "type": "log",
+          "text": "[SoundSystem] Playing music: Attract Loop"
         }
       ],
       "pageErrors": [],
@@ -2442,7 +2474,7 @@
         },
         {
           "type": "log",
-          "text": "BJS - [00:14:34]: Babylon.js v9.37.1 - WebGL2"
+          "text": "BJS - [01:27:59]: Babylon.js v9.38.0 - WebGL2"
         },
         {
           "type": "log",
@@ -2458,7 +2490,7 @@
         },
         {
           "type": "timeEnd",
-          "text": "[Bootstrap] Engine + Physics parallel init: 579.4580078125 ms"
+          "text": "[Bootstrap] Engine + Physics parallel init: 188.612060546875 ms"
         },
         {
           "type": "log",
@@ -2474,7 +2506,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] settings_ui ✓ 1.2ms"
+          "text": "[StageDebug] settings_ui ✓ 1.7ms"
         },
         {
           "type": "log",
@@ -2498,7 +2530,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] render_bootstrap ✓ 33.6ms"
+          "text": "[StageDebug] render_bootstrap ✓ 40.9ms"
         },
         {
           "type": "log",
@@ -2506,7 +2538,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] core_helpers ✓ 1.4ms"
+          "text": "[StageDebug] core_helpers ✓ 1.6ms"
         },
         {
           "type": "log",
@@ -2514,7 +2546,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] state_setup ✓ 1.8ms"
+          "text": "[StageDebug] state_setup ✓ 2.3ms"
         },
         {
           "type": "log",
@@ -2530,7 +2562,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] physics ✓ 43.6ms"
+          "text": "[StageDebug] physics ✓ 16.1ms"
         },
         {
           "type": "log",
@@ -2538,7 +2570,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_rendering ✓ 7.4ms"
+          "text": "[StageDebug] scene_rendering ✓ 8.1ms"
         },
         {
           "type": "log",
@@ -2546,7 +2578,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_gameplay ✓ 20.7ms"
+          "text": "[StageDebug] scene_gameplay ✓ 21.5ms"
         },
         {
           "type": "log",
@@ -2554,7 +2586,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_optional ✓ 14.9ms"
+          "text": "[StageDebug] scene_optional ✓ 15.7ms"
         },
         {
           "type": "log",
@@ -2586,7 +2618,7 @@
         },
         {
           "type": "info",
-          "text": "[MagSpin] Insert glTF loaded (high): models/inserts/mag-spin/high.glb"
+          "text": "[NanoLoom] Insert glTF loaded (high): models/inserts/nano-loom/high.glb"
         },
         {
           "type": "log",
@@ -2598,7 +2630,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_critical ✓ 563.9ms"
+          "text": "[StageDebug] scene_critical ✓ 656.0ms"
         },
         {
           "type": "log",
@@ -2606,15 +2638,15 @@
         },
         {
           "type": "info",
-          "text": "[NanoLoom] Insert glTF loaded (high): models/inserts/nano-loom/high.glb"
-        },
-        {
-          "type": "info",
           "text": "[PrismCore] Insert glTF loaded (high): models/inserts/prism-core/high.glb"
         },
         {
+          "type": "info",
+          "text": "[MagSpin] Insert glTF loaded (high): models/inserts/mag-spin/high.glb"
+        },
+        {
           "type": "log",
-          "text": "[StageDebug] scene_gameplay_build ✓ 114.3ms"
+          "text": "[StageDebug] scene_gameplay_build ✓ 171.6ms"
         },
         {
           "type": "log",
@@ -2626,7 +2658,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] input_runtime ✓ 1.3ms"
+          "text": "[StageDebug] input_runtime ✓ 2.4ms"
         },
         {
           "type": "log",
@@ -2634,7 +2666,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] managers_postinit ✓ 0.4ms"
+          "text": "[StageDebug] managers_postinit ✓ 0.7ms"
         },
         {
           "type": "info",
@@ -2642,11 +2674,11 @@
         },
         {
           "type": "timeEnd",
-          "text": "[Bootstrap] Game init: 1105.546142578125 ms"
+          "text": "[Bootstrap] Game init: 1277.404052734375 ms"
         },
         {
           "type": "timeEnd",
-          "text": "[Bootstrap] Total initialization: 1685.222900390625 ms"
+          "text": "[Bootstrap] Total initialization: 1466.200927734375 ms"
         },
         {
           "type": "log",
@@ -2658,7 +2690,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_cosmetic ✓ 73.4ms"
+          "text": "[StageDebug] scene_cosmetic ✓ 110.5ms"
         },
         {
           "type": "log",
@@ -2729,15 +2761,11 @@
         },
         {
           "type": "log",
-          "text": "BJS - [00:15:36]: Babylon.js v9.37.1 - WebGL2"
+          "text": "BJS - [01:29:02]: Babylon.js v9.38.0 - WebGL2"
         },
         {
           "type": "log",
           "text": "[Bootstrap] Active renderer: ThinEngine"
-        },
-        {
-          "type": "log",
-          "text": "[Bootstrap] C++ WASM physics module warm-loaded"
         },
         {
           "type": "warning",
@@ -2748,8 +2776,12 @@
           "text": "[PWA] Service worker registration failed TypeError: Cannot read properties of undefined (reading 'waiting')\n    at http://127.0.0.1:8765/assets/workbox-window.prod.es5-Bd17z0YL.js:2:2838"
         },
         {
+          "type": "log",
+          "text": "[Bootstrap] C++ WASM physics module warm-loaded"
+        },
+        {
           "type": "timeEnd",
-          "text": "[Bootstrap] Engine + Physics parallel init: 194.299072265625 ms"
+          "text": "[Bootstrap] Engine + Physics parallel init: 11781.950927734375 ms"
         },
         {
           "type": "log",
@@ -2761,7 +2793,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] settings_ui ✓ 1.4ms"
+          "text": "[StageDebug] settings_ui ✓ 1.3ms"
         },
         {
           "type": "log",
@@ -2785,7 +2817,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] render_bootstrap ✓ 36.2ms"
+          "text": "[StageDebug] render_bootstrap ✓ 34.2ms"
         },
         {
           "type": "log",
@@ -2801,7 +2833,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] state_setup ✓ 1.7ms"
+          "text": "[StageDebug] state_setup ✓ 3.2ms"
         },
         {
           "type": "log",
@@ -2809,7 +2841,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] physics ✓ 0.8ms"
+          "text": "[StageDebug] physics ✓ 0.6ms"
         },
         {
           "type": "log",
@@ -2817,7 +2849,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_rendering ✓ 6.6ms"
+          "text": "[StageDebug] scene_rendering ✓ 6.5ms"
         },
         {
           "type": "log",
@@ -2825,7 +2857,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_gameplay ✓ 18.6ms"
+          "text": "[StageDebug] scene_gameplay ✓ 21.9ms"
         },
         {
           "type": "log",
@@ -2833,7 +2865,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_optional ✓ 16.8ms"
+          "text": "[StageDebug] scene_optional ✓ 24.5ms"
         },
         {
           "type": "log",
@@ -2864,14 +2896,6 @@
           "text": "[GameRenderer] Scene graph built: scene:render → scene:bloom → scene:imageProcessing → scene:sharpen"
         },
         {
-          "type": "log",
-          "text": "[MaterialLibrary] Environment texture loaded and cached"
-        },
-        {
-          "type": "info",
-          "text": "[PrismCore] Insert glTF loaded (high): models/inserts/prism-core/high.glb"
-        },
-        {
           "type": "info",
           "text": "[MagSpin] Insert glTF loaded (high): models/inserts/mag-spin/high.glb"
         },
@@ -2885,7 +2909,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_critical ✓ 610.8ms"
+          "text": "[StageDebug] scene_critical ✓ 625.9ms"
         },
         {
           "type": "log",
@@ -2893,11 +2917,15 @@
         },
         {
           "type": "info",
+          "text": "[PrismCore] Insert glTF loaded (high): models/inserts/prism-core/high.glb"
+        },
+        {
+          "type": "info",
           "text": "[NanoLoom] Insert glTF loaded (high): models/inserts/nano-loom/high.glb"
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_gameplay_build ✓ 108.7ms"
+          "text": "[StageDebug] scene_gameplay_build ✓ 138.0ms"
         },
         {
           "type": "log",
@@ -2909,7 +2937,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] input_runtime ✓ 1.4ms"
+          "text": "[StageDebug] input_runtime ✓ 2.1ms"
         },
         {
           "type": "log",
@@ -2917,7 +2945,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] managers_postinit ✓ 0.5ms"
+          "text": "[StageDebug] managers_postinit ✓ 0.7ms"
         },
         {
           "type": "info",
@@ -2925,11 +2953,11 @@
         },
         {
           "type": "timeEnd",
-          "text": "[Bootstrap] Game init: 1176.739990234375 ms"
+          "text": "[Bootstrap] Game init: 1490.409912109375 ms"
         },
         {
           "type": "timeEnd",
-          "text": "[Bootstrap] Total initialization: 1371.139892578125 ms"
+          "text": "[Bootstrap] Total initialization: 13272.6328125 ms"
         },
         {
           "type": "log",
@@ -2941,7 +2969,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_cosmetic ✓ 117.9ms"
+          "text": "[StageDebug] scene_cosmetic ✓ 85.4ms"
         },
         {
           "type": "log",
@@ -2970,6 +2998,10 @@
         {
           "type": "log",
           "text": "[CabinetManager] Loaded Neo Arcade"
+        },
+        {
+          "type": "log",
+          "text": "[MaterialLibrary] Environment texture loaded and cached"
         },
         {
           "type": "log",
@@ -3012,7 +3044,7 @@
         },
         {
           "type": "log",
-          "text": "BJS - [00:16:31]: Babylon.js v9.37.1 - WebGL2"
+          "text": "BJS - [01:29:51]: Babylon.js v9.38.0 - WebGL2"
         },
         {
           "type": "log",
@@ -3031,8 +3063,12 @@
           "text": "[Bootstrap] C++ WASM physics module warm-loaded"
         },
         {
+          "type": "warning",
+          "text": "[Bootstrap] Start still disabled after 30s; loading: engine + physics preload"
+        },
+        {
           "type": "timeEnd",
-          "text": "[Bootstrap] Engine + Physics parallel init: 513.368896484375 ms"
+          "text": "[Bootstrap] Engine + Physics parallel init: 23753.62890625 ms"
         },
         {
           "type": "log",
@@ -3044,7 +3080,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] settings_ui ✓ 1.8ms"
+          "text": "[StageDebug] settings_ui ✓ 1.7ms"
         },
         {
           "type": "log",
@@ -3068,7 +3104,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] render_bootstrap ✓ 33.3ms"
+          "text": "[StageDebug] render_bootstrap ✓ 56.4ms"
         },
         {
           "type": "log",
@@ -3076,7 +3112,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] core_helpers ✓ 0.6ms"
+          "text": "[StageDebug] core_helpers ✓ 1.1ms"
         },
         {
           "type": "log",
@@ -3084,7 +3120,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] state_setup ✓ 1.6ms"
+          "text": "[StageDebug] state_setup ✓ 2.0ms"
         },
         {
           "type": "log",
@@ -3092,7 +3128,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] physics ✓ 0.6ms"
+          "text": "[StageDebug] physics ✓ 0.8ms"
         },
         {
           "type": "log",
@@ -3100,7 +3136,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_rendering ✓ 6.0ms"
+          "text": "[StageDebug] scene_rendering ✓ 8.1ms"
         },
         {
           "type": "log",
@@ -3108,7 +3144,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_gameplay ✓ 18.3ms"
+          "text": "[StageDebug] scene_gameplay ✓ 24.2ms"
         },
         {
           "type": "log",
@@ -3116,7 +3152,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_optional ✓ 19.8ms"
+          "text": "[StageDebug] scene_optional ✓ 23.1ms"
         },
         {
           "type": "log",
@@ -3152,10 +3188,6 @@
         },
         {
           "type": "info",
-          "text": "[NanoLoom] Insert glTF loaded (high): models/inserts/nano-loom/high.glb"
-        },
-        {
-          "type": "info",
           "text": "[MagSpin] Insert glTF loaded (high): models/inserts/mag-spin/high.glb"
         },
         {
@@ -3172,15 +3204,19 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_critical ✓ 609.4ms"
+          "text": "[StageDebug] scene_critical ✓ 568.5ms"
         },
         {
           "type": "log",
           "text": "[StageDebug] scene_gameplay_build ⏳ start"
         },
         {
+          "type": "info",
+          "text": "[NanoLoom] Insert glTF loaded (high): models/inserts/nano-loom/high.glb"
+        },
+        {
           "type": "log",
-          "text": "[StageDebug] scene_gameplay_build ✓ 119.2ms"
+          "text": "[StageDebug] scene_gameplay_build ✓ 152.7ms"
         },
         {
           "type": "log",
@@ -3192,7 +3228,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] input_runtime ✓ 1.3ms"
+          "text": "[StageDebug] input_runtime ✓ 1.5ms"
         },
         {
           "type": "log",
@@ -3208,11 +3244,11 @@
         },
         {
           "type": "timeEnd",
-          "text": "[Bootstrap] Game init: 1155.81298828125 ms"
+          "text": "[Bootstrap] Game init: 1382.79296875 ms"
         },
         {
           "type": "timeEnd",
-          "text": "[Bootstrap] Total initialization: 1669.34716796875 ms"
+          "text": "[Bootstrap] Total initialization: 25136.576171875 ms"
         },
         {
           "type": "log",
@@ -3224,7 +3260,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_cosmetic ✓ 84.2ms"
+          "text": "[StageDebug] scene_cosmetic ✓ 91.9ms"
         },
         {
           "type": "log",
@@ -3252,19 +3288,19 @@
         },
         {
           "type": "log",
-          "text": "[GameRenderer] Quality tier applied: medium"
-        },
-        {
-          "type": "log",
-          "text": "[GameRenderer] Quality tier applied: high"
-        },
-        {
-          "type": "log",
           "text": "[SoundSystem] Sample bank ready (9 SFX, 2 stems)"
         },
         {
           "type": "log",
           "text": "[SoundSystem] Playing music: Attract Loop"
+        },
+        {
+          "type": "log",
+          "text": "[GameRenderer] Quality tier applied: medium"
+        },
+        {
+          "type": "log",
+          "text": "[GameRenderer] Quality tier applied: high"
         }
       ],
       "pageErrors": [],
@@ -3285,7 +3321,7 @@
         },
         {
           "type": "error",
-          "text": "Failed to bootstrap game Error: WebGL2 is not supported on this device\n    at Yu (http://127.0.0.1:8765/assets/index-DCeHXiDj.js:402:13334)\n    at Qu (http://127.0.0.1:8765/assets/index-DCeHXiDj.js:402:13827)\n    at async Promise.all (index 0)\n    at async dx (http://127.0.0.1:8765/assets/index-DCeHXiDj.js:508:42819)"
+          "text": "Failed to bootstrap game Error: WebGL2 is not supported on this device\n    at Yu (http://127.0.0.1:8765/assets/index-DnG9GtDS.js:402:13334)\n    at Qu (http://127.0.0.1:8765/assets/index-DnG9GtDS.js:402:13827)\n    at async Promise.all (index 0)\n    at async dy (http://127.0.0.1:8765/assets/index-DnG9GtDS.js:508:42820)"
         },
         {
           "type": "error",
@@ -3321,7 +3357,7 @@
         },
         {
           "type": "log",
-          "text": "BJS - [00:17:38]: Babylon.js v9.37.1 - WebGL2"
+          "text": "BJS - [01:31:17]: Babylon.js v9.38.0 - WebGL2"
         },
         {
           "type": "log",
@@ -3337,7 +3373,7 @@
         },
         {
           "type": "timeEnd",
-          "text": "[Bootstrap] Engine + Physics parallel init: 482.513916015625 ms"
+          "text": "[Bootstrap] Engine + Physics parallel init: 323.162109375 ms"
         },
         {
           "type": "log",
@@ -3353,7 +3389,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] settings_ui ✓ 1.5ms"
+          "text": "[StageDebug] settings_ui ✓ 1.9ms"
         },
         {
           "type": "log",
@@ -3377,7 +3413,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] render_bootstrap ✓ 37.3ms"
+          "text": "[StageDebug] render_bootstrap ✓ 40.8ms"
         },
         {
           "type": "log",
@@ -3393,7 +3429,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] state_setup ✓ 2.6ms"
+          "text": "[StageDebug] state_setup ✓ 1.8ms"
         },
         {
           "type": "log",
@@ -3405,23 +3441,11 @@
         },
         {
           "type": "log",
-          "text": "[MapSystem] Loaded 10 maps (static/hardcoded; skipped /api API)"
-        },
-        {
-          "type": "log",
-          "text": "[GameRenderer] Scene graph built: scene:render → scene:bloom → scene:imageProcessing → scene:sharpen"
-        },
-        {
-          "type": "log",
-          "text": "[MaterialLibrary] Environment texture loaded and cached"
-        },
-        {
-          "type": "log",
           "text": "[Bootstrap] C++ WASM physics module warm-loaded"
         },
         {
           "type": "log",
-          "text": "[StageDebug] physics ✓ 11267.5ms"
+          "text": "[StageDebug] physics ✓ 17.0ms"
         },
         {
           "type": "log",
@@ -3437,7 +3461,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_gameplay ✓ 20.8ms"
+          "text": "[StageDebug] scene_gameplay ✓ 22.5ms"
         },
         {
           "type": "log",
@@ -3445,7 +3469,11 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_optional ✓ 16.6ms"
+          "text": "[StageDebug] scene_optional ✓ 16.9ms"
+        },
+        {
+          "type": "log",
+          "text": "[MapSystem] Loaded 10 maps (static/hardcoded; skipped /api API)"
         },
         {
           "type": "log",
@@ -3464,12 +3492,16 @@
           "text": "[GameSceneBuilder] Critical scene built: 15 flipper meshes, 1 main ball meshes"
         },
         {
-          "type": "info",
-          "text": "[PrismCore] Insert glTF loaded (high): models/inserts/prism-core/high.glb"
+          "type": "log",
+          "text": "[MaterialLibrary] Environment texture loaded and cached"
+        },
+        {
+          "type": "log",
+          "text": "[GameRenderer] Scene graph built: scene:render → scene:bloom → scene:imageProcessing → scene:sharpen"
         },
         {
           "type": "info",
-          "text": "[NanoLoom] Insert glTF loaded (high): models/inserts/nano-loom/high.glb"
+          "text": "[MagSpin] Insert glTF loaded (high): models/inserts/mag-spin/high.glb"
         },
         {
           "type": "log",
@@ -3481,15 +3513,23 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_critical ✓ 353.8ms"
+          "text": "[StageDebug] scene_critical ✓ 641.3ms"
         },
         {
           "type": "log",
           "text": "[StageDebug] scene_gameplay_build ⏳ start"
         },
         {
+          "type": "info",
+          "text": "[NanoLoom] Insert glTF loaded (high): models/inserts/nano-loom/high.glb"
+        },
+        {
+          "type": "info",
+          "text": "[PrismCore] Insert glTF loaded (high): models/inserts/prism-core/high.glb"
+        },
+        {
           "type": "log",
-          "text": "[StageDebug] scene_gameplay_build ✓ 96.8ms"
+          "text": "[StageDebug] scene_gameplay_build ✓ 131.4ms"
         },
         {
           "type": "log",
@@ -3501,7 +3541,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] input_runtime ✓ 1.4ms"
+          "text": "[StageDebug] input_runtime ✓ 1.6ms"
         },
         {
           "type": "log",
@@ -3509,7 +3549,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] managers_postinit ✓ 0.4ms"
+          "text": "[StageDebug] managers_postinit ✓ 0.6ms"
         },
         {
           "type": "info",
@@ -3517,11 +3557,11 @@
         },
         {
           "type": "timeEnd",
-          "text": "[Bootstrap] Game init: 11964.259033203125 ms"
+          "text": "[Bootstrap] Game init: 1196.797119140625 ms"
         },
         {
           "type": "timeEnd",
-          "text": "[Bootstrap] Total initialization: 12446.929931640625 ms"
+          "text": "[Bootstrap] Total initialization: 1520.162109375 ms"
         },
         {
           "type": "log",
@@ -3533,7 +3573,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_cosmetic ✓ 102.1ms"
+          "text": "[StageDebug] scene_cosmetic ✓ 117.3ms"
         },
         {
           "type": "log",
@@ -3541,44 +3581,11 @@
         },
         {
           "type": "warning",
-          "text": "[Leaderboard] Refresh failed (1/5): M: arcade service disabled in this build\n    at z (http://127.0.0.1:8765/assets/arcade-api-8Lar_MJM.js:1:2621)\n    at R (http://127.0.0.1:8765/assets/arcade-api-8Lar_MJM.js:1:2574)\n    at Module.ye (http://127.0.0.1:8765/assets/arcade-api-8Lar_MJM.js:1:4009)\n    at i.refresh (http://127.0.0.1:8765/assets/leaderboard-system-BlH0M5VY.js:2:1633)"
-        },
-        {
-          "type": "warning",
-          "text": "[InsertGltf] High LOD failed (models/inserts/mag-spin/high.glb), falling back to simple: Error: [CabinetGltf] Timed out after 10000ms loading models/inserts/mag-spin/high.glb\n    at http://127.0.0.1:8765/assets/index-DCeHXiDj.js:25:13800"
-        },
-        {
-          "type": "error",
-          "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
-        },
-        {
-          "type": "error",
-          "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
-        },
-        {
-          "type": "error",
-          "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
-        },
-        {
-          "type": "info",
-          "text": "[MagSpin] Insert glTF loaded (simple): models/inserts/mag-spin/simple.glb"
+          "text": "[Leaderboard] Refresh failed (1/5): M: arcade service disabled in this build\n    at z (http://127.0.0.1:8765/assets/arcade-api-8Lar_MJM.js:1:2621)\n    at R (http://127.0.0.1:8765/assets/arcade-api-8Lar_MJM.js:1:2574)\n    at Module.ye (http://127.0.0.1:8765/assets/arcade-api-8Lar_MJM.js:1:4009)\n    at i.refresh (http://127.0.0.1:8765/assets/leaderboard-system-ByMQ9hcP.js:2:1633)"
         }
       ],
       "pageErrors": [],
-      "failedRequests": [
-        {
-          "url": "http://127.0.0.1:8765/models/inserts/mag-spin/simple.glb",
-          "error": "net::ERR_INTERNET_DISCONNECTED"
-        },
-        {
-          "url": "http://127.0.0.1:8765/models/inserts/mag-spin/simple.glb",
-          "error": "net::ERR_INTERNET_DISCONNECTED"
-        },
-        {
-          "url": "http://127.0.0.1:8765/models/inserts/mag-spin/simple.glb",
-          "error": "net::ERR_INTERNET_DISCONNECTED"
-        }
-      ]
+      "failedRequests": []
     },
     {
       "label": "loading 1366x768",
@@ -3595,7 +3602,7 @@
         },
         {
           "type": "error",
-          "text": "Failed to bootstrap game Error: WebGL2 is not supported on this device\n    at Yu (http://127.0.0.1:8765/assets/index-DCeHXiDj.js:402:13334)\n    at Qu (http://127.0.0.1:8765/assets/index-DCeHXiDj.js:402:13827)\n    at async Promise.all (index 0)\n    at async dx (http://127.0.0.1:8765/assets/index-DCeHXiDj.js:508:42819)"
+          "text": "Failed to bootstrap game Error: WebGL2 is not supported on this device\n    at Yu (http://127.0.0.1:8765/assets/index-DnG9GtDS.js:402:13334)\n    at Qu (http://127.0.0.1:8765/assets/index-DnG9GtDS.js:402:13827)\n    at async Promise.all (index 0)\n    at async dy (http://127.0.0.1:8765/assets/index-DnG9GtDS.js:508:42820)"
         },
         {
           "type": "error",
@@ -3631,7 +3638,7 @@
         },
         {
           "type": "log",
-          "text": "BJS - [00:18:21]: Babylon.js v9.37.1 - WebGL2"
+          "text": "BJS - [01:32:11]: Babylon.js v9.38.0 - WebGL2"
         },
         {
           "type": "log",
@@ -3646,8 +3653,16 @@
           "text": "[PWA] Service worker registration failed TypeError: Cannot read properties of undefined (reading 'waiting')\n    at http://127.0.0.1:8765/assets/workbox-window.prod.es5-Bd17z0YL.js:2:2838"
         },
         {
+          "type": "log",
+          "text": "[Bootstrap] C++ WASM physics module warm-loaded"
+        },
+        {
+          "type": "warning",
+          "text": "[Bootstrap] Start still disabled after 30s; loading: engine + physics preload"
+        },
+        {
           "type": "timeEnd",
-          "text": "[Bootstrap] Engine + Physics parallel init: 244.3388671875 ms"
+          "text": "[Bootstrap] Engine + Physics parallel init: 23546.669921875 ms"
         },
         {
           "type": "log",
@@ -3659,7 +3674,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] settings_ui ✓ 2.2ms"
+          "text": "[StageDebug] settings_ui ✓ 1.5ms"
         },
         {
           "type": "log",
@@ -3683,7 +3698,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] render_bootstrap ✓ 54.2ms"
+          "text": "[StageDebug] render_bootstrap ✓ 42.0ms"
         },
         {
           "type": "log",
@@ -3691,7 +3706,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] core_helpers ✓ 1.9ms"
+          "text": "[StageDebug] core_helpers ✓ 0.9ms"
         },
         {
           "type": "log",
@@ -3699,7 +3714,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] state_setup ✓ 2.6ms"
+          "text": "[StageDebug] state_setup ✓ 1.9ms"
         },
         {
           "type": "log",
@@ -3707,15 +3722,7 @@
         },
         {
           "type": "log",
-          "text": "[GameRenderer] Canvas resized: 630x693"
-        },
-        {
-          "type": "log",
-          "text": "[Bootstrap] C++ WASM physics module warm-loaded"
-        },
-        {
-          "type": "log",
-          "text": "[StageDebug] physics ✓ 14.9ms"
+          "text": "[StageDebug] physics ✓ 0.7ms"
         },
         {
           "type": "log",
@@ -3723,7 +3730,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_rendering ✓ 7.1ms"
+          "text": "[StageDebug] scene_rendering ✓ 7.4ms"
         },
         {
           "type": "log",
@@ -3731,7 +3738,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_gameplay ✓ 20.1ms"
+          "text": "[StageDebug] scene_gameplay ✓ 23.9ms"
         },
         {
           "type": "log",
@@ -3739,7 +3746,11 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_optional ✓ 17.4ms"
+          "text": "[StageDebug] scene_optional ✓ 25.1ms"
+        },
+        {
+          "type": "log",
+          "text": "[GameRenderer] Canvas resized: 630x693"
         },
         {
           "type": "log",
@@ -3762,16 +3773,8 @@
           "text": "[GameSceneBuilder] Critical scene built: 15 flipper meshes, 1 main ball meshes"
         },
         {
-          "type": "log",
-          "text": "[GameRenderer] Scene graph built: scene:render → scene:bloom → scene:imageProcessing → scene:sharpen"
-        },
-        {
-          "type": "log",
-          "text": "[MaterialLibrary] Environment texture loaded and cached"
-        },
-        {
           "type": "info",
-          "text": "[MagSpin] Insert glTF loaded (high): models/inserts/mag-spin/high.glb"
+          "text": "[NanoLoom] Insert glTF loaded (high): models/inserts/nano-loom/high.glb"
         },
         {
           "type": "log",
@@ -3783,7 +3786,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_critical ✓ 749.0ms"
+          "text": "[StageDebug] scene_critical ✓ 731.9ms"
         },
         {
           "type": "log",
@@ -3791,7 +3794,7 @@
         },
         {
           "type": "info",
-          "text": "[NanoLoom] Insert glTF loaded (high): models/inserts/nano-loom/high.glb"
+          "text": "[MagSpin] Insert glTF loaded (high): models/inserts/mag-spin/high.glb"
         },
         {
           "type": "info",
@@ -3799,7 +3802,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_gameplay_build ✓ 161.3ms"
+          "text": "[StageDebug] scene_gameplay_build ✓ 180.9ms"
         },
         {
           "type": "log",
@@ -3811,7 +3814,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] input_runtime ✓ 1.5ms"
+          "text": "[StageDebug] input_runtime ✓ 2.1ms"
         },
         {
           "type": "log",
@@ -3819,7 +3822,7 @@
         },
         {
           "type": "log",
-          "text": "[StageDebug] managers_postinit ✓ 0.4ms"
+          "text": "[StageDebug] managers_postinit ✓ 0.6ms"
         },
         {
           "type": "info",
@@ -3827,11 +3830,11 @@
         },
         {
           "type": "timeEnd",
-          "text": "[Bootstrap] Game init: 1438.532958984375 ms"
+          "text": "[Bootstrap] Game init: 1674.1640625 ms"
         },
         {
           "type": "timeEnd",
-          "text": "[Bootstrap] Total initialization: 1683.02099609375 ms"
+          "text": "[Bootstrap] Total initialization: 25220.992919921875 ms"
         },
         {
           "type": "log",
@@ -3839,11 +3842,15 @@
         },
         {
           "type": "log",
+          "text": "[MaterialLibrary] Environment texture loaded and cached"
+        },
+        {
+          "type": "log",
           "text": "[StageDebug] scene_cosmetic ⏳ start"
         },
         {
           "type": "log",
-          "text": "[StageDebug] scene_cosmetic ✓ 93.4ms"
+          "text": "[StageDebug] scene_cosmetic ✓ 135.0ms"
         },
         {
           "type": "log",
@@ -3851,7 +3858,11 @@
         },
         {
           "type": "warning",
-          "text": "[Leaderboard] Refresh failed (1/5): M: arcade service disabled in this build\n    at z (http://127.0.0.1:8765/assets/arcade-api-8Lar_MJM.js:1:2621)\n    at R (http://127.0.0.1:8765/assets/arcade-api-8Lar_MJM.js:1:2574)\n    at Module.ye (http://127.0.0.1:8765/assets/arcade-api-8Lar_MJM.js:1:4009)\n    at i.refresh (http://127.0.0.1:8765/assets/leaderboard-system-BlH0M5VY.js:2:1633)"
+          "text": "[Leaderboard] Refresh failed (1/5): M: arcade service disabled in this build\n    at z (http://127.0.0.1:8765/assets/arcade-api-8Lar_MJM.js:1:2621)\n    at R (http://127.0.0.1:8765/assets/arcade-api-8Lar_MJM.js:1:2574)\n    at Module.ye (http://127.0.0.1:8765/assets/arcade-api-8Lar_MJM.js:1:4009)\n    at i.refresh (http://127.0.0.1:8765/assets/leaderboard-system-ByMQ9hcP.js:2:1633)"
+        },
+        {
+          "type": "log",
+          "text": "[GameRenderer] Scene graph built: scene:render → scene:bloom → scene:imageProcessing → scene:sharpen"
         }
       ],
       "pageErrors": [],
@@ -3860,7 +3871,7 @@
   ],
   "errors": [],
   "buildInfo": {
-    "buildId": "67544e407f0f",
+    "buildId": "8e49a8a3738d",
     "wasmSha256": "1965ebf416dbf6e5a455461aedb51ed6e037ad5c242833aa5c34bb035f7e2012"
   },
   "summary": {
