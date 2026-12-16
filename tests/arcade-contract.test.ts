@@ -39,6 +39,9 @@ type Spec = {
 
 const spec = load(readFileSync(resolve(__dirname, '../docs/api/arcade.openapi.yaml'), 'utf8')) as Spec
 const ajv = new Ajv({ allErrors: true })
+// ajv 8 ships no formats (ajv 6 did) and strict mode throws on an unknown one; the contract only uses
+// `date-time`, so check that one here (RFC 3339 shape, and Date.parse accepts it) instead of adding ajv-formats.
+ajv.addFormat('date-time', (s: string) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/i.test(s) && !Number.isNaN(Date.parse(s)))
 
 /** Inline `#/components/schemas/*` refs so ajv sees one self-contained schema. */
 function deref(node: unknown): unknown {
@@ -51,7 +54,7 @@ function deref(node: unknown): unknown {
 
 function schemaErrors(schema: Schema, value: unknown): string[] {
   const validate = ajv.compile(deref(schema) as object)
-  return validate(value) ? [] : (validate.errors ?? []).map((e) => `${e.dataPath} ${e.message}`)
+  return validate(value) ? [] : (validate.errors ?? []).map((e) => `${e.instancePath} ${e.message}`)
 }
 
 interface Captured {

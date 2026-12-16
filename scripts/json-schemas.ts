@@ -6,7 +6,7 @@
  * `npm run schemas:json`, and `tests/json-schemas.test.ts` fails when a file
  * has drifted from its schema.
  *
- * Draft-07, so the repo's ajv@6 can check shipped files against them. Rules a
+ * Draft-07, so the repo's ajv (the default draft-07 class) can check shipped files against them. Rules a
  * JSON Schema cannot say (`v.check`, cross-field checks, finite numbers) are
  * left out: the files give completion and shape errors in an editor; the
  * Valibot schema stays the validator.
