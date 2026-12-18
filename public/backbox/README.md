@@ -1,5 +1,11 @@
 # Backbox Display Media System
 
+> **Sources do not go in `public/`.** Vite copies `public/` into `dist/` verbatim, and `npm run check:bundle`
+> fails the build on any file over 8 MiB or a `dist/` over 40 MiB. Raw clips live in
+> `assets-src/backbox/` (the twelve state clips are in `assets-src/backbox/states/`); only transcoded
+> outputs listed in `assets-src/backbox/manifest.json`, plus the four state loops
+> (`attract`, `reach`, `fever`, `jackpot`), belong here. Run `node scripts/transcode-backbox.mjs`.
+
 The head-of-table backbox display is a **layered media presentation system** that supports video, images, procedural reels, and shader backgrounds. It reacts to game states (idle, fever, jackpot, adventure) to show different content.
 
 ## Quick Start
