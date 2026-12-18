@@ -1,6 +1,62 @@
 {
-  "$comment": "#486 A1: transcode sources for public/backbox/. `node scripts/transcode-backbox.mjs` reads this; outputs are committed. `originalName` is the pre-#486 filename under public/backbox/.",
+  "$comment": "#486 A1: transcode sources for public/backbox/. `node scripts/transcode-backbox.mjs` reads this; outputs are committed. `originalName` is the pre-#486 filename under public/backbox/. `kind: state` entries are the four display-state loops (attract / reach / fever / jackpot, source in states/, a seamless `loop`, a real .png poster). `shipped: false` keeps a source and its entry but ships nothing (scripts/check-public-assets.mjs rejects the output in public/). The other states/ sources (7WQuH H1pOU KMroR P5WOD l8t1I thRyT tmfx6 yHb3E) are unused raw clips; see docs/BACKBOX_VIDEO_GUIDE.md.",
   "entries": [
+    {
+      "slug": "attract",
+      "kind": "state",
+      "source": "states/MOpBL.mp4",
+      "output": "attract.mp4",
+      "poster": "attract.png",
+      "fps": 24,
+      "loop": {
+        "crossfadeSec": 1
+      },
+      "posterTime": 3.0,
+      "posterWidth": 480,
+      "posterColors": 48
+    },
+    {
+      "slug": "reach",
+      "kind": "state",
+      "source": "states/ez9jU.mp4",
+      "output": "reach.mp4",
+      "poster": "reach.png",
+      "fps": 24,
+      "loop": {
+        "crossfadeSec": 1
+      },
+      "posterTime": 3.0,
+      "posterWidth": 480,
+      "posterColors": 48
+    },
+    {
+      "slug": "fever",
+      "kind": "state",
+      "source": "states/9NBPo.mp4",
+      "output": "fever.mp4",
+      "poster": "fever.png",
+      "fps": 24,
+      "loop": {
+        "crossfadeSec": 1
+      },
+      "posterTime": 3.0,
+      "posterWidth": 480,
+      "posterColors": 48
+    },
+    {
+      "slug": "jackpot",
+      "kind": "state",
+      "source": "states/afhBj.mp4",
+      "output": "jackpot.mp4",
+      "poster": "jackpot.png",
+      "fps": 24,
+      "loop": {
+        "crossfadeSec": 1
+      },
+      "posterTime": 5.5,
+      "posterWidth": 480,
+      "posterColors": 48
+    },
     {
       "slug": "chrono-core",
       "kind": "track",
@@ -103,7 +159,8 @@
       "source": "incidents/lattice-updraft.mp4",
       "output": "incidents/lattice-updraft.mp4",
       "poster": "incidents/lattice-updraft.webp",
-      "originalName": "lattice-updraft.mp4"
+      "originalName": "lattice-updraft.mp4",
+      "shipped": false
     },
     {
       "slug": "pin-cascade",
@@ -111,7 +168,8 @@
       "source": "incidents/pin-cascade.mp4",
       "output": "incidents/pin-cascade.mp4",
       "poster": "incidents/pin-cascade.webp",
-      "originalName": "pin-cascade.mp4"
+      "originalName": "pin-cascade.mp4",
+      "shipped": false
     },
     {
       "slug": "spinner-strike",
@@ -119,7 +177,8 @@
       "source": "incidents/spinner-strike.mp4",
       "output": "incidents/spinner-strike.mp4",
       "poster": "incidents/spinner-strike.webp",
-      "originalName": "spinner-strike.mp4"
+      "originalName": "spinner-strike.mp4",
+      "shipped": false
     }
   ]
 }
