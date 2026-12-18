@@ -3,8 +3,8 @@
  * system, haptics and the HUD message. The rendered game's `GamePhysicsController` subscribes; the
  * sim (and the headless replay runner) never does, so a cue can never move a score or a ball.
  *
- * Lamp cues have no renderer yet: a program's lamps are state its conditions read (`lit`), and the
- * insert lamps that will draw them arrive with the playfield primitives (#556 Slice 2).
+ * Lamp cues are dirty flags for the controller's lazy playfield insert board (`lamp-board.ts`).
+ * It pulls the current engine's state in the visual phase; this function leaves lamps alone.
  */
 
 import type { PachinballEventMap } from '../../core/event-bus'

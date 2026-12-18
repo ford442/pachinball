@@ -30,11 +30,26 @@ const scratchGhostPos = new Vector3()
 export class GamePhysicsController extends SimPhysicsController {
   private readonly meshInterpolation = new MeshInterpolationSystem()
   private readonly visualPhase: VisualPhase
+  private lampBoard: import('./lamp-board').LampBoard | null = null
+  private lampEngine: ReturnType<typeof this.scoringBridge.getRulesEngine> | null = null
+  private lampDirty = false
+  private lampLoading = false
+  private lampDisposed = false
 
   constructor(host: PhysicsHost) {
     super(host)
     this.visualPhase = new VisualPhase(host, this.meshInterpolation, this.frame)
-    this.eventBusUnsubscribers.push(host.eventBus.on('rules:cue', (cue) => presentRulesCue(host, cue)))
+    this.eventBusUnsubscribers.push(host.eventBus.on('rules:cue', (cue) => {
+      if ('lamp' in cue) this.lampDirty = true
+      else presentRulesCue(host, cue)
+    }))
+  }
+
+  override dispose(): void {
+    this.lampDisposed = true
+    this.lampBoard?.dispose()
+    this.lampBoard = null
+    super.dispose()
   }
 
   protected override capturePreStep(): void {
@@ -88,6 +103,24 @@ export class GamePhysicsController extends SimPhysicsController {
   /** Frame-scheduler `visuals` phase (`visual-phase.ts`). */
   updateVisuals(): void {
     this.visualPhase.update()
+    if (this.lampDisposed) return
+    const engine = this.scoringBridge.getRulesEngine()
+    if (engine !== this.lampEngine) {
+      this.lampEngine = engine
+      this.lampDirty = true
+      if (!this.lampBoard && !this.lampLoading &&
+        this.scoringBridge.getRunRules().program.handlers.some((h) => h.do.some((a) => 'light' in a))) {
+        this.lampLoading = true
+        void import('./lamp-board').then(({ LampBoard }) => {
+          if (this.lampDisposed || this.host.signal?.aborted) return
+          this.lampBoard = new LampBoard(this.host, this.scoringBridge)
+          this.lampBoard.update(true)
+        }).catch((error: unknown) => console.warn('[lamps] Could not load inserts', error))
+          .finally(() => { this.lampLoading = false })
+      }
+    }
+    this.lampBoard?.update(this.lampDirty)
+    this.lampDirty = false
   }
 
   /** The mesh drawing `body` (the ball view's O(1) lookup); presentation and tests only, never gameplay. */
