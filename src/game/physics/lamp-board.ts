@@ -93,7 +93,8 @@ export class LampBoard {
     }
     const placements: Array<{ x: number; z: number; radius: number }> = []
     for (const id of names) {
-      const authored = this.host.machine?.lamps?.[id]
+      const map = this.host.machine?.lamps
+      const authored = map && Object.hasOwn(map, id) ? map[id] : undefined
       const sensor = GameConfig.table.laneSensors.find((lane) => lane.id === id)
       const position = authored ?? sensor?.position
       if (!position) {
@@ -127,6 +128,8 @@ export class LampBoard {
     mesh.parent = parent
     mesh.material = getTransientUnlitMaterial(scene)
     mesh.isPickable = false
+    // Share the flipper art's depth group; group 1 clears the deck's group-0 depth.
+    mesh.renderingGroupId = 1
     mesh.doNotSyncBoundingInfo = true
     mesh.alwaysSelectAsActiveMesh = true
     mesh.thinInstanceSetBuffer('matrix', matrices, 16, false)

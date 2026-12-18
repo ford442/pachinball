@@ -54,6 +54,7 @@ describe('rules lamp inserts', () => {
     expect(f.fake.state.count).toBe(3)
     expect(f.fake.raw.alwaysSelectAsActiveMesh).toBe(true)
     expect(f.fake.raw.isPickable).toBe(false)
+    expect(f.fake.mesh.renderingGroupId).toBe(1)
     expect(f.fake.raw.thinInstanceSetBuffer).toHaveBeenCalledWith('matrix', expect.any(Float32Array), 16, false)
     expect(f.fake.raw.thinInstanceSetBuffer).toHaveBeenCalledWith('color', expect.any(Float32Array), 4, false)
     const m = bufferOf(f.fake, 'matrix')
@@ -93,6 +94,14 @@ describe('rules lamp inserts', () => {
     expect(warn).toHaveBeenCalledExactlyOnceWith('[lamps] No playfield placement for "missing"')
     expect(MeshBuilder.CreateDisc).not.toHaveBeenCalled()
     warn.mockRestore()
+  })
+
+  it('does not mistake an inherited object property for a placement', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const f = setup(['constructor', 'toString'], {})
+    f.board.update(true)
+    expect(warn).toHaveBeenCalledTimes(2)
+    expect(MeshBuilder.CreateDisc).not.toHaveBeenCalled()
   })
 
   it('resets from engine identity without a cue, and uses the new run’s program', () => {
