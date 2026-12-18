@@ -56,8 +56,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@babylonjs/core": "^9.39.0",
-    "@babylonjs/loaders": "^9.39.0",
+    "@babylonjs/core": "^9.40.0",
+    "@babylonjs/loaders": "^9.40.0",
     "@dimforge/rapier3d-compat": "^0.15.1",
     "idb-keyval": "^6.3.0",
     "valibot": "^1.6.0"
