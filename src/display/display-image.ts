@@ -12,7 +12,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
-import type { DisplayConfig, ImageBlendMode } from './display-types'
+import type { DisplayConfig } from './display-types'
 import { DISPLAY_LAYER_Z } from './display-layer-depth'
 
 export class DisplayImageLayer {
@@ -47,7 +47,7 @@ export class DisplayImageLayer {
     }
   }
 
-  loadImage(path: string, opacity?: number, blendMode?: ImageBlendMode): void {
+  loadImage(path: string, opacity?: number): void {
     // Clean up existing resources first
     if (this.texture) {
       this.texture.dispose()
@@ -64,9 +64,9 @@ export class DisplayImageLayer {
     mat.diffuseTexture = this.texture
     mat.alpha = opacity ?? 1.0
 
-    if (blendMode === 'additive') {
-      mat.emissiveColor = Color3.White()
-    }
+    // Unlit (disableLighting): the texture reaches the screen only through the emissive colour, so it is white for
+    // every blend mode. Left black, a `normal` image rendered black and veiled whatever was behind it.
+    mat.emissiveColor = Color3.White()
 
     mat.disableLighting = true
 

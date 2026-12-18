@@ -147,6 +147,11 @@ the clips arrived with; the other eight there are unused raw clips):
 
 To swap one, change `source` (and `posterTime`) on that entry and rerun the script for that slug.
 
+**Clip and poster at runtime.** A state's `.png` is the clip's poster (`applyStateMedia`, `display-state-presentation.ts`): visible while
+the clip loads and if it fails (404, decode error, 5 s timeout), hidden while it plays, because the image plane sits in front of the video plane.
+The boot state (IDLE / attract) loads its media when the backbox is built. A failed clip frees only the clip; the next state still loads its own.
+`tests/display-video-layer.test.ts` pins this.
+
 **Size.** Each loop is ~0.95 MiB (121 frames, 480 px / 48-colour poster ~45 KiB). The service worker precaches every `.png`,
 so posters count against `precacheTotalKiBMax`; the `.mp4` and `.webp` are not precached (`globIgnores` in `vite.config.ts`).
 `npm run check:bundle` fails when `dist/` exceeds `distTotalMiBMax` (40) or any file exceeds `distFileMiBMax` (8) — see `bundle-budget.json`.

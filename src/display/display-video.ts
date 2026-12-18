@@ -51,14 +51,18 @@ export class DisplayVideoLayer {
   /**
    * Load a video from URL
    * NULL FIX: Properly handles cleanup before loading new video
+   *
+   * `onStatus(true)` fires when this clip is actually playing; `onStatus(false)` when it failed to load or timed out.
+   * Neither fires for a clip that has since been replaced, so a caller can show a poster until `true` and again on `false`.
    */
-  loadVideo(url: string): void {
+  loadVideo(url: string, onStatus?: (playing: boolean) => void): void {
     // NULL FIX: Clean up any existing video first
     this.disposeVideo()
 
     try {
-      this.videoElement = document.createElement('video')
-      this.videoElement.src = url
+      const element = document.createElement('video')
+      this.videoElement = element
+      element.src = url
       this.videoElement.loop = true
       this.videoElement.muted = true
       this.videoElement.playsInline = true
@@ -68,18 +72,20 @@ export class DisplayVideoLayer {
       document.body.appendChild(this.videoElement)
 
       // Event handlers
-      this.videoElement.onloadeddata = () => {
+      element.onloadeddata = () => {
+        if (this.videoElement !== element) return
         this.loaded = true
         this.videoTexture = new VideoTexture(
           'displayVideo',
-          this.videoElement!,
+          element,
           this.scene,
           true,
           true,
           Texture.TRILINEAR_SAMPLINGMODE,
-          { autoPlay: false, autoUpdateTexture: true }
+          // autoPlay: false makes Babylon play muted and pause on the first `playing` event, which races our own play().
+          { autoPlay: true, autoUpdateTexture: true }
         )
-        this.videoElement?.play().catch(() => {
+        element.play().catch(() => {
           console.warn('[DisplayVideo] Autoplay blocked')
         })
 
@@ -92,22 +98,32 @@ export class DisplayVideoLayer {
         }
       }
 
-      this.videoElement.onerror = () => {
-        console.warn('[DisplayVideo] Failed to load:', url)
-        this.dispose()
+      element.onplaying = () => {
+        if (this.videoElement === element) onStatus?.(true)
       }
 
-      // Timeout fallback. A late fire after dispose() is a no-op: dispose() nulls videoElement.
-      // eslint-disable-next-line no-restricted-syntax -- guarded by `this.videoElement`, which dispose() clears
+      // Only the clip that is current may fail itself: a replaced clip's late `error` (empty src) or timer must not
+      // dispose its replacement. A failure frees the clip but keeps the mesh, so the next state can still load one.
+      element.onerror = () => {
+        if (this.videoElement !== element) return
+        console.warn('[DisplayVideo] Failed to load:', url)
+        this.disposeVideo()
+        onStatus?.(false)
+      }
+
+      // Timeout fallback, tied to this element.
+      // eslint-disable-next-line no-restricted-syntax -- guarded by `this.videoElement === element`, which disposeVideo() clears
       setTimeout(() => {
-        if (!this.loaded && this.videoElement) {
+        if (!this.loaded && this.videoElement === element) {
           console.warn('[DisplayVideo] Load timeout')
-          this.dispose()
+          this.disposeVideo()
+          onStatus?.(false)
         }
       }, 5000)
     } catch (err) {
       console.warn('[DisplayVideo] Error creating video:', err)
-      this.dispose()
+      this.disposeVideo()
+      onStatus?.(false)
     }
   }
 
@@ -156,6 +172,10 @@ export class DisplayVideoLayer {
   private disposeVideo(): void {
     try {
       if (this.videoElement) {
+        // The empty-src load() below fires an `error` on this element about a second later.
+        this.videoElement.onerror = null
+        this.videoElement.onloadeddata = null
+        this.videoElement.onplaying = null
         this.videoElement.pause?.()
         this.videoElement.src = ''
         this.videoElement.load?.()

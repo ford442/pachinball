@@ -38,8 +38,10 @@ export function applyStateMedia(layers: StateMediaLayers, media: StateMediaConfi
   const videoUrl = media.videoPath || ''
   const imageUrl = media.imagePath || ''
 
+  // With both, the image is the clip's poster: shown while the clip loads and if it fails, hidden while it plays
+  // (it sits in front of the video plane and would otherwise cover it).
   if (videoUrl) {
-    video.loadVideo(videoUrl)
+    video.loadVideo(videoUrl, imageUrl ? (playing) => image.setVisible(!playing) : undefined)
     video.setVisible(true)
   } else {
     video.setVisible(false)
