@@ -3,7 +3,9 @@
  *
  *  - A replaced clip's late `error` / timer never disposes its replacement.
  *  - A failed or timed-out clip frees the clip but keeps the mesh, so the next state can load one.
- *  - `onStatus(true)` when the clip plays, `onStatus(false)` when it fails; never for a replaced clip.
+ *  - The status listener hears true when the clip plays and false when it fails; never for a replaced clip, and it
+ *    persists across clips until it is cleared (a story clip failing restores the state's poster).
+ *  - A mesh with no live texture is hidden (a failed clip in a video-only state must not show Babylon's default plane).
  *  - VideoTexture autoPlay is on (Babylon's autoPlay:false primes with play + pause and races our play()).
  *  - applyStateMedia shows the image as the poster until the clip plays, and again if it fails.
  *  - The image material is white-emissive for every blend mode (unlit: black emissive hid the poster).
@@ -127,7 +129,8 @@ describe('DisplayVideoLayer', () => {
   it('reports playing for the current clip', () => {
     const layer = makeLayer()
     const onStatus = vi.fn()
-    layer.loadVideo('a.mp4', onStatus)
+    layer.setStatusListener(onStatus)
+    layer.loadVideo('a.mp4')
     videos[0]!.onloadeddata?.()
     videos[0]!.onplaying?.()
     expect(onStatus).toHaveBeenCalledExactlyOnceWith(true)
@@ -137,8 +140,10 @@ describe('DisplayVideoLayer', () => {
     const layer = makeLayer()
     const first = vi.fn()
     const second = vi.fn()
-    layer.loadVideo('a.mp4', first)
-    layer.loadVideo('b.mp4', second)
+    layer.setStatusListener(first)
+    layer.loadVideo('a.mp4')
+    layer.setStatusListener(second)
+    layer.loadVideo('b.mp4')
     const [a, b] = videos as [FakeVideo, FakeVideo]
     // disposeVideo cleared the old element's handlers, and even a captured one is ignored.
     expect(a.onerror).toBeNull()
@@ -155,7 +160,8 @@ describe('DisplayVideoLayer', () => {
   it('a failed load frees the clip, keeps the mesh and reports false once', () => {
     const layer = makeLayer()
     const onStatus = vi.fn()
-    layer.loadVideo('a.mp4', onStatus)
+    layer.setStatusListener(onStatus)
+    layer.loadVideo('a.mp4')
     videos[0]!.onerror?.()
     expect(onStatus).toHaveBeenCalledExactlyOnceWith(false)
     expect(layer.getMeshes()).toHaveLength(1)
@@ -173,7 +179,8 @@ describe('DisplayVideoLayer', () => {
   it('a clip that never loads times out after 5 s and reports false', () => {
     const layer = makeLayer()
     const onStatus = vi.fn()
-    layer.loadVideo('a.mp4', onStatus)
+    layer.setStatusListener(onStatus)
+    layer.loadVideo('a.mp4')
     vi.advanceTimersByTime(4999)
     expect(onStatus).not.toHaveBeenCalled()
     vi.advanceTimersByTime(2)
@@ -184,11 +191,58 @@ describe('DisplayVideoLayer', () => {
   it('a clip that loaded is not timed out', () => {
     const layer = makeLayer()
     const onStatus = vi.fn()
-    layer.loadVideo('a.mp4', onStatus)
+    layer.setStatusListener(onStatus)
+    layer.loadVideo('a.mp4')
     videos[0]!.onloadeddata?.()
     vi.advanceTimersByTime(6000)
     expect(onStatus).not.toHaveBeenCalled()
     expect(layer.isLoaded()).toBe(true)
+  })
+})
+
+describe('DisplayVideoLayer visibility and listener', () => {
+  it('hides the mesh while there is no clip texture and after a failure, even when visibility was requested', () => {
+    const layer = makeLayer()
+    layer.setVisible(true)
+    const mesh = layer.getMeshes()[0]!
+    expect(mesh.isVisible).toBe(false) // nothing loaded yet
+    layer.loadVideo('a.mp4')
+    layer.setVisible(true) // applyStateMedia does this right after loadVideo
+    expect(mesh.isVisible).toBe(false)
+    videos[0]!.onloadeddata?.()
+    expect(mesh.isVisible).toBe(true)
+    videos[0]!.onerror?.()
+    expect(mesh.isVisible).toBe(false)
+  })
+
+  it('stays hidden when asked to be hidden even with a texture', () => {
+    const layer = makeLayer()
+    layer.loadVideo('a.mp4')
+    videos[0]!.onloadeddata?.()
+    layer.setVisible(false)
+    expect(layer.getMeshes()[0]!.isVisible).toBe(false)
+  })
+
+  it('a cleared listener hears nothing from a clip still loading for the previous state', () => {
+    const layer = makeLayer()
+    const poster = vi.fn()
+    layer.setStatusListener(poster)
+    layer.loadVideo('a.mp4')
+    layer.setStatusListener(undefined) // the next state has no clip
+    videos[0]!.onerror?.()
+    expect(poster).not.toHaveBeenCalled()
+  })
+
+  it('a story clip loaded with no new listener reports a failure to the state\'s poster', () => {
+    const layer = makeLayer()
+    const poster = vi.fn()
+    layer.setStatusListener(poster)
+    layer.loadVideo('state.mp4')
+    videos[0]!.onloadeddata?.()
+    videos[0]!.onplaying?.()
+    layer.loadVideo('story.mp4')
+    videos[1]!.onerror?.()
+    expect(poster.mock.calls).toEqual([[true], [false]])
   })
 })
 
@@ -207,32 +261,38 @@ describe('DisplayImageLayer', () => {
 describe('applyStateMedia poster', () => {
   function layers() {
     const loadVideo = vi.fn()
+    const setStatusListener = vi.fn()
     const videoVisible = vi.fn()
     const imageVisible = vi.fn()
     const l: StateMediaLayers = {
       shader: { setBackgroundVisible: vi.fn(), setShaderParams: vi.fn() },
       reels: { setVisible: vi.fn() },
       physical: { setVisible: vi.fn() },
-      video: { loadVideo, setVisible: videoVisible },
+      video: { loadVideo, setStatusListener, setVisible: videoVisible },
       image: { loadImage: vi.fn(), setVisible: imageVisible },
     }
-    return { l, loadVideo, imageVisible }
+    return { l, loadVideo, setStatusListener, imageVisible }
   }
 
   it('shows the poster until the clip plays, hides it while it plays, shows it again on failure', () => {
-    const { l, loadVideo, imageVisible } = layers()
+    const { l, loadVideo, setStatusListener, imageVisible } = layers()
     applyStateMedia(l, { videoPath: 'attract.mp4', imagePath: 'attract.png' })
+    expect(loadVideo).toHaveBeenCalledWith('attract.mp4')
     expect(imageVisible).toHaveBeenLastCalledWith(true)
-    const onStatus = loadVideo.mock.calls[0]![1] as (playing: boolean) => void
-    onStatus(true)
+    const listener = setStatusListener.mock.calls[0]![0] as (playing: boolean) => void
+    listener(true)
     expect(imageVisible).toHaveBeenLastCalledWith(false)
-    onStatus(false)
+    listener(false)
     expect(imageVisible).toHaveBeenLastCalledWith(true)
   })
 
-  it('passes no callback when there is no poster', () => {
-    const { l, loadVideo } = layers()
-    applyStateMedia(l, { videoPath: 'attract.mp4' })
-    expect(loadVideo).toHaveBeenCalledWith('attract.mp4', undefined)
+  it('clears the listener for a video without a poster and for a state with no video', () => {
+    const a = layers()
+    applyStateMedia(a.l, { videoPath: 'attract.mp4' })
+    expect(a.setStatusListener).toHaveBeenLastCalledWith(undefined)
+    const b = layers()
+    applyStateMedia(b.l, { imagePath: 'adventure.png' })
+    expect(b.setStatusListener).toHaveBeenLastCalledWith(undefined)
+    expect(b.loadVideo).not.toHaveBeenCalled()
   })
 })

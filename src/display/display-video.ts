@@ -28,6 +28,9 @@ export class DisplayVideoLayer {
   private videoElement: HTMLVideoElement | null = null
   private loaded = false
   private mesh: Mesh | null = null
+  /** What the owner asked for; the mesh is shown only while a clip's texture also exists (no material = Babylon's default white plane). */
+  private requestedVisible = true
+  private statusListener: ((playing: boolean) => void) | undefined
 
   constructor(
     scene: Scene,
@@ -52,10 +55,11 @@ export class DisplayVideoLayer {
    * Load a video from URL
    * NULL FIX: Properly handles cleanup before loading new video
    *
-   * `onStatus(true)` fires when this clip is actually playing; `onStatus(false)` when it failed to load or timed out.
-   * Neither fires for a clip that has since been replaced, so a caller can show a poster until `true` and again on `false`.
+   * The listener (`setStatusListener`) hears `true` when a clip is actually playing and `false` when it failed to load
+   * or timed out, so a caller can show a poster until `true` and again on `false`. It is not told about a clip that
+   * has since been replaced, and it persists across clips (story clips, which pass nothing, report to the state's poster).
    */
-  loadVideo(url: string, onStatus?: (playing: boolean) => void): void {
+  loadVideo(url: string): void {
     // NULL FIX: Clean up any existing video first
     this.disposeVideo()
 
@@ -96,10 +100,11 @@ export class DisplayVideoLayer {
           mat.disableLighting = true
           this.mesh.material = mat
         }
+        this.syncMeshVisibility()
       }
 
       element.onplaying = () => {
-        if (this.videoElement === element) onStatus?.(true)
+        if (this.videoElement === element) this.statusListener?.(true)
       }
 
       // Only the clip that is current may fail itself: a replaced clip's late `error` (empty src) or timer must not
@@ -108,7 +113,7 @@ export class DisplayVideoLayer {
         if (this.videoElement !== element) return
         console.warn('[DisplayVideo] Failed to load:', url)
         this.disposeVideo()
-        onStatus?.(false)
+        this.statusListener?.(false)
       }
 
       // Timeout fallback, tied to this element.
@@ -117,14 +122,19 @@ export class DisplayVideoLayer {
         if (!this.loaded && this.videoElement === element) {
           console.warn('[DisplayVideo] Load timeout')
           this.disposeVideo()
-          onStatus?.(false)
+          this.statusListener?.(false)
         }
       }, 5000)
     } catch (err) {
       console.warn('[DisplayVideo] Error creating video:', err)
       this.disposeVideo()
-      onStatus?.(false)
+      this.statusListener?.(false)
     }
+  }
+
+  /** Who hears whether the current clip plays. A state with no clip must clear it, or a late failure of its predecessor speaks for it. */
+  setStatusListener(listener: ((playing: boolean) => void) | undefined): void {
+    this.statusListener = listener
   }
 
   updateParallax(time: number): void {
@@ -154,8 +164,13 @@ export class DisplayVideoLayer {
   }
 
   setVisible(visible: boolean): void {
+    this.requestedVisible = visible
+    this.syncMeshVisibility()
+  }
+
+  private syncMeshVisibility(): void {
     if (this.mesh) {
-      this.mesh.isVisible = visible
+      this.mesh.isVisible = this.requestedVisible && this.videoTexture !== null
     }
   }
 
@@ -196,6 +211,7 @@ export class DisplayVideoLayer {
       this.videoTexture = null
       this.videoElement = null
       this.loaded = false
+      this.syncMeshVisibility()
     }
   }
 

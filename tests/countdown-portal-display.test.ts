@@ -119,6 +119,7 @@ vi.mock('../src/display/display-video', () => ({
     setVisible = vi.fn()
     setOpacity = vi.fn()
     loadVideo = vi.fn()
+    setStatusListener = vi.fn()
     onStateChange = vi.fn()
     dispose = vi.fn()
   },
