@@ -29,9 +29,12 @@ updates:
       - dependency-name: typescript
         update-types:
           - version-update:semver-major
-      # `@eslint/js` 10 peers `eslint ^10`; the repo is on eslint 9, so plain `npm ci` fails ERESOLVE
-      # (main red 2026-12-04 and 2026-12-10). Lift when `eslint`, `typescript-eslint` and
-      # `eslint-plugin-import-x` all support 10, and bump `eslint` and `@eslint/js` together.
+      # `@eslint/js` 10 itself installs now that `eslint` is on 10 (the 2026-12-04 / 2026-12-10 ERESOLVE reason is
+      # gone), but its `recommended` set adds `no-useless-assignment` and `preserve-caught-error`, which flag 12
+      # sites (src/arcade, src/effects, src/game, src/objects and tests). Lint goes red, so a bare bump cannot
+      # merge. Lift this ignore in the PR that fixes those sites or sets the two rules in eslint.config.js on
+      # purpose, and bump `@eslint/js` to 10 in that same PR. `eslint` and `@eslint/js` are one group below,
+      # so from then on they move together.
       - dependency-name: '@eslint/js'
         update-types:
           - version-update:semver-major
@@ -54,10 +57,16 @@ updates:
           - 'typescript7'
           - 'typescript-eslint'
           - '@typescript-eslint/*'
+      eslint:
+        patterns:
+          - 'eslint'
+          - '@eslint/js'
       dev-tooling:
         dependency-type: development
         exclude-patterns:
           - '@babylonjs/*'
+          - 'eslint'
+          - '@eslint/js'
           - 'typescript'
           - 'typescript7'
           - 'typescript-eslint'

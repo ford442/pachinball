@@ -33,6 +33,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Fast source-tree guard, ahead of the slow steps: nothing in public/ over 8 MiB, and every
+      # public/backbox/*.mp4 is a manifest output or a state loop. Vite copies public/ into dist/ verbatim, so
+      # raw clips there fail check:bundle only after a build (2026-12). Sources go in assets-src/backbox/.
+      - name: Public assets (size cap, no raw backbox clips)
+        run: npm run check:public-assets
+
       # `tsc -b` on BOTH compilers: TypeScript 7 (native, the `typecheck` script, ~5x faster) and
       # TypeScript 6 (what typescript-eslint's type-aware lint still runs on). Each must be clean and
       # their diagnostics must match; a divergence is printed as a diff. The comparison window runs
