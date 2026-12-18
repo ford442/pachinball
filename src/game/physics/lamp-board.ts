@@ -26,6 +26,9 @@ interface Lamp {
   r: number
   g: number
   b: number
+  on: boolean | null
+  wanted: boolean
+  changedAt: number
 }
 
 export class LampBoard {
@@ -34,6 +37,7 @@ export class LampBoard {
   private readonly warned = new Set<string>()
   private lamps: Lamp[] = []
   private colors = new Float32Array(0)
+  private pending = false
 
   constructor(private readonly host: LampHost, private readonly source: LampSource) {}
 
@@ -48,17 +52,35 @@ export class LampBoard {
     if (!mesh) return
     const visible = !this.host.adventureMode?.isActive()
     if (mesh.isEnabled(false) !== visible) mesh.setEnabled(visible)
-    if (!dirty) return
+    if (!dirty && !this.pending) return
+    // Two edges make one flash cycle. Wall time is presentation-only: even a paused run settles.
+    const now = performance.now()
+    const accessibility = this.host.accessibility
+    const limit = accessibility.reducedMotion || accessibility.photosensitiveMode ? 1 : 2
+    const frequency = accessibility.flashFrequencyMax
+    const edgeInterval = 500 / (Number.isFinite(frequency) && frequency > 0 ? Math.min(frequency, limit) : 1)
+    this.pending = false
+    let changed = false
     for (let i = 0; i < this.lamps.length; i++) {
       const lamp = this.lamps[i]!
-      const intensity = engine.isLit(lamp.id) ? INTENSITY.ACTIVE : INTENSITY.AMBIENT
+      if (dirty) lamp.wanted = engine.isLit(lamp.id)
+      if (lamp.on === lamp.wanted) continue
+      if (lamp.on !== null && now - lamp.changedAt < edgeInterval) {
+        this.pending = true
+        continue
+      }
+      // Initial dim targets are not an edge; the first light can show immediately.
+      if (lamp.on !== null || lamp.wanted) lamp.changedAt = now
+      lamp.on = lamp.wanted
+      const intensity = lamp.on ? INTENSITY.ACTIVE : INTENSITY.AMBIENT
       const o = i * 4
       this.colors[o] = lamp.r * intensity
       this.colors[o + 1] = lamp.g * intensity
       this.colors[o + 2] = lamp.b * intensity
       this.colors[o + 3] = 1
+      changed = true
     }
-    mesh.thinInstanceBufferUpdated('color')
+    if (changed) mesh.thinInstanceBufferUpdated('color')
   }
 
   private build(): void {
@@ -82,7 +104,7 @@ export class LampBoard {
         continue
       }
       const rgb = parseHexColorUnit(authored?.color ?? PALETTE.CYAN)
-      this.lamps.push({ id, ...rgb })
+      this.lamps.push({ id, ...rgb, on: null, wanted: false, changedAt: Number.NEGATIVE_INFINITY })
       placements.push({ x: position.x, z: position.z, radius: authored?.radius ?? 0.45 })
     }
     if (!this.lamps.length) return
@@ -117,5 +139,6 @@ export class LampBoard {
     this.mesh?.dispose()
     this.mesh = null
     this.lamps = []
+    this.pending = false
   }
 }

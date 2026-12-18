@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder'
 import { Scene } from '@babylonjs/core/scene'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
@@ -33,7 +33,13 @@ function setup(ids: string[], placements?: MachineDescriptor['lamps']) {
   }
 }
 
-beforeEach(() => vi.mocked(MeshBuilder.CreateDisc).mockClear())
+let now = 0
+beforeEach(() => {
+  now = 0
+  vi.spyOn(performance, 'now').mockImplementation(() => now)
+  vi.mocked(MeshBuilder.CreateDisc).mockClear()
+})
+afterEach(() => vi.restoreAllMocks())
 
 describe('rules lamp inserts', () => {
   it('uses sensor coordinates, authored precedence, deck-local transforms and one shared-material mesh', () => {
@@ -67,6 +73,7 @@ describe('rules lamp inserts', () => {
     expect(Array.from(colors)).toEqual([1, expect.closeTo(136 / 255), 0, 1])
     const material = f.fake.raw.material
     f.lit.delete('lock')
+    now = 250
     f.board.update(true)
     expect(colors[0]).toBeCloseTo(0.2)
     expect(f.fake.raw.setEnabled).not.toHaveBeenCalled()
@@ -118,5 +125,57 @@ describe('rules lamp inserts', () => {
     f.board.dispose()
     expect(f.fake.raw.dispose).toHaveBeenCalled()
     expect(dispose).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { frequency: 2, reduced: false, photosensitive: false, interval: 250 },
+    { frequency: 1, reduced: false, photosensitive: false, interval: 500 },
+    { frequency: 2, reduced: true, photosensitive: false, interval: 500 },
+    { frequency: 2, reduced: false, photosensitive: true, interval: 500 },
+    { frequency: 0.5, reduced: false, photosensitive: false, interval: 1000 },
+  ])('caps drawn edges and settles without another cue: $frequency Hz, reduced=$reduced, photosensitive=$photosensitive', ({ frequency, reduced, photosensitive, interval }) => {
+    const f = setup(['lock'], { lock: { x: 0, z: 0, color: '#ffffff' } })
+    Object.assign(f.host.accessibility, { flashFrequencyMax: frequency, reducedMotion: reduced, photosensitiveMode: photosensitive })
+    f.board.update(false)
+    const colors = bufferOf(f.fake, 'color')
+    const edges: number[] = []
+    let previous = colors[0]
+    // A program tries to toggle every 10 ms; the drawn state never feeds back into the engine.
+    for (now = 10; now <= 2000; now += 10) {
+      if ((now / 10) % 2) f.lit.add('lock')
+      else f.lit.delete('lock')
+      f.board.update(true)
+      if (colors[0] !== previous) edges.push(now)
+      previous = colors[0]
+    }
+    for (let i = 1; i < edges.length; i++) expect(edges[i]! - edges[i - 1]!).toBeGreaterThanOrEqual(interval)
+    // The true final state wins even when there are no more events.
+    f.lit.add('lock')
+    f.board.update(true)
+    now += interval
+    f.board.update(false)
+    expect(colors[0]).toBe(1)
+    f.lit.delete('lock')
+    f.board.update(true)
+    now += interval
+    f.board.update(false)
+    expect(colors[0]).toBeCloseTo(0.2)
+    expect(f.fake.raw.setEnabled).not.toHaveBeenCalled()
+  })
+
+  it('coalesces a capped light/unlight back to the already drawn state', () => {
+    const f = setup(['inlane-left'])
+    f.lit.add('inlane-left')
+    f.board.update(true)
+    f.fake.raw.thinInstanceBufferUpdated.mockClear()
+    now = 20
+    f.lit.clear()
+    f.board.update(true)
+    now = 30
+    f.lit.add('inlane-left')
+    f.board.update(true)
+    now = 1000
+    f.board.update(false)
+    expect(f.fake.raw.thinInstanceBufferUpdated).not.toHaveBeenCalled()
   })
 })
