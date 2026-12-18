@@ -54,6 +54,7 @@ export const MACHINE_LIMITS = {
   indexMax: 64,
   bpm: { min: 40, max: 240 },
   shaderParams: { maxCount: 16, keyPattern: /^[a-zA-Z][a-zA-Z0-9]{0,31}$/, min: -1000, max: 1000 },
+  lamps: { max: 64, x: { min: -12, max: 12 }, z: { min: -20, max: 20 }, radius: { min: 0.1, max: 2 } },
 } as const
 
 /** A path under `public/backbox/`: lower-case segments, no scheme, no `..`. */
@@ -121,6 +122,19 @@ const AudioSchema = strict({
   bpm: inRange(MACHINE_LIMITS.bpm),
 })
 
+const LampsSchema = v.pipe(
+  v.record(
+    safePath(/^[a-z][a-zA-Z0-9_-]{0,31}$/, 'must be a lamp name (lower-case initial, letters, digits, _ or -, ≤ 32)'),
+    strict({
+      x: inRange(MACHINE_LIMITS.lamps.x),
+      z: inRange(MACHINE_LIMITS.lamps.z),
+      radius: v.optional(inRange(MACHINE_LIMITS.lamps.radius)),
+      color: v.optional(safePath(HEX_COLOR, 'must be a lower-case #rrggbb colour')),
+    }),
+  ),
+  v.maxEntries(MACHINE_LIMITS.lamps.max, 'at most 64 lamps'),
+)
+
 /** A shipped track by id, or a whole track definition inline (editor drafts, share links). */
 const TrackIdRef = strict({ id: v.picklist(TRACK_IDS, 'unknown track id') })
 const TrackInlineRef = strict({ inline: TrackDefinitionSchema })
@@ -163,6 +177,8 @@ export const MachineDescriptorSchema = withCrossCheck(
       backbox: BackboxSchema,
       audio: AudioSchema,
       rules: MachineRulesSchema,
+      /** Presentation only: coordinates in the pitched playfieldGroup, not the physics plane. */
+      lamps: v.optional(LampsSchema),
       seedPolicy: enumOf(MACHINE_SEED_POLICIES),
     },
     'machine must be an object',
