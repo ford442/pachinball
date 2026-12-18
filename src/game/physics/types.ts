@@ -138,6 +138,10 @@ interface SpinnerSim {
 }
 
 export interface PhysicsHost {
+  /** Rendered-host context only; absent in the headless host. */
+  readonly playfieldGroup?: import('@babylonjs/core/Meshes/transformNode').TransformNode | null
+  readonly machine?: Pick<import('../../schemas/machine').MachineDescriptor, 'lamps'> | null
+  readonly signal?: AbortSignal
   /** Only the frame delta is read (the headless replay runner fixes it at 1/60 s). */
   readonly engine: Pick<Engine | WebGPUEngine, 'getDeltaTime'>
   readonly physics: PhysicsSim

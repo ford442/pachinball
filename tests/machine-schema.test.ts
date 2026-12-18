@@ -62,6 +62,17 @@ describe('shipped machines (public/machines)', () => {
     expect(shipped('classic').backbox).toEqual(defaultMachineBackbox())
   })
 
+  it('lamp placements never change a shipped machine’s rulesHash', () => {
+    for (const file of machineFiles) {
+      const machine = shipped(file.replace(/\.json$/, ''))
+      for (const lamps of [{ lane: { x: 0, z: 0 } }, { lane: { x: 3, z: -8, radius: 0.6, color: '#ff8800' } }]) {
+        const parsed = validateMachine({ ...machine, lamps })
+        expect(parsed.ok).toBe(true)
+        if (parsed.ok) expect(rulesHash(runRulesOf(parsed.descriptor.rules))).toBe(rulesHash(runRulesOf(machine.rules)))
+      }
+    }
+  })
+
   it('every shipped track validates as an inline track ref', () => {
     const base = shipped('classic')
     for (const file of readdirSync(trackDir).filter((f) => f.endsWith('.json'))) {
@@ -109,6 +120,21 @@ describe('validateMachine rejects', () => {
   const base = (): Record<string, unknown> => JSON.parse(JSON.stringify(shipped('neo'))) as Record<string, unknown>
   const backbox = (d: Record<string, unknown>) => d.backbox as Record<string, Record<string, unknown>>
   const rules = (d: Record<string, unknown>) => d.rules as { balls: { weights: Record<string, number> } }
+
+  it('invalid lamp names, placements, colours, counts and unknown fields', () => {
+    for (const id of ['Upper', '1lane', 'a.b', 'a'.repeat(33)]) {
+      expect(validateMachine({ ...base(), lamps: { [id]: { x: 0, z: 0 } } }).ok).toBe(false)
+    }
+    for (const placement of [
+      { x: 13, z: 0 }, { x: 0, z: -21 }, { x: NaN, z: 0 }, { x: 0, z: Infinity },
+      { x: 0, z: 0, radius: 0 }, { x: 0, z: 0, radius: 3 },
+      { x: 0, z: 0, color: '#ABCDEF' }, { x: 0, z: 0, color: 'red' },
+      { x: 0, z: 0, y: 1 }, { x: 0 },
+    ]) expect(validateMachine({ ...base(), lamps: { lane: placement } }).ok).toBe(false)
+    const lamps = Object.fromEntries(Array.from({ length: 64 }, (_, i) => [`lamp_${i}`, { x: -12, z: 20, radius: 0.1, color: '#abcdef' }]))
+    expect(validateMachine({ ...base(), lamps }).ok).toBe(true)
+    expect(validateMachine({ ...base(), lamps: { ...lamps, extra: { x: 0, z: 0 } } }).ok).toBe(false)
+  })
 
   it('non-objects and unknown fields', () => {
     for (const raw of [null, 3, 'neo', []]) expect(validateMachine(raw).ok).toBe(false)

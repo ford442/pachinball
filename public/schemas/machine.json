@@ -415,6 +415,43 @@
       ],
       "additionalProperties": false
     },
+    "lamps": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z][a-zA-Z0-9_-]{0,31}$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number",
+            "minimum": -12,
+            "maximum": 12
+          },
+          "z": {
+            "type": "number",
+            "minimum": -20,
+            "maximum": 20
+          },
+          "radius": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 2
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#[0-9a-f]{6}$"
+          }
+        },
+        "required": [
+          "x",
+          "z"
+        ],
+        "additionalProperties": false
+      },
+      "maxProperties": 64
+    },
     "seedPolicy": {
       "enum": [
         "vanilla",

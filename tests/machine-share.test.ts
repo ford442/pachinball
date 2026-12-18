@@ -61,6 +61,15 @@ describe('machine share links', () => {
     expect(payload.slice(SHARE_FORMAT_PREFIX.length)).toMatch(/^[A-Za-z0-9_-]+$/)
   })
 
+  it('keeps lamp-free encodings byte-identical and round-trips placements under 8 KB', async () => {
+    const machine = shipped('classic')
+    expect(await encodeMachineShare(machine)).toBe(await deflateToPayload(JSON.stringify(machine)))
+    const fixture = { ...machine, lamps: { 'inlane-left': { x: -5.5, z: -8 }, lock: { x: 0, z: 3, radius: 0.6, color: '#ff8800' } } }
+    const hash = await machineShareHash(fixture)
+    expect(hash.length).toBeLessThan(SHARE_LINK_MAX_BYTES)
+    expect(await decodeMachineShare(readShareHash(hash)!)).toEqual({ ok: true, descriptor: fixture })
+  })
+
   it('finds the payload among other hash keys', () => {
     expect(readShareHash('#foo=1&machine=v1.abc')).toBe('v1.abc')
     expect(readShareHash('#foo=1')).toBeNull()

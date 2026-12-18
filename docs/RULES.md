@@ -91,6 +91,40 @@ One-key objects: `eq` / `ne` / `gt` / `gte` / `lt` / `lte` `[value, value]`,
 | `emit` | `fever:start` / `fever:end` / `reach:start` / `jackpot:start` on the EventBus |
 | `cue` | presentation only: `lighting`, `atmosphere`, `beep`, `bloom`, `goldPulse`, `haptic`, `message` |
 
+### Playfield lamp inserts
+
+`light` / `unlight` draw persistent inserts on the pitched **drawn deck**, not
+the flat physics plane. An off lamp is a dim version of its colour. Placement
+is presentation data on the machine, **outside `rules`**:
+
+```json
+{
+  "lamps": {
+    "lock": { "x": 0, "z": 3, "radius": 0.6, "color": "#ffd700" }
+  }
+}
+```
+
+An explicit placement wins; otherwise a lamp whose name matches a
+`GameConfig.table.laneSensors` id (such as `inlane-left`) uses its x/z.
+Unplaced names are not drawn and warn once per id. Coordinates are local to
+`playfieldGroup`, with inserts at y = -0.93, just above the deck at -1.
+The ball still moves on the flat physics plane, so visual alignment with a
+triggering ball can differ. Defaults are radius 0.45 and palette cyan.
+See docs/MACHINES.md for validation limits.
+
+The board loads lazily only for a **run program** containing `light`, including
+a replay's inline rules. Cues mark it dirty; it pulls `isLit` from the current
+engine, and a new engine resets the board on every run (including game-over
+and pause restarts), without relying on `game:start`. Adventure hides the
+inserts and restores their current state on return.
+
+Drawn transitions are coalesced to at most `flashFrequencyMax` cycles/second
+(two edges per cycle): at most 2 Hz, or 1 Hz with reduced motion or
+photosensitive mode. A capped lamp still settles to its latest true state
+without another cue. This is presentation only: the rules state, scoring,
+physics, `rulesHash`, replays and headless simulation are unchanged.
+
 ### Determinism
 
 `RulesEngine` (`src/rules/rules-engine.ts`) is pure TypeScript — no Babylon,
