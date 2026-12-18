@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
@@ -83,8 +83,44 @@ describe('public/ asset guard', () => {
   it('passes on the real tree manifest', () => {
     const real = JSON.parse(
       readFileSync(path.resolve(__dirname, '..', 'assets-src', 'backbox', 'manifest.json'), 'utf8'),
-    ) as { entries: Array<{ output: string }> }
-    const files = real.entries.map((e) => file(`public/backbox/${e.output}`))
+    ) as { entries: Array<{ output: string; shipped?: boolean }> }
+    const files = real.entries.filter((e) => e.shipped !== false).map((e) => file(`public/backbox/${e.output}`))
     expect(findPublicAssetViolations({ files, manifest: real })).toEqual([])
+  })
+
+  describe('assets-src/backbox/manifest.json against the tree', () => {
+    const root = path.resolve(__dirname, '..')
+    const real = JSON.parse(readFileSync(path.join(root, 'assets-src', 'backbox', 'manifest.json'), 'utf8')) as {
+      entries: Array<{ slug: string; kind: string; source: string; output: string; poster: string; shipped?: boolean; loop?: { crossfadeSec: number } }>
+    }
+    const entries = real.entries.map((e) => [e.slug, e] as const)
+
+    it.each(entries)('%s: the source exists', (_slug, e) => {
+      expect(existsSync(path.join(root, 'assets-src', 'backbox', e.source))).toBe(true)
+    })
+
+    it.each(entries)('%s: output and poster are in public/backbox exactly when shipped', (_slug, e) => {
+      const shipped = e.shipped !== false
+      expect(existsSync(path.join(root, 'public', 'backbox', e.output))).toBe(shipped)
+      expect(existsSync(path.join(root, 'public', 'backbox', e.poster))).toBe(shipped)
+    })
+
+    it('the four state loops are manifest entries with the names GameConfig and the machine JSON use', () => {
+      const states = real.entries.filter((e) => e.kind === 'state')
+      expect(states.map((e) => e.slug).sort()).toEqual([...STATE_LOOPS].sort())
+      for (const e of states) {
+        expect(e.output).toBe(`${e.slug}.mp4`)
+        expect(e.poster).toBe(`${e.slug}.png`)
+        expect(e.loop?.crossfadeSec).toBeGreaterThan(0)
+        expect(e.shipped).not.toBe(false)
+      }
+    })
+
+    it('a .png poster is a real PNG (not WebP bytes under a .png name)', () => {
+      for (const e of real.entries.filter((x) => x.poster.endsWith('.png') && x.shipped !== false)) {
+        const head = readFileSync(path.join(root, 'public', 'backbox', e.poster)).subarray(0, 8)
+        expect([...head]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+      }
+    })
   })
 })

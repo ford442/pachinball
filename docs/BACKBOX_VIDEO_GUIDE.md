@@ -59,8 +59,7 @@ Browsers have strict autoplay policies. The implementation handles this graceful
 `resolveBackboxAssetPath(name, ext, pack?)` picks the URL:
 
 1. `VITE_ASSET_URL` override (if set) → `{VITE_ASSET_URL}/pachinball/backbox/{pack?/}{name}.{ext}`
-2. Production build → `https://storage.noahcohn.com/pachinball/backbox/…`
-3. Local dev → `/backbox/{pack?/}{name}.{ext}` (served from `public/backbox/`)
+2. Otherwise → the build's own origin: `{BASE_URL}backbox/{pack?/}{name}.{ext}` (`public/backbox/` is copied into `dist/backbox/`, so dev, preview, staging and production all serve it themselves; the storage-host copy was a 404 for every file, #577)
 
 Flat getters (`attract`, `fever`, `jackpot`, `reach`, `adventure`) stay on the main video/image layers. The **Nexus character pack** uses the optional `pack` folder:
 
@@ -114,17 +113,43 @@ ffmpeg -y -i public/backbox/jackpot.mp4 -update 1 -frames:v 1 public/backbox/jac
 Production clips: **16:9**, H.264 baseline or main, **720p–1080p**, ≤50 MB, seamless loop,
 no audio track (muted autoplay). Match filenames above so config getters resolve without edits.
 
-## Track and incident clips (#486 A1)
+## Track, incident and state clips (#486 A1)
 
-Sources live in `assets-src/backbox/{tracks,incidents}/` (kebab-case theme slugs), **not** in `public/`:
-`vite build` copies `public/` verbatim and `deploy.py` uploads every file. `assets-src/backbox/manifest.json`
-maps slug → source → output; `node scripts/transcode-backbox.mjs [slug…]` (needs ffmpeg) writes the shippable
-H.264 High 720p30 clips (no audio, `+faststart`, `-maxrate 1.4M`, ~1.8 MiB per 10 s) to
-`public/backbox/tracks/<slug>.mp4` / `public/backbox/incidents/<slug>.mp4` plus a `.webp` poster each. Commit the outputs.
+Sources live in `assets-src/backbox/` (`tracks/`, `incidents/`, `states/`), **not** in `public/`:
+`vite build` copies `public/` verbatim and `deploy.py` uploads every file. `scripts/check-public-assets.mjs`
+(`npm run check:public-assets`, the first CI step) fails on any `public/` file over 8 MiB or any `public/backbox/**.mp4`
+that is neither a shipped manifest output nor one of `attract` / `reach` / `fever` / `jackpot`.
+`assets-src/backbox/manifest.json` maps slug → source → output; `node scripts/transcode-backbox.mjs [slug…]`
+(needs ffmpeg) writes the shippable H.264 High 720p clips (no audio, `+faststart`, `-maxrate 1.4M`) and a poster each. Commit the outputs.
 
-Neither the clips nor the posters are precached (`globIgnores` in `vite.config.ts`), and `npm run check:bundle`
-fails when `dist/` exceeds `distTotalMiBMax` (40) or any file exceeds `distFileMiBMax` (8) — see `bundle-budget.json`.
-Nothing references the clips yet; wiring them in is #489.
+Manifest entry fields beyond `slug` / `kind` / `source` / `output` / `poster`:
+
+| Field | Meaning |
+|---|---|
+| `shipped: false` | Keep the source and the entry, ship nothing: the output must not be in `public/`. The three `incidents/` clips are marked so (nothing in `src/` or `public/machines/` references them). |
+| `loop: { crossfadeSec }` | Seamless loop: the last `crossfadeSec` of the output dissolves into the first `crossfadeSec` of the source, so the last frame leads into frame 0. Output is `crossfadeSec` shorter than the source. Without it the clip hard-cuts at the loop point. |
+| `fps` | Output frame rate (default 30). Use the source's 24 to avoid judder. |
+| `posterTime` | Second of the source to take the poster from (default 0.5). |
+| `posterWidth`, `posterColors` | `.png` posters only (default 640 / 64). A `.png` output is a real 8-bit palette PNG, because the machine JSON and `GameConfig` name `attract.png` etc. A `.webp` output stays WebP. |
+
+### The four state loops
+
+`public/backbox/{attract,reach,fever,jackpot}.mp4` (+ `.png` posters), the files `GameConfig.backbox.*VideoPath` /
+`*ImagePath` and the machine descriptors name. Sources in `assets-src/backbox/states/` (kept under the random names
+the clips arrived with; the other eight there are unused raw clips):
+
+| State | Source | Why |
+|---|---|---|
+| attract | `MOpBL` | neon pachinko hall fly-through |
+| reach | `ez9jU` | red glass reels with blue energy, building |
+| fever | `9NBPo` | gold and silver balls spiralling out of a nebula |
+| jackpot | `afhBj` | gold light burst |
+
+To swap one, change `source` (and `posterTime`) on that entry and rerun the script for that slug.
+
+**Size.** Each loop is ~0.95 MiB (121 frames, 480 px / 48-colour poster ~45 KiB). The service worker precaches every `.png`,
+so posters count against `precacheTotalKiBMax`; the `.mp4` and `.webp` are not precached (`globIgnores` in `vite.config.ts`).
+`npm run check:bundle` fails when `dist/` exceeds `distTotalMiBMax` (40) or any file exceeds `distFileMiBMax` (8) — see `bundle-budget.json`.
 
 ## Runtime API
 

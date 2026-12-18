@@ -56,8 +56,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@babylonjs/core": "^9.39.0",
-    "@babylonjs/loaders": "^9.39.0",
+    "@babylonjs/core": "^9.40.0",
+    "@babylonjs/loaders": "^9.40.0",
     "@dimforge/rapier3d-compat": "^0.15.1",
     "idb-keyval": "^6.3.0",
     "valibot": "^1.6.0"
@@ -69,7 +69,7 @@
     "@valibot/to-json-schema": "^1.8.1",
     "ajv": "^8.20.0",
     "esbuild": "^0.28.2",
-    "eslint": "^10.16.0",
+    "eslint": "^10.17.0",
     "eslint-plugin-import-x": "4.20.2",
     "fake-indexeddb": "^6.2.9",
     "globals": "^17.15.0",
@@ -78,7 +78,7 @@
     "knip": "^6.56.0",
     "puppeteer": "^26.1.0",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.75.0",
+    "typescript-eslint": "^8.76.0",
     "typescript7": "npm:typescript@~7.0.2",
     "vite": "^8.4.3",
     "vite-plugin-pwa": "^2.0.0",
