@@ -39,7 +39,7 @@ export enum DisplayState {
 }
 
 /** Blend modes for image layers */
-export type ImageBlendMode = 'normal' | 'additive' | 'multiply'
+type ImageBlendMode = 'normal' | 'additive' | 'multiply'
 
 /** 
  * Media configuration for a specific display state.

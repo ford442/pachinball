@@ -128,6 +128,7 @@ vi.mock('../src/display/display-physical', () => ({ DisplayPhysicalLayer: hoiste
 vi.mock('../src/display/display-video', () => ({
   DisplayVideoLayer: class extends hoisted.layerStub() {
     loadVideo = hoisted.calls.loadVideo
+    setStatusListener = vi.fn()
   },
 }))
 vi.mock('../src/display/display-image', () => ({
@@ -222,6 +223,13 @@ describe('DisplaySystem character plane', () => {
     expect(hoisted.calls.loadVideo).not.toHaveBeenCalledWith(IDLE_TAKE)
     expect(hoisted.calls.loadImage).not.toHaveBeenCalledWith(IDLE_TAKE, expect.anything())
     expect(lastTexture()?.url).toBe(IDLE_TAKE)
+  })
+
+  it('loads the attract clip and poster when the backbox is built, before any state change', async () => {
+    makeDisplay()
+    await vi.dynamicImportSettled()
+    expect(hoisted.calls.loadVideo).toHaveBeenCalledWith(ATTRACT)
+    expect(hoisted.calls.loadImage).toHaveBeenCalledWith(ATTRACT_IMG, expect.any(Number))
   })
 
   it('requests the boot (IDLE) take when the backbox is built, before any state change', async () => {

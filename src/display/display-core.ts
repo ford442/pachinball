@@ -36,7 +36,7 @@ import { DisplayOverlay } from './display-overlay'
 import { DisplayBackboxGraph, type BackboxGraphReport } from './display-backbox-graph'
 import { CharacterTakeLoader } from './display-character-take'
 import { LcdTransientText } from './display-lcd-text'
-import { applyStateMedia, lightingModeForState } from './display-state-presentation'
+import { applyStateMedia, lightingModeForState, type StateMediaLayers } from './display-state-presentation'
 import type { BackboxFrameGraph } from './backbox-frame-graph'
 import type { StaticSceneGate } from '../core/static-scene-gate'
 import { isSoftwareRasterizer } from '../engine/software-rasterizer'
@@ -199,7 +199,9 @@ export class DisplaySystem {
     this.imageLayer.createLayer(backboxRoot, this.config)
     this.backboxRoot = backboxRoot
     this.characterLayer?.createLayer(backboxRoot, this.config)
-    // setDisplayState skips the state already current, so the boot (IDLE / attract) take is requested here.
+    // setDisplayState skips the state already current, so the boot (IDLE / attract) media and take are requested here.
+    // Without this the attract clip never loads until some other state has come and gone.
+    applyStateMedia(this.mediaLayers(), getStateConfig(this.config, this.currentState))
     this.characterTake.requestTake(getStateConfig(this.config, this.currentState).characterLayer ?? '', this.currentState)
     this.lcdOverlayLayer.createLayer(backboxRoot, this.config)
     this.lcdOverlayLayer.setTrackTheme(this.trackThemePrimary, this.trackThemeAccent)
@@ -282,6 +284,10 @@ export class DisplaySystem {
     return this.accessibility.reducedMotion || this.accessibility.flashFrequencyMax <= 1
   }
 
+  private mediaLayers(): StateMediaLayers {
+    return { shader: this.shaderLayer, reels: this.reelsLayer, physical: this.physicalLayer, video: this.videoLayer, image: this.imageLayer }
+  }
+
   /** Set the current display state */
   setDisplayState(state: DisplayState, jackpotPhase = 0): void {
     const changed = this.stateMachine.requestState(state)
@@ -293,10 +299,7 @@ export class DisplaySystem {
 
     const media = getStateConfig(this.config, state)
 
-    applyStateMedia(
-      { shader: this.shaderLayer, reels: this.reelsLayer, physical: this.physicalLayer, video: this.videoLayer, image: this.imageLayer },
-      media,
-    )
+    applyStateMedia(this.mediaLayers(), media)
 
     this.characterTake.requestTake(media.characterLayer ?? '', state)
 

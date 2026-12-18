@@ -19,7 +19,7 @@ export interface StateMediaLayers {
   shader: Pick<DisplayShaderLayer, 'setBackgroundVisible' | 'setShaderParams'>
   reels: Pick<DisplayReelsLayer, 'setVisible'>
   physical: Pick<DisplayPhysicalLayer, 'setVisible'>
-  video: Pick<DisplayVideoLayer, 'loadVideo' | 'setVisible'>
+  video: Pick<DisplayVideoLayer, 'loadVideo' | 'setVisible' | 'setStatusListener'>
   image: Pick<DisplayImageLayer, 'loadImage' | 'setVisible'>
 }
 
@@ -38,6 +38,10 @@ export function applyStateMedia(layers: StateMediaLayers, media: StateMediaConfi
   const videoUrl = media.videoPath || ''
   const imageUrl = media.imagePath || ''
 
+  // With both, the image is the clip's poster: shown while the clip loads and if it fails, hidden while it plays
+  // (it sits in front of the video plane and would otherwise cover it).
+  // Set on every state change, so a clip still loading for the previous state cannot show or hide this state's image.
+  video.setStatusListener(videoUrl && imageUrl ? (playing) => image.setVisible(!playing) : undefined)
   if (videoUrl) {
     video.loadVideo(videoUrl)
     video.setVisible(true)
