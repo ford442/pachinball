@@ -2,17 +2,19 @@ import { test, expect } from '@playwright/test'
 
 test.describe('Scoring breakdown', () => {
   test('shows breakdown panel after a drain-triggered game over', async ({ page }) => {
-    test.setTimeout(60_000)
+    // Same budgets as scoring-collision-dispatch.spec.ts, which runs beside it in the behaviour job: on a
+    // loaded CI runner (software GL, single-digit FPS) boot and the MENU -> PLAYING switch can take longer than 10 s.
+    test.setTimeout(120_000)
 
     await page.goto('/')
-    await expect(page.locator('#start-btn')).toBeVisible({ timeout: 10_000 })
+    await expect(page.locator('#start-btn')).toBeVisible({ timeout: 60_000 })
     await page.locator('#start-btn').click()
 
     await expect.poll(async () => {
       return page.evaluate(() => window.game?.stateManager?.isPlaying?.() ?? false)
     }, {
       intervals: [200],
-      timeout: 10_000,
+      timeout: 30_000,
     }).toBe(true)
 
     await page.evaluate(() => {
