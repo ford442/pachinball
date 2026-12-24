@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { WEEKS_ON_FIRE_URL, bootAndPlayWeeksOnFire, collectMachineErrors } from './weeks-on-fire'
 
 // Runs only under playwright.preview.config.ts (#503 A1). After one online visit the service
 // worker must hold every chunk the boot needs: an offline reload has to reach `window.game`.
@@ -29,4 +30,32 @@ test('the PWA boots offline after one visit', async ({ page, context }) => {
 
   const jsFailures = failed.filter((url) => /\.(js|wasm)(\?|$)/.test(url))
   expect(jsFailures, `boot assets missing from the precache: ${jsFailures.join(', ')}`).toEqual([])
+})
+
+// The precache holds the machine descriptors too (machines/**/*.json, #518).
+test('?machine=weeks-on-fire loads offline after one online visit', async ({ page, context }) => {
+  // Same reason as above: Rapier is not precached, so without the C++ bundle there is no offline boot.
+  test.skip(process.env.PREVIEW_EXPECT_ENGINE === 'rapier', 'no C++ physics bundle in this build')
+  test.setTimeout(180_000)
+  await page.goto(WEEKS_ON_FIRE_URL)
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
+  // Let the install finish precaching, and make the page controlled.
+  await page.reload()
+  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null), { timeout: 60_000 }).toBe(true)
+  const precached = await page.evaluate(async () => {
+    const names = await caches.keys()
+    for (const name of names) {
+      const cache = await caches.open(name)
+      for (const req of await cache.keys()) if (req.url.includes('/machines/weeks-on-fire.json')) return true
+    }
+    return false
+  })
+  expect(precached).toBe(true)
+
+  await context.setOffline(true)
+  const errors = collectMachineErrors(page)
+  await page.reload()
+  await bootAndPlayWeeksOnFire(page)
+  // Offline, only arcade / network chatter may fail; the machine itself must not.
+  expect(errors.filter((e) => /machine/i.test(e))).toEqual([])
 })
