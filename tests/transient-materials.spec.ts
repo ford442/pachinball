@@ -92,6 +92,36 @@ test.describe('transient effects build no materials after boot (#524)', () => {
         e.spawnEnhancedBumperImpact(pos, 'heavy')
         e.setLightingMode('fever', 0)
       })
+    // Burst, draw 6 frames and read the counts and fields in the same task as the 6th. Rings and trail quads live
+    // 0.3-0.7 s of frame time (clamped to 1/30 s a frame, so 6 frames are 0.2 s); with a round trip per step,
+    // a loaded runner draws enough frames in between for them to expire before the spec looks.
+    const burstAndSample = async () => {
+      await page.evaluate((names) => {
+        const w = window as ProbeWindow & { __burstSample?: Promise<unknown> }
+        const scene = w.game!.scene!
+        w.__burstSample = new Promise((resolve) => {
+          let left = 6
+          const observer = scene.onAfterRenderObservable.add(() => {
+            // Counts frames from the burst on, not from here: no shard is live before it.
+            if (!scene.getMeshByName(names[0]!)?.isEnabled(false) || --left > 0) return
+            scene.onAfterRenderObservable.remove(observer)
+            resolve({
+              counts: { materials: scene.materials.length, meshes: scene.meshes.length },
+              fields: Object.fromEntries(names.map((n) => {
+                const m = scene.getMeshByName(n) as Mesh | null
+                return [n, m ? { enabled: m.isEnabled(false), instances: m.thinInstanceCount, material: m.material?.name ?? null } : null]
+              })),
+            })
+          })
+        })
+      }, FIELDS as unknown as string[])
+      await burst()
+      return page.evaluate(() =>
+        (window as ProbeWindow & { __burstSample?: Promise<unknown> }).__burstSample) as Promise<{
+        counts: Awaited<ReturnType<typeof counts>>
+        fields: Awaited<ReturnType<typeof fieldsOf>>
+      }>
+    }
     // Let everything expire (large dt: the SwiftShader frame rate makes wall-clock lifetimes meaningless).
     const expire = async () => {
       await page.evaluate(() => {
@@ -110,10 +140,7 @@ test.describe('transient effects build no materials after boot (#524)', () => {
     for (const [name, field] of Object.entries(await fieldsOf())) expect(field, `${name} not built at boot`).toBeNull()
 
     // First burst: each field builds its mesh once, but not one material.
-    await burst()
-    await renderFrames(page, 6)
-    const first = await counts()
-    const during = await fieldsOf()
+    const { counts: first, fields: during } = await burstAndSample()
     expect(first.materials, 'a burst builds no material').toBe(boot.materials)
     // One mesh per field, plus the transition-flash quad that entering FEVER shows (its material exists since boot).
     expect(first.meshes - boot.meshes, 'at most one mesh per field and the flash quad').toBeLessThanOrEqual(FIELDS.length + 1)
