@@ -118,7 +118,6 @@ export function buildBioHazardLab(builder: TrackBuilderApi): void {
   currentPos = currentPos.add(gapForward2.scale(gapLen))
 
   currentPos = builder.addCurvedRamp(currentPos, heading, turnRadius, halfAngle, 0, 4, 1.0, hazardMat, 10, 0, 0.1)
-  heading += halfAngle
 
   // 5. Containment Unit
   const goalPos = currentPos.clone()

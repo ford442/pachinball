@@ -45,8 +45,6 @@ export class FlipperBuilder {
     const flippers = new Map<string, { mesh: TransformNode; body: PhysicsBody; joint: PhysicsImpulseJoint }>()
     const bindings: PhysicsBinding[] = []
     const meshes: Mesh[] = []
-    let leftJoint: PhysicsImpulseJoint | null = null
-    let rightJoint: PhysicsImpulseJoint | null = null
 
     const flipperMat = this.matLib.getEnhancedFlipperMaterial()
     const pivotMat = this.matLib.getFlipperPivotMaterial()
@@ -194,8 +192,8 @@ export class FlipperBuilder {
     // Slightly above the LCD deck (y=-1) so paddles clear the tilted playfield
     // after reparenting + mesh interpolation (y=-0.5 still z-fought the surface).
     const { left, right } = FLIPPER_PIVOTS
-    leftJoint = make(new Vector3(left.x, left.y, left.z), false)
-    rightJoint = make(new Vector3(right.x, right.y, right.z), true)
+    const leftJoint = make(new Vector3(left.x, left.y, left.z), false)
+    const rightJoint = make(new Vector3(right.x, right.y, right.z), true)
 
     return {
       flippers,

@@ -343,7 +343,7 @@ export class LiveUI {
     this.list = overlay
 
     const api = await liveArcade()
-    let runs: LiveRun[] | null = null
+    let runs: LiveRun[] | null
     try {
       runs = api ? await api.fetchLiveRuns() : null
     } catch {

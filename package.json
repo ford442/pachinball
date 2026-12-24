@@ -63,7 +63,7 @@
     "valibot": "^1.6.0"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.1",
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "@valibot/to-json-schema": "^1.8.1",
