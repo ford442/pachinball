@@ -57,6 +57,18 @@ async function bootGame(page: Page, renderer: 'webgl2' | 'webgpu'): Promise<void
   }, { timeout: 30_000 })
 }
 
+/** Enough frames for spinMax to describe the spin rather than one hitch, few enough for a seconds-per-frame runner. */
+const SPIN_FRAMES = 5
+
+async function waitForSpinFrames(page: Page, count: number): Promise<void> {
+  await page.waitForFunction((n) => {
+    const g = (window as unknown as Record<string, unknown>).game as {
+      display: { getReelsTelemetry: () => ReelsTelemetry }
+    }
+    return g.display.getReelsTelemetry().spinFrameCount >= n
+  }, count)
+}
+
 async function captureSpinTelemetry(page: Page, scenario: 'idle-spin' | 'jackpot-stress'): Promise<ReelsTelemetry> {
   const spinStarted = await page.evaluate((mode) => {
     const g = (window as unknown as Record<string, unknown>).game as {
@@ -86,8 +98,19 @@ async function captureSpinTelemetry(page: Page, scenario: 'idle-spin' | 'jackpot
 
   expect(spinStarted).toBe(true)
 
-  // Benchmark spin is 2.0 s + staggered stops; allow spring settle.
-  await page.waitForTimeout(3_500)
+  // Wait for frames, not for wall-clock time: on a loaded SwiftShader runner one frame can outlast a
+  // fixed sleep, which left a sample of zero frames, or of only the first one. That first frame is cold
+  // (up to 17 ms on the nightly runner against ~1 ms for the rest), so the idle budget, which is
+  // about steady-state cost, starts counting after it. The spin runs on clamped frame time, so it always
+  // outlasts these few frames.
+  if (scenario === 'idle-spin') {
+    await waitForSpinFrames(page, 1)
+    await page.evaluate(() => {
+      const g = (window as unknown as Record<string, unknown>).game as { display: { resetReelsTelemetry: () => void } }
+      g.display.resetReelsTelemetry()
+    })
+  }
+  await waitForSpinFrames(page, SPIN_FRAMES)
 
   return page.evaluate(() => {
     const g = (window as unknown as Record<string, unknown>).game as {
