@@ -20,14 +20,25 @@ export interface StateMediaLayers {
   reels: Pick<DisplayReelsLayer, 'setVisible'>
   physical: Pick<DisplayPhysicalLayer, 'setVisible'>
   video: Pick<DisplayVideoLayer, 'loadVideo' | 'setVisible' | 'setStatusListener'>
-  image: Pick<DisplayImageLayer, 'loadImage' | 'setVisible'>
+  image: Pick<DisplayImageLayer, 'loadImage' | 'setVisible' | 'setStatusListener'>
+}
+
+/** Where one of a state's media sources stands: not configured, still loading, showing, or failed. */
+export type MediaStatus = 'none' | 'pending' | 'ok' | 'failed'
+
+/**
+ * Whether the reels show: as the state configures, or always once it has no media left that could show. A source
+ * still loading never forces them on, so they do not flash on state entry.
+ */
+export function reelsVisibleFor(showReels: boolean, clip: MediaStatus, poster: MediaStatus): boolean {
+  const dead = (status: MediaStatus): boolean => status === 'none' || status === 'failed'
+  return showReels || (dead(clip) && dead(poster))
 }
 
 /** Apply one state's visibility and media to the layer stack. */
 export function applyStateMedia(layers: StateMediaLayers, media: StateMediaConfig): void {
   const { shader, reels, physical, video, image } = layers
   shader.setBackgroundVisible(media.showShaderBackground ?? true)
-  reels.setVisible(media.showReels ?? true)
   physical.setVisible(media.showShaderBackground ?? true)
 
   if (media.shaderParams) {
@@ -38,10 +49,40 @@ export function applyStateMedia(layers: StateMediaLayers, media: StateMediaConfi
   const videoUrl = media.videoPath || ''
   const imageUrl = media.imagePath || ''
 
+  let clip: MediaStatus = videoUrl ? 'pending' : 'none'
+  let poster: MediaStatus = imageUrl ? 'pending' : 'none'
+  const reelsWanted = (): boolean => reelsVisibleFor(media.showReels ?? true, clip, poster)
+  let reelsVisible = reelsWanted()
+  reels.setVisible(reelsVisible)
+  // Only a changed decision reaches the reels: a late callback must not undo a forced or benchmark spin that showed them.
+  const syncReels = (): void => {
+    const visible = reelsWanted()
+    if (visible === reelsVisible) return
+    reelsVisible = visible
+    reels.setVisible(visible)
+  }
+
   // With both, the image is the clip's poster: shown while the clip loads and if it fails, hidden while it plays
   // (it sits in front of the video plane and would otherwise cover it).
-  // Set on every state change, so a clip still loading for the previous state cannot show or hide this state's image.
-  video.setStatusListener(videoUrl && imageUrl ? (playing) => image.setVisible(!playing) : undefined)
+  // Both listeners are set on every state change and before the loads, so media still loading for the previous state
+  // cannot speak for this one and a load that fails at once is heard.
+  video.setStatusListener(
+    videoUrl
+      ? (playing) => {
+          clip = playing ? 'ok' : 'failed'
+          if (imageUrl) image.setVisible(!playing)
+          syncReels()
+        }
+      : undefined
+  )
+  image.setStatusListener(
+    imageUrl
+      ? (loaded) => {
+          poster = loaded ? 'ok' : 'failed'
+          syncReels()
+        }
+      : undefined
+  )
   if (videoUrl) {
     video.loadVideo(videoUrl)
     video.setVisible(true)
@@ -58,7 +99,6 @@ export function applyStateMedia(layers: StateMediaLayers, media: StateMediaConfi
 
   if (!videoUrl && !imageUrl) {
     shader.setBackgroundVisible(true)
-    reels.setVisible(true)
   }
 }
 

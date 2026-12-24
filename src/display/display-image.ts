@@ -20,6 +20,12 @@ export class DisplayImageLayer {
   private mesh: Mesh | null = null
   private material: StandardMaterial | null = null
   private texture: Texture | null = null
+  /** What the owner asked for; the mesh is shown only while the current image has not failed (Babylon paints a failed texture as a checkerboard). */
+  private requestedVisible = true
+  private failed = false
+  /** Bumped by every load and by dispose, so a replaced or disposed texture's late callback is dropped. */
+  private loadGeneration = 0
+  private statusListener: ((loaded: boolean) => void) | undefined
 
   constructor(
     scene: Scene,
@@ -47,7 +53,15 @@ export class DisplayImageLayer {
     }
   }
 
+  /**
+   * Load an image from URL. The listener (`setStatusListener`) hears `true` when it has loaded and `false` when it
+   * failed; never for an image that has since been replaced or disposed. A failed image hides the mesh until the next load.
+   */
   loadImage(path: string, opacity?: number): void {
+    const generation = ++this.loadGeneration
+    this.failed = false
+    this.syncMeshVisibility()
+
     // Clean up existing resources first
     if (this.texture) {
       this.texture.dispose()
@@ -58,7 +72,19 @@ export class DisplayImageLayer {
       this.material = null
     }
 
-    this.texture = new Texture(path, this.scene)
+    const settle = (loaded: boolean): void => {
+      if (generation !== this.loadGeneration) return
+      this.failed = !loaded
+      this.syncMeshVisibility()
+      this.statusListener?.(loaded)
+    }
+    this.texture = new Texture(path, this.scene, {
+      onLoad: () => settle(true),
+      onError: () => {
+        if (generation === this.loadGeneration) console.warn('[DisplayImage] Failed to load:', path)
+        settle(false)
+      },
+    })
 
     const mat = createStandardMaterial(this.scene, 'imageMat')
     mat.diffuseTexture = this.texture
@@ -77,6 +103,11 @@ export class DisplayImageLayer {
     }
   }
 
+  /** Who hears whether the current image loaded. Set it before `loadImage`; a state with no image clears it. */
+  setStatusListener(listener: ((loaded: boolean) => void) | undefined): void {
+    this.statusListener = listener
+  }
+
   setOpacity(opacity: number): void {
     if (this.material) {
       this.material.alpha = opacity
@@ -84,8 +115,13 @@ export class DisplayImageLayer {
   }
 
   setVisible(visible: boolean): void {
+    this.requestedVisible = visible
+    this.syncMeshVisibility()
+  }
+
+  private syncMeshVisibility(): void {
     if (this.mesh) {
-      this.mesh.isVisible = visible
+      this.mesh.isVisible = this.requestedVisible && !this.failed
     }
   }
 
@@ -95,6 +131,7 @@ export class DisplayImageLayer {
   }
 
   dispose(): void {
+    this.loadGeneration++
     try {
       this.texture?.dispose()
       this.material?.dispose()

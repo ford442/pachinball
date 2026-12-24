@@ -134,6 +134,7 @@ vi.mock('../src/display/display-video', () => ({
 vi.mock('../src/display/display-image', () => ({
   DisplayImageLayer: class extends hoisted.layerStub() {
     loadImage = hoisted.calls.loadImage
+    setStatusListener = vi.fn()
   },
 }))
 vi.mock('../src/display/display-lcd-overlay', () => ({

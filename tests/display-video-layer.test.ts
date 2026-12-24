@@ -8,6 +8,8 @@
  *  - A mesh with no live texture is hidden (a failed clip in a video-only state must not show Babylon's default plane).
  *  - VideoTexture autoPlay is on (Babylon's autoPlay:false primes with play + pause and races our play()).
  *  - applyStateMedia shows the image as the poster until the clip plays, and again if it fails.
+ *  - The reels come back only once every configured source has failed (reelsVisibleFor), and a failed poster's mesh
+ *    hides (Babylon paints a failed texture as a checkerboard) until the next image loads.
  *  - The image material is white-emissive for every blend mode (unlit: black emissive hid the poster).
  *
  * Babylon is mocked at the module boundary.
@@ -29,9 +31,21 @@ const hoisted = vi.hoisted(() => {
       this.disposed = true
     }
   }
+  const images: Tex[] = []
   class Tex {
     static TRILINEAR_SAMPLINGMODE = 3
     dispose = vi.fn()
+    onLoad: () => void
+    onError: () => void
+    constructor(
+      public url: string,
+      _scene: unknown,
+      options: { onLoad: () => void; onError: () => void }
+    ) {
+      this.onLoad = options.onLoad
+      this.onError = options.onError
+      images.push(this)
+    }
   }
   const mkMesh = () => ({
     parent: null as unknown,
@@ -48,7 +62,7 @@ const hoisted = vi.hoisted(() => {
     disableLighting: false,
     dispose: vi.fn(),
   }))
-  return { VideoTex, Tex, mkMesh, createStandardMaterial, videoTextureOptions, textures, emissive }
+  return { VideoTex, Tex, mkMesh, createStandardMaterial, videoTextureOptions, textures, images, emissive }
 })
 
 vi.mock('../src/materials/material-basic', () => ({ createStandardMaterial: hoisted.createStandardMaterial }))
@@ -63,7 +77,7 @@ vi.mock('@babylonjs/core', () => ({
 
 import { DisplayVideoLayer } from '../src/display/display-video'
 import { DisplayImageLayer } from '../src/display/display-image'
-import { applyStateMedia, type StateMediaLayers } from '../src/display/display-state-presentation'
+import { applyStateMedia, reelsVisibleFor, type MediaStatus, type StateMediaLayers } from '../src/display/display-state-presentation'
 import type { DisplayConfig } from '../src/display/display-types'
 
 class FakeVideo {
@@ -98,6 +112,7 @@ beforeEach(() => {
   videos.length = 0
   hoisted.videoTextureOptions.length = 0
   hoisted.textures.length = 0
+  hoisted.images.length = 0
   hoisted.createStandardMaterial.mockClear()
   vi.stubGlobal('document', {
     createElement: vi.fn(() => {
@@ -256,6 +271,89 @@ describe('DisplayImageLayer', () => {
     expect(mat.disableLighting).toBe(true)
     expect(mat.alpha).toBe(0.87)
   })
+
+  function imageLayer() {
+    const layer = new DisplayImageLayer(scene, config)
+    layer.createLayer({} as never, config)
+    const onStatus = vi.fn()
+    layer.setStatusListener(onStatus)
+    return { layer, onStatus, mesh: layer.getMeshes()[0]! }
+  }
+
+  it('reports a load and stays visible', () => {
+    const { layer, onStatus, mesh } = imageLayer()
+    layer.loadImage('a.png')
+    layer.setVisible(true)
+    expect(onStatus).not.toHaveBeenCalled()
+    hoisted.images[0]!.onLoad()
+    expect(onStatus).toHaveBeenCalledExactlyOnceWith(true)
+    expect(mesh.isVisible).toBe(true)
+  })
+
+  it('a failed image hides the mesh, and setVisible(true) does not bring the error texture back', () => {
+    const { layer, onStatus, mesh } = imageLayer()
+    layer.loadImage('a.png')
+    layer.setVisible(true)
+    hoisted.images[0]!.onError()
+    expect(onStatus).toHaveBeenCalledExactlyOnceWith(false)
+    expect(mesh.isVisible).toBe(false)
+    layer.setVisible(true)
+    expect(mesh.isVisible).toBe(false)
+  })
+
+  it('the next load clears the failure, and keeps a hidden layer hidden', () => {
+    const { layer, mesh } = imageLayer()
+    layer.loadImage('a.png')
+    hoisted.images[0]!.onError()
+    expect(mesh.isVisible).toBe(false)
+    layer.loadImage('b.png')
+    expect(mesh.isVisible).toBe(true)
+    hoisted.images[1]!.onError()
+    layer.setVisible(false)
+    layer.loadImage('c.png')
+    hoisted.images[2]!.onLoad()
+    expect(mesh.isVisible).toBe(false)
+  })
+
+  it('ignores callbacks from a replaced or disposed load', () => {
+    const { layer, onStatus, mesh } = imageLayer()
+    layer.loadImage('a.png')
+    layer.loadImage('b.png')
+    hoisted.images[0]!.onError()
+    hoisted.images[0]!.onLoad()
+    expect(onStatus).not.toHaveBeenCalled()
+    expect(mesh.isVisible).toBe(true)
+    layer.dispose()
+    hoisted.images[1]!.onError()
+    expect(onStatus).not.toHaveBeenCalled()
+    expect(console.warn).not.toHaveBeenCalled()
+  })
+})
+
+describe('reelsVisibleFor', () => {
+  // [clip, poster, reels on a showReels: false state]
+  const table: [MediaStatus, MediaStatus, boolean][] = [
+    ['none', 'none', true],
+    ['none', 'pending', false],
+    ['none', 'ok', false],
+    ['none', 'failed', true],
+    ['pending', 'none', false],
+    ['pending', 'pending', false],
+    ['pending', 'ok', false],
+    ['pending', 'failed', false],
+    ['ok', 'none', false],
+    ['ok', 'pending', false],
+    ['ok', 'ok', false],
+    ['ok', 'failed', false],
+    ['failed', 'none', true],
+    ['failed', 'pending', false],
+    ['failed', 'ok', false],
+    ['failed', 'failed', true],
+  ]
+  it.each(table)('clip %s, poster %s: %s when the state hides the reels, always when it shows them', (clip, poster, forced) => {
+    expect(reelsVisibleFor(false, clip, poster)).toBe(forced)
+    expect(reelsVisibleFor(true, clip, poster)).toBe(true)
+  })
 })
 
 describe('applyStateMedia poster', () => {
@@ -269,7 +367,7 @@ describe('applyStateMedia poster', () => {
       reels: { setVisible: vi.fn() },
       physical: { setVisible: vi.fn() },
       video: { loadVideo, setStatusListener, setVisible: videoVisible },
-      image: { loadImage: vi.fn(), setVisible: imageVisible },
+      image: { loadImage: vi.fn(), setVisible: imageVisible, setStatusListener: vi.fn() },
     }
     return { l, loadVideo, setStatusListener, imageVisible }
   }
@@ -286,13 +384,164 @@ describe('applyStateMedia poster', () => {
     expect(imageVisible).toHaveBeenLastCalledWith(true)
   })
 
-  it('clears the listener for a video without a poster and for a state with no video', () => {
+  it('listens to a video without a poster but leaves the image alone, and clears the listener for a state with no video', () => {
     const a = layers()
     applyStateMedia(a.l, { videoPath: 'attract.mp4' })
-    expect(a.setStatusListener).toHaveBeenLastCalledWith(undefined)
+    expect(a.imageVisible.mock.calls).toEqual([[false]])
+    const listener = a.setStatusListener.mock.calls[0]![0] as (playing: boolean) => void
+    listener(false)
+    expect(a.imageVisible.mock.calls).toEqual([[false]])
     const b = layers()
     applyStateMedia(b.l, { imagePath: 'adventure.png' })
     expect(b.setStatusListener).toHaveBeenLastCalledWith(undefined)
     expect(b.loadVideo).not.toHaveBeenCalled()
+  })
+})
+
+/** The real video and image layers under `applyStateMedia`, driven by their elements' / textures' own callbacks. */
+describe('applyStateMedia reels fallback', () => {
+  const BOTH = { videoPath: 'attract.mp4', imagePath: 'attract.png', showReels: false }
+
+  function stack() {
+    const video = makeLayer()
+    const image = new DisplayImageLayer(scene, config)
+    image.createLayer({} as never, config)
+    const reelsVisible = vi.fn<(visible: boolean) => void>()
+    const l: StateMediaLayers = {
+      shader: { setBackgroundVisible: vi.fn(), setShaderParams: vi.fn() },
+      reels: { setVisible: reelsVisible },
+      physical: { setVisible: vi.fn() },
+      video,
+      image,
+    }
+    const expectShown = (reels: boolean, clip: boolean, poster: boolean) => {
+      expect(reelsVisible).toHaveBeenLastCalledWith(reels)
+      expect(video.getMeshes()[0]!.isVisible).toBe(clip)
+      expect(image.getMeshes()[0]!.isVisible).toBe(poster)
+    }
+    return { l, reelsVisible, expectShown }
+  }
+  const clipFails = (i = 0) => videos[i]!.onerror?.()
+  const clipPlays = (i = 0) => {
+    videos[i]!.onloadeddata?.()
+    videos[i]!.onplaying?.()
+  }
+
+  it('keeps the configured value while both are pending', () => {
+    for (const showReels of [false, true]) {
+      const { l, reelsVisible } = stack()
+      applyStateMedia(l, { ...BOTH, showReels })
+      expect(reelsVisible.mock.calls).toEqual([[showReels]])
+    }
+  })
+
+  it('shows the reels and hides both meshes once both have failed, in either order', () => {
+    const a = stack()
+    applyStateMedia(a.l, BOTH)
+    clipFails()
+    a.expectShown(false, false, true)
+    hoisted.images[0]!.onError()
+    a.expectShown(true, false, false)
+
+    const b = stack()
+    applyStateMedia(b.l, BOTH)
+    hoisted.images[1]!.onError()
+    b.expectShown(false, false, false) // the clip may still play
+    clipFails(1) // asks for the poster back; the error texture must stay hidden
+    b.expectShown(true, false, false)
+  })
+
+  it('counts a clip that times out as failed', () => {
+    const { l, expectShown } = stack()
+    applyStateMedia(l, BOTH)
+    hoisted.images[0]!.onError()
+    vi.advanceTimersByTime(5001)
+    expectShown(true, false, false)
+  })
+
+  it('keeps the configured value when only one source fails', () => {
+    const a = stack()
+    applyStateMedia(a.l, BOTH)
+    clipFails()
+    hoisted.images[0]!.onLoad()
+    a.expectShown(false, false, true)
+
+    const b = stack()
+    applyStateMedia(b.l, BOTH)
+    hoisted.images[1]!.onError()
+    clipPlays(1)
+    b.expectShown(false, true, false)
+  })
+
+  it('hides the reels again when a source recovers after both failed', () => {
+    // A story clip reports to the state's listener, so a clip can play after the state's own failed.
+    const a = stack()
+    applyStateMedia(a.l, BOTH)
+    clipFails()
+    hoisted.images[0]!.onError()
+    a.l.video.loadVideo('story.mp4')
+    clipPlays(1)
+    a.expectShown(false, true, false)
+
+    const b = stack()
+    applyStateMedia(b.l, BOTH)
+    clipFails(2)
+    hoisted.images[1]!.onError()
+    b.l.image.loadImage('attract.png')
+    hoisted.images[2]!.onLoad()
+    b.expectShown(false, false, true)
+  })
+
+  it('re-entering the state with working media hides the reels', () => {
+    const { l, expectShown } = stack()
+    applyStateMedia(l, BOTH)
+    clipFails()
+    hoisted.images[0]!.onError()
+    expectShown(true, false, false)
+    applyStateMedia(l, BOTH)
+    expectShown(false, false, true)
+    hoisted.images[1]!.onLoad()
+    clipPlays(1)
+    expectShown(false, true, false)
+  })
+
+  it('a clip-only or poster-only state shows the reels when its one source fails', () => {
+    const a = stack()
+    applyStateMedia(a.l, { videoPath: 'a.mp4', showReels: false })
+    a.expectShown(false, false, false)
+    clipFails()
+    a.expectShown(true, false, false)
+
+    const b = stack()
+    applyStateMedia(b.l, { imagePath: 'a.png', showReels: false })
+    b.expectShown(false, false, true)
+    hoisted.images[0]!.onError()
+    b.expectShown(true, false, false)
+  })
+
+  it('shows the reels for a state with no media', () => {
+    const { l, reelsVisible, expectShown } = stack()
+    applyStateMedia(l, { showReels: false })
+    expect(reelsVisible.mock.calls).toEqual([[true]])
+    expectShown(true, false, false)
+  })
+
+  it('touches the reels only when the decision changes, so a forced spin stays on screen', () => {
+    const { l, reelsVisible } = stack()
+    applyStateMedia(l, BOTH)
+    hoisted.images[0]!.onLoad()
+    clipPlays()
+    clipFails()
+    expect(reelsVisible).toHaveBeenCalledTimes(1)
+  })
+
+  it('late failures of the previous state do not speak for the current one', () => {
+    const { l, expectShown } = stack()
+    applyStateMedia(l, BOTH)
+    const lateClip = videos[0]!.onerror
+    applyStateMedia(l, { videoPath: 'jackpot.mp4', imagePath: 'jackpot.png', showReels: false })
+    lateClip?.()
+    hoisted.images[0]!.onError()
+    expectShown(false, false, true)
   })
 })

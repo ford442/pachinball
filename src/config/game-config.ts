@@ -149,6 +149,8 @@ export const GameConfig = {
     // If video is configured and loads, it takes precedence
     // If video fails, falls back to image
     // If image fails or not configured, falls back to reels
+    // The reels come back only once every configured source has failed, and then in every state,
+    // whatever `videoReplacesReels` says (reelsVisibleFor, src/display/display-state-presentation.ts)
 
     // Path to looped attract video (can be relative or absolute URL)
     // Set to '' to disable video and use image or reels
@@ -158,8 +160,8 @@ export const GameConfig = {
       return resolveBackboxAssetPath('attract', 'mp4')
     },
 
-    // If true, video replaces reels completely (reels hidden when video plays)
-    // If false, video overlays reels (reels visible behind video)
+    // If true, attract media replaces the reels (hidden while the clip or image loads or shows)
+    // If false, attract media overlays the reels (reels visible behind it)
     videoReplacesReels: true,
 
     // Path to static attract image (can be relative or absolute URL)
