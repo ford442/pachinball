@@ -9,13 +9,13 @@ The backbox display now supports looped video playback using BabylonJS VideoText
 ### Media Priority Stack
 ```
 1. VIDEO (if configured + loads + autoplays)
-   └─ Falls back to image if blocked/fails
+   └─ Falls back to image if it fails
    
 2. STATIC IMAGE (if configured + loads)
    └─ Falls back to reels if fails
    
 3. REELS/SLOTS (procedural fallback)
-   └─ Always available
+   └─ Shown whenever every configured source above has failed, or none is configured
 ```
 
 ### Layer Stack (back to front)
@@ -42,9 +42,9 @@ video.preload = 'auto'   // Start loading immediately
 ### Autoplay Handling
 Browsers have strict autoplay policies. The implementation handles this gracefully:
 
-1. **Success Path**: Video loads → autoplay succeeds → hides reels (if configured)
-2. **Blocked Path**: Video loads → autoplay rejected → disposes video → falls back to image/reels
-3. **Error Path**: Video fails to load → disposes video → falls back to image/reels
+1. **Success Path**: Video loads → autoplay succeeds → hides the poster
+2. **Blocked Path**: Video loads → autoplay rejected → logs a warning; the poster stays up. A blocked clip is not counted as failed
+3. **Error Path**: Video fails to load → disposes video → falls back to image, then to the reels if the image failed too
 
 ### Aspect Ratio Handling
 - VideoTexture automatically maintains the video's aspect ratio
@@ -150,7 +150,12 @@ To swap one, change `source` (and `posterTime`) on that entry and rerun the scri
 **Clip and poster at runtime.** A state's `.png` is the clip's poster (`applyStateMedia`, `display-state-presentation.ts`): visible while
 the clip loads and if it fails (404, decode error, 5 s timeout), hidden while it plays, because the image plane sits in front of the video plane.
 The boot state (IDLE / attract) loads its media when the backbox is built. A failed clip frees only the clip; the next state still loads its own.
-`tests/display-video-layer.test.ts` pins this.
+
+**When both fail.** The reels come back once every source the state configures has *failed* (`reelsVisibleFor`), including in states with
+`showReels: false` (IDLE, JACKPOT, PORTAL_OPEN, ESCAPE): the same rule as a state with no media. While either source is still loading the
+reels keep their configured value, so they do not flash on state entry. Babylon paints a failed texture as a red / black checkerboard, so
+`DisplayImageLayer` hides its mesh until the next image loads. If a source recovers on a later state entry, the reels hide again.
+`tests/display-video-layer.test.ts` and `tests/backbox-media-fallback.spec.ts` pin this.
 
 **Size.** Each loop is ~0.95 MiB (121 frames, 480 px / 48-colour poster ~45 KiB). The service worker precaches every `.png`,
 so posters count against `precacheTotalKiBMax`; the `.mp4` and `.webp` are not precached (`globIgnores` in `vite.config.ts`).
@@ -188,11 +193,13 @@ displaySystem.setImageOpacity(0.85)
 | Edge | ✅ Allowed | Same as Chrome |
 
 ### Fallback Behavior
-If autoplay is blocked, the system:
-1. Logs warning to console
-2. Disposes video resources
-3. Attempts to load static image (if configured)
-4. Falls back to reels if image also fails
+A state's clip and image are requested together. If the clip fails (404, decode error, 5 s load timeout), the system:
+1. Logs a warning to the console
+2. Disposes the video resources
+3. Keeps the static image up (if configured)
+4. Shows the reels if the image has failed as well
+
+If only autoplay is blocked, it logs a warning and leaves the image up.
 
 ## Performance Considerations
 

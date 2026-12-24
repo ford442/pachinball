@@ -141,8 +141,8 @@ jobs:
 
   # Blocking behaviour specs on the shipped default engine (C++ wasm-owner from the pinned SDK).
   # The `e2e` job above runs without public/wasm (Rapier degrade) and the preview job cannot
-  # import /src, so these specs — scoring dispatch, the race ghost, transient materials and the
-  # scoring breakdown — used to run only nightly, and a refactor like #528 broke them silently
+  # import /src, so these specs — scoring dispatch, the race ghost, transient materials, the
+  # scoring breakdown (and, since, the backbox media fallback) — used to run only nightly, and a refactor like #528 broke them silently
   # for days. They are dev-server specs (challenge-v2 imports /src modules).
   e2e-behaviour:
     name: playwright behaviour (dev server, wasm-owner, blocking)
@@ -185,6 +185,7 @@ jobs:
           tests/scoring-breakdown.spec.ts
           tests/challenge-v2.spec.ts
           tests/transient-materials.spec.ts
+          tests/backbox-media-fallback.spec.ts
 
       - name: Upload Playwright results on failure
         if: failure()

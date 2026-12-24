@@ -145,6 +145,7 @@ vi.mock('../src/display/display-image', () => ({
     setVisible = vi.fn()
     setOpacity = vi.fn()
     loadImage = vi.fn()
+    setStatusListener = vi.fn()
     dispose = vi.fn()
   },
 }))
