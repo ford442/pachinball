@@ -262,11 +262,10 @@ describe('a tape that enters the jackpot sequence', () => {
     const endStepOf = (hz: number) => {
       const dt = Math.min(1 / hz, 1 / 30)
       let timer = 0
-      let step = 0
       for (let frame = 0; ; frame++) {
         timer += dt
         // `hz`-rate frames take 60/hz steps each (fractionally, on the accumulator).
-        step = Math.floor((frame + 1) * (60 / hz))
+        const step = Math.floor((frame + 1) * (60 / hz))
         if (timer >= 10) return step
       }
     }

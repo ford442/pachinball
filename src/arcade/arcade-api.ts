@@ -140,7 +140,7 @@ async function send(path: string, init: RequestInit & { token?: string } = {}): 
   } catch (err) {
     throw new ArcadeError(err instanceof Error ? err.message : String(err), 0, true)
   }
-  let body: unknown = null
+  let body: unknown
   try {
     body = text ? JSON.parse(text) : null
   } catch {

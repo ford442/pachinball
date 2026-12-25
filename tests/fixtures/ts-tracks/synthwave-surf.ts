@@ -112,7 +112,6 @@ export function buildSynthwaveSurf(builder: TrackBuilderApi): void {
   const spiralBank = -(30 * Math.PI) / 180
 
   currentPos = builder.addCurvedRamp(currentPos, heading, spiralRadius, spiralAngle, spiralIncline, 8, 2.0, floorMat, 30, spiralBank)
-  heading += spiralAngle
 
   // 5. The Mic Drop
   const goalPos = currentPos.clone()

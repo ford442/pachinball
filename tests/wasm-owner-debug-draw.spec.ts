@@ -60,7 +60,7 @@ test('wasm-owner physics debug draw shows C++ collider wireframes', async ({ pag
       timeout: 15_000,
     }).toBeGreaterThan(0)
   } catch (err) {
-    throw new Error(`${err instanceof Error ? err.message : String(err)}\noverlay state: ${JSON.stringify(await overlayState())}`)
+    throw new Error(`${err instanceof Error ? err.message : String(err)}\noverlay state: ${JSON.stringify(await overlayState())}`, { cause: err })
   }
   expect((await readDebugLines()).engine).toBe('wasm-owner')
 })

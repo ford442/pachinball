@@ -242,7 +242,6 @@ function referenceCryoChamber(api: TrackBuildApi): void {
   heading -= Math.PI / 4
   pos = api.addStraightRamp(pos, heading, 2.5, 12, 0, iceMat, 0.0, iceFriction)
   pos = api.addCurvedRamp(pos, heading, 10, Math.PI, deg(15), 8, 2.0, iceMat, 20, deg(-20), iceFriction)
-  heading += Math.PI
 
   const goalPos = pos.clone()
   goalPos.y -= 2
@@ -321,7 +320,6 @@ function referenceCyberCore(api: TrackBuildApi): void {
   pos = api.addStraightRamp(pos, heading, 6, 5, 0, glowMat)
 
   pos = api.addCurvedRamp(pos, heading, 8, deg(270), deg(15), 6, 1.0, coreMat, 48)
-  heading += deg(270)
 
   const bumpCentre = new Vector3(pos.x, pos.y + 0.5, pos.z + 2)
   const bumperPositions = [

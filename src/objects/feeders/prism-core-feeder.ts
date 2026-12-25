@@ -252,7 +252,7 @@ export class PrismCoreFeeder {
 
   private captureBall(body: PhysicsBody): void {
       // Logic State Machine Transition
-      let nextState = this.state
+      let nextState: PrismCoreState
 
       if (this.state === PrismCoreState.IDLE) {
           nextState = PrismCoreState.LOCKED_1

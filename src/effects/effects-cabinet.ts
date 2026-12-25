@@ -119,7 +119,7 @@ export function updateCabinetLighting(state: CabinetState): void {
 
   cabinetLights.forEach((light, idx) => {
     let targetColor: Color3
-    let intensity = INTENSITY.NORMAL
+    let intensity: number
 
     if (state.isJackpotActive) {
       // Photosensitive mode and reduced motion hold each phase at its end state: no 4 Hz / strobe pulse.
