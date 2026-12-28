@@ -47,7 +47,7 @@ precaches the track chunks (all 29 are ~34 KiB), so every track plays offline.
 | `id` | yes | `AdventureTrackType` value |
 | `themeProfile` | no | Preferred theme profile id for material roles |
 | `cameraPresetId` | no | Key into `CAMERA_PRESETS` (defaults to `id`) |
-| `gravityMultiplier` | no | Scales world gravity for this track; default `1` |
+| `gravityMultiplier` | no | Scales the adventure baseline gravity (`ADVENTURE_GRAVITY`, not the table's incline) for this track; default `1` |
 | `initialHeadingDeg` | no | Compiler cursor heading in degrees; default `0`. `NEON_HELIX` uses `180`. |
 | `materials` | no | Optional hex overrides per role |
 | `segments` | yes | Non-empty ordered list |

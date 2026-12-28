@@ -170,7 +170,7 @@ export class WasmPhysicsEngine {
 
   // ---- World configuration ---------------------------------------------
 
-  /** Override gravity (default matches Rapier: 0, -9.81, -5). */
+  /** Override gravity. The game always does, with `GRAVITY` (src/core/collision-groups.ts). */
   setGravity(x: number, y: number, z: number): void {
     this.world?.setGravity(x, y, z)
   }

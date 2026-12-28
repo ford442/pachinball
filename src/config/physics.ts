@@ -20,7 +20,7 @@ const RAIL_FRICTION = 0.08
 
 export const PhysicsConfig = {
   global: {
-    gravity: { x: 0, y: -9.81, z: -5.0 },
+    gravity: { x: 0, y: -9.81, z: -5.7 },
     spinTransferFactor: 0.35,
     spinDecayFactor: 0.12,
     englishSpinAmount: 0.08,
@@ -70,8 +70,8 @@ export const PhysicsConfig = {
     catchRestitution: 0.55,
   },
   plunger: {
-    minImpulse: 14,
-    maxImpulse: 36,
+    minImpulse: 15,
+    maxImpulse: 38.5,
     maxChargeTimeMs: 1500,
     chargeCurveExponent: 1.25,
   },

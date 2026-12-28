@@ -15,7 +15,7 @@ export interface MagSpinTunables {
   readonly pullHalfHeight: number
   /**
    * Pull at the well's axis in m/s², fading linearly to zero at `pullRadius`.
-   * Measured on the owner table (slope z = -5, ground friction 0.18, the standard ball):
+   * Measured on the owner table (at slope z = -5, before it steepened to -5.7; ground friction 0.18, the standard ball):
    * a resting ball is captured out to 1.4 m with no pull, and out to 1.7 / 1.9 / 2.2 /
    * 2.4 / 2.7 m at 6 / 10 / 15 / 20 / 30 m/s². A ball rolling past gains 0.1-0.5 m of
    * funnel half-width. A play-feel knob: raise it for a stronger tractor beam.

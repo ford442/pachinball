@@ -97,9 +97,9 @@ export const GameConfig = {
     /** Max charge time in milliseconds to reach full power */
     maxChargeTime: 1500,
     /** Minimum impulse magnitude (instant tap) */
-    minImpulse: 14,
+    minImpulse: 15,
     /** Maximum impulse magnitude (full charge) */
-    maxImpulse: 36,
+    maxImpulse: 38.5,
     /** Visual pullback distance for plunger animation */
     maxPullbackDistance: 2.0,
     /** How far past rest the plunger overshoots on release (visual spring effect, world units) */

@@ -4,7 +4,11 @@
  */
 
 // Gravity: -Y (down), -Z (roll towards player). Shared by the game's PhysicsSystem and the headless replay world.
-export const GRAVITY = { x: 0, y: -9.81, z: -5.0 }
+// The table collider is flat: z is the playfield's incline (atan(5.7 / 9.81) ≈ 30°).
+export const GRAVITY = { x: 0, y: -9.81, z: -5.7 }
+
+// Adventure tracks build their own ramps and are tuned against this, not the table's incline.
+export const ADVENTURE_GRAVITY = { x: 0, y: -9.81, z: -5.0 }
 
 export const CollisionGroups = {
   BALL:    0x0001,
