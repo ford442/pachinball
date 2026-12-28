@@ -34,8 +34,11 @@ function collectDegradeLogs(page: Page): string[] {
   return lines
 }
 
-/** Stop the render loop and advance `steps` fixed steps; returns the max worker step ms seen. */
-async function stepByHand(page: Page, steps: number): Promise<number> {
+/**
+ * Stop the render loop and advance `steps` fixed steps; returns the max worker step ms and the
+ * ball's fastest up-table speed seen.
+ */
+async function stepByHand(page: Page, steps: number): Promise<{ maxWorkerMs: number; maxVz: number }> {
   return page.evaluate(async (n) => {
     const g = (window as unknown as DefaultHooks).game!
     g.engine!.stopRenderLoop?.()
@@ -43,13 +46,15 @@ async function stepByHand(page: Page, steps: number): Promise<number> {
     if (g.mapManager) g.mapManager.update = () => {}
     g.engine!.getDeltaTime = () => 1000 / 60
     let maxWorkerMs = 0
+    let maxVz = -Infinity
     for (let i = 0; i < n; i++) {
       g.physicsController!.stepPhysics(g.inputManager, g.inputActions, null, null)
       maxWorkerMs = Math.max(maxWorkerMs, g.physics?.getWasmEngine?.()?.getLastWorkerStepMs?.() ?? 0)
       // Let the worker's messages (attach / step-result) land.
       await new Promise((r) => setTimeout(r, 2))
+      maxVz = Math.max(maxVz, g.ballManager!.getBallBody()?.linvel().z ?? -Infinity)
     }
-    return maxWorkerMs
+    return { maxWorkerMs, maxVz }
   }, steps)
 }
 
@@ -84,37 +89,50 @@ test.describe('wasm-owner default, wasm-worker opt-in (#439, #444)', () => {
     await startPlaying(page)
 
     // Plunger: let the served ball settle in the lane, then launch it.
-    let maxWorkerMs = await stepByHand(page, 60)
+    let { maxWorkerMs } = await stepByHand(page, 60)
     const before = await readBall(page)
     expect(before.x > 8 && before.z < -4, `served ball must rest in the plunger lane: ${JSON.stringify(before)}`).toBe(true)
     const fired = await page.evaluate(() => (window as unknown as GameHooks).game!.inputActions!.handlePlunger!(1))
     expect(fired, 'handlePlunger must find the ball in the plunger lane').toBe(true)
-    maxWorkerMs = Math.max(maxWorkerMs, await stepByHand(page, 60))
+    // 20 steps: well up the lane, and still in it. Any longer and the ball can reach the MagSpin
+    // well at the top, which holds it, so the flipper check below would not own the ball.
+    maxWorkerMs = Math.max(maxWorkerMs, (await stepByHand(page, 20)).maxWorkerMs)
     const after = await readBall(page)
     expect(after.z - before.z, 'the worker must carry the launched ball up the lane').toBeGreaterThan(2)
 
-    // Flipper: same placement as wasm-worker-flipper.spec.ts.
+    // Flipper: drop the ball onto the lowered left blade, then flip, as wasm-owner-flipper.spec.ts
+    // does. The pose follows the blade (hinge → tip) and sits just above it: a ball placed inside
+    // the swept arc is thrown out of it at a speed that depends on what it was doing before.
+    const placed = await page.evaluate(() => {
+      const g = (window as any).game
+      const flipper = g.gameObjects.getAllFlippers().get('left').body
+      const hinge = flipper.translation()
+      const tip = flipper.collider(1).translation() // collider 1 is the rounded tip
+      const pose = { x: hinge.x + 0.8 * (tip.x - hinge.x), y: hinge.y, z: hinge.z + 0.8 * (tip.z - hinge.z) + 1.2 }
+      const ball = g.ballManager.getBallBody()
+      g.physicsController.rebuildHandleCaches?.()
+      ball.setTranslation(pose, true)
+      ball.setLinvel({ x: 0, y: 0, z: 0 }, true)
+      ball.setAngvel({ x: 0, y: 0, z: 0 }, true)
+      g.physicsController.rebuildHandleCaches?.()
+      return pose
+    })
+    await stepByHand(page, 4)
+    const onBlade = await readBall(page)
+    expect(Math.hypot(onBlade.x - placed.x, onBlade.z - placed.z), 'the ball must be at the blade before the flip').toBeLessThan(0.5)
+    // The keyboard host, not inputActions: an owner mode drives the hinge from the input frame.
     await page.evaluate(() => {
-      const g = (window as unknown as GameHooks).game!
-      const ball = g.ballManager!.getBallBody()!
-      g.physicsController!.rebuildHandleCaches?.()
-      ball.setTranslation({ x: -2.5, y: 0.4, z: -6.2 }, true)
-      ball.setLinvel({ x: 0, y: 0, z: -1.5 }, true)
-      g.physicsController!.rebuildHandleCaches?.()
-      // The keyboard host, not inputActions: an owner mode drives the hinge from the input frame.
-      const keys = (g as unknown as { inputManager: any }).inputManager.getInputHandler().keyboardHost
+      const keys = (window as any).game.inputManager.getInputHandler().keyboardHost
       keys.setFlipperLeftHeld(true)
       keys.queueInput('flipperLeft', true)
     })
-    await stepByHand(page, 45)
+    const swing = await stepByHand(page, 60)
     await page.evaluate(() => {
       const keys = (window as any).game.inputManager.getInputHandler().keyboardHost
       keys.setFlipperLeftHeld(false)
       keys.queueInput('flipperLeft', false)
     })
-    await stepByHand(page, 15)
-    const struck = await readBall(page)
-    expect(Math.abs(struck.vz), 'the left flipper must strike the ball').toBeGreaterThan(0.5)
+    expect(swing.maxVz, 'the left flipper must strike the ball up the table').toBeGreaterThan(5)
 
     const timing = await readTiming(page)
     expect(timing.isolated, 'dev server must send COOP/COEP').toBe(true)

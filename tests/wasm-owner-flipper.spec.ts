@@ -28,6 +28,9 @@ test.describe('wasm-owner native flipper hinge', () => {
 
       const origDt = g.engine.getDeltaTime.bind(g.engine)
       g.engine.getDeltaTime = () => 1000 / 60
+      // Physics only, as the other hand-stepped specs: each step would re-upload the LCD table
+      // texture, ~30 ms in SwiftShader (and far more on a loaded runner) over ~600 steps.
+      if (g.mapManager) g.mapManager.update = () => {}
       const step = (frames: number, each?: () => void) => {
         for (let i = 0; i < frames; i++) {
           g.physicsController.stepPhysics(g.inputManager, g.inputActions, null, null)
