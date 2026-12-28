@@ -1036,7 +1036,7 @@ fights a release. A bundle without `addAxisPullField` reports the well in
 `getTableUnsupported()` and capture works as before, unassisted.
 
 `MAG_SPIN_TUNABLES.pullAcceleration` is a play-feel knob. Measured on the owner table
-(gravity z = −5, ground friction 0.18, the standard ball, `pullRadius` 3.0, 3 s):
+(at gravity z = −5, before the table steepened to −5.7; ground friction 0.18, the standard ball, `pullRadius` 3.0, 3 s):
 
 | Pull (m/s²) | 0 | 6 | **10 (default)** | 15 | 20 | 30 |
 |-------------|---|---|------------------|----|----|----|

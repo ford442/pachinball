@@ -10,6 +10,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { Scene } from '@babylonjs/core/scene'
+import { ADVENTURE_GRAVITY } from '../core/collision-groups'
 import type { PhysicsApi, PhysicsBody, PhysicsWorldSink } from '../core/physics-api'
 import type {
   AdventureCallback,
@@ -93,7 +94,7 @@ export abstract class TrackBuilder {
    */
   private colliderEpoch = 0
 
-  /** Baseline world gravity captured before a data-track multiplier is applied. */
+  /** Table gravity captured before a track's own is applied. */
   private storedGravity: { x: number; y: number; z: number } | null = null
 
   /** Campaign catalog info for the currently active track; null for free-roam. */
@@ -327,10 +328,7 @@ export abstract class TrackBuilder {
    * Build track geometry from a validated declarative definition (#296).
    */
   buildFromDefinition(def: TrackDefinition): TrackCursor {
-    const multiplier = def.gravityMultiplier ?? 1
-    if (multiplier !== 1) {
-      this.applyGravityMultiplier(multiplier)
-    }
+    this.applyTrackGravity(def.gravityMultiplier ?? 1)
 
     return compileTrackDefinition(def, this.trackBuilderApi())
   }
@@ -380,21 +378,21 @@ export abstract class TrackBuilder {
     }
   }
 
-  protected applyGravityMultiplier(multiplier: number): void {
+  /** Swap the table's incline for the adventure baseline, scaled by the track's multiplier. */
+  protected applyTrackGravity(multiplier: number): void {
     if (!this.world) return
     if (!this.storedGravity) {
       const g = this.world.gravity
       this.storedGravity = { x: g.x, y: g.y, z: g.z }
     }
-    const base = this.storedGravity
     this.world.gravity = {
-      x: base.x * multiplier,
-      y: base.y * multiplier,
-      z: base.z * multiplier,
+      x: ADVENTURE_GRAVITY.x * multiplier,
+      y: ADVENTURE_GRAVITY.y * multiplier,
+      z: ADVENTURE_GRAVITY.z * multiplier,
     }
   }
 
-  /** Restore world gravity after a data-track multiplier (called from clearTrack). */
+  /** Restore the table's gravity (called from clearTrack). */
   protected restoreTrackGravity(): void {
     if (!this.world || !this.storedGravity) return
     this.world.gravity = {

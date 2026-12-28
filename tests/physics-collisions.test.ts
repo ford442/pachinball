@@ -129,7 +129,7 @@ describe('Physics Constants', () => {
   it('GRAVITY has correct values', () => {
     expect(GRAVITY.x).toBe(0)
     expect(GRAVITY.y).toBe(-9.81)
-    expect(GRAVITY.z).toBe(-5.0)
+    expect(GRAVITY.z).toBe(-5.7)
   })
 
   it('FIXED_TIMESTEP is 1/60', () => {
