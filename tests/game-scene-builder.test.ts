@@ -171,6 +171,17 @@ describe('GameSceneBuilder.buildCriticalScene', () => {
     expect(byName('ball')?.parent).toBeNull()
   })
 
+  it('does not pitch playfieldGroup: the ball is outside it and drawn at its physics position', async () => {
+    const rig = makeRig()
+    const done = rig.builder.buildCriticalScene()
+    await settle()
+    rig.cabinet.resolve()
+    await done
+
+    const group = rig.host.playfieldGroup as { rotation?: { x?: number } }
+    expect(group.rotation?.x ?? 0).toBe(0)
+  })
+
   it('hands the static-scene gate to the cabinet builder before the preset loads', async () => {
     cabinetGate.received.length = 0
     const rig = makeRig()

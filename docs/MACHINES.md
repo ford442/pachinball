@@ -25,7 +25,7 @@ opened from a link cannot point the page at another host.
 
 Lamp maps allow at most 64 entries. Names match the program's lamp pattern:
 start with a lower-case letter, then letters, digits, `_` or `-` (32 characters
-maximum). Coordinates are local to the pitched `playfieldGroup`: x in
+maximum). Coordinates are local to `playfieldGroup`: x in
 [-12, 12], z in [-20, 20], optional radius in [0.1, 2], and optional lower-case
 `#rrggbb` colour. Values must be finite; unknown fields are rejected.
 Explicit entries override lane-sensor fallback placements. Placement edits

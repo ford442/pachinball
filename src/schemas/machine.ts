@@ -177,7 +177,7 @@ export const MachineDescriptorSchema = withCrossCheck(
       backbox: BackboxSchema,
       audio: AudioSchema,
       rules: MachineRulesSchema,
-      /** Presentation only: coordinates in the pitched playfieldGroup, not the physics plane. */
+      /** Presentation only: x/z on the drawn deck (playfieldGroup). */
       lamps: v.optional(LampsSchema),
       seedPolicy: enumOf(MACHINE_SEED_POLICIES),
     },
