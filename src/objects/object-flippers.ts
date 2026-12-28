@@ -54,6 +54,9 @@ export class FlipperBuilder {
       const flipperWidth = 0.5
       const flipperHeight = 0.6
 
+      // +X for the left flipper, -X for the right: from the hinge toward the table centre (`authorFlipper`).
+      const inward = isRight ? -1 : 1
+
       // Create parent node for the flipper assembly
       const flipperRoot = new TransformNode('flipperRoot', this.scene)
       flipperRoot.position.copyFrom(pos)
@@ -71,7 +74,7 @@ export class FlipperBuilder {
       }, this.scene)
 
       // Offset blade so pivot is at the base
-      bladeMesh.position.x = isRight ? (flipperLength - 0.4) / 2 : -(flipperLength - 0.4) / 2
+      bladeMesh.position.x = inward * (flipperLength - 0.4) / 2
       bladeMesh.position.y = 0
       bladeMesh.rotation.x = 0.15 // Slight upward angle for better ball contact
       bladeMesh.parent = flipperRoot
@@ -84,7 +87,7 @@ export class FlipperBuilder {
         diameter: flipperWidth * 1.2,
         segments: 32
       }, this.scene)
-      tipMesh.position.x = isRight ? flipperLength - 0.3 : -(flipperLength - 0.3)
+      tipMesh.position.x = inward * (flipperLength - 0.3)
       tipMesh.position.y = 0.05
       tipMesh.position.z = 0
       tipMesh.parent = flipperRoot
@@ -132,7 +135,6 @@ export class FlipperBuilder {
         tessellation: 32
       }, this.scene)
       pivotCyl.rotation.x = Math.PI / 2
-      pivotCyl.position.x = isRight ? 1.5 : -1.5
       pivotCyl.position.y = -0.1
       pivotCyl.parent = flipperRoot
       pivotCyl.position.y += 0.1
@@ -146,7 +148,6 @@ export class FlipperBuilder {
         tessellation: 32
       }, this.scene)
       pivotCap.rotation.x = Math.PI / 2
-      pivotCap.position.x = isRight ? 1.5 : -1.5
       pivotCap.position.y = -0.1
       pivotCap.position.z = 0.4
       pivotCap.parent = flipperRoot
@@ -160,7 +161,6 @@ export class FlipperBuilder {
         thickness: 0.08,
         tessellation: 32
       }, this.scene)
-      pivotRing.position.x = isRight ? 1.5 : -1.5
       pivotRing.position.y = -0.1
       pivotRing.position.z = 0
       pivotRing.parent = flipperRoot

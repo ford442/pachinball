@@ -146,7 +146,14 @@ export interface AuthoredFlipper {
   joint: PhysicsRevoluteJoint
 }
 
-/** One flipper: the dynamic blade (box + tip ball), its fixed anchor and the limited revolute joint. */
+/**
+ * One flipper: the dynamic blade (box + tip ball), its fixed anchor and the limited revolute joint.
+ *
+ * The body origin is the hinge, at the outer end; the blade reaches from it toward the table centre
+ * (+X for the left flipper, -X for the right). That is what the rest / active angles and limits
+ * assume: about +Y a positive angle moves a +X tip down the table (-Z) and a -X tip up it, so the
+ * rest pose drops both tips and the active pose raises them.
+ */
 export function authorFlipper(world: Sink, api: Api, pos: Vec3Like, isRight: boolean): AuthoredFlipper {
   const flipperLength = FLIPPER_LENGTH
   const body = world.createRigidBody(
@@ -158,7 +165,8 @@ export function authorFlipper(world: Sink, api: Api, pos: Vec3Like, isRight: boo
   )
 
   // Main blade collider (box)
-  const colliderOffset = isRight ? (flipperLength - 0.4) / 2 : -(flipperLength - 0.4) / 2
+  const inward = isRight ? -1 : 1
+  const colliderOffset = inward * (flipperLength - 0.4) / 2
   const bladeTilt = quatFromEulerAngles(0.15, 0, 0)
   world.createCollider(
     api.ColliderDesc.cuboid((flipperLength - 0.4) / 2, 0.3, 0.25)
@@ -171,7 +179,7 @@ export function authorFlipper(world: Sink, api: Api, pos: Vec3Like, isRight: boo
   )
 
   // Rounded tip collider (ball)
-  const tipOffset = isRight ? flipperLength - 0.3 : -(flipperLength - 0.3)
+  const tipOffset = inward * (flipperLength - 0.3)
   world.createCollider(
     api.ColliderDesc.ball(0.3)
       .setTranslation(tipOffset, 0.05, 0)
@@ -183,10 +191,10 @@ export function authorFlipper(world: Sink, api: Api, pos: Vec3Like, isRight: boo
 
   const anchor = world.createRigidBody(api.RigidBodyDesc.fixed().setTranslation(pos.x, pos.y, pos.z))
 
-  const pX = isRight ? 1.5 : -1.5
+  // At the body origin, where the C++ owner hinges it too (`WasmOwner.realizeFlipper`).
   const jParams = api.JointData.revolute(
-    new api.Vector3(pX, 0, 0),
-    new api.Vector3(pX, 0, 0),
+    new api.Vector3(0, 0, 0),
+    new api.Vector3(0, 0, 0),
     new api.Vector3(0, 1, 0),
   )
   jParams.limitsEnabled = true

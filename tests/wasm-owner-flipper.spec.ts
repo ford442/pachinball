@@ -11,61 +11,75 @@ import {
  * Drives stepPhysics directly to avoid rAF hangs.
  */
 test.describe('wasm-owner native flipper hinge', () => {
-  test('raise/lower launches a ball with no Rapier loaded', async ({ page }) => {
+  test('each flipper swings toward the centre and up, striking the ball up the table', async ({ page }) => {
     test.setTimeout(180_000)
     const boot = await bootWasmOwner(page)
     assertWasmOwnerReady(boot)
     await startPlaying(page)
 
-    // Placement, flipper engage and stepping all happen in ONE evaluate.
-    //
-    // This used to place the ball, then `page.keyboard.down('Digit1')`, then
-    // step in a second evaluate. The page's own rAF loop keeps calling
-    // stepPhysics across those round trips, so on a slow runner the flipper
-    // finished its whole sweep before the scripted loop started and never
-    // struck the ball — |vz| came out ~0.13 instead of ~12. That raced about
-    // half the time in CI, on code as unrelated as a docs-only commit.
-    //
-    // The flipper is engaged through inputActions rather than the keyboard so
-    // it starts its sweep in the same tick the stepping does. It stays
-    // engaged because an unheld key yields `flipperLeft: null`, which
-    // stepPhysics skips (see InputManager.processBufferedInputs +
-    // pollHeldFlipperKeys). The real keyboard path has its own coverage in
-    // tests/keyboard-input.spec.ts; what this spec gates is the native hinge
-    // on a boot that never loaded Rapier (assertWasmOwnerReady).
-    const launched = await page.evaluate(() => {
-      const g = (window as unknown as GameHooks).game
-      const ball = g?.ballManager?.getBallBody?.()
-      if (!g?.physicsController || !g.engine || !ball) {
-        return { ok: false, vz: 0, rapierMs: -1, engine: null as string | null }
-      }
-
-      g.physicsController.rebuildHandleCaches?.()
-      ball.setTranslation({ x: -5.5, y: 0.45, z: -7.0 }, true)
-      ball.setLinvel({ x: 0, y: 0, z: 0 }, true)
-      g.physicsController.rebuildHandleCaches?.()
+    // Everything happens in ONE evaluate: the page's own rAF loop keeps calling stepPhysics across
+    // round trips, so a swing started in one evaluate can be over before the next one steps.
+    // Flippers are driven through the keyboard host — in an owner mode the hinges follow the
+    // input frame, and `inputActions.handleFlipper*` only plays the sound.
+    const run = await page.evaluate(() => {
+      const g = (window as unknown as { game?: any }).game
+      const keys = g?.inputManager?.getInputHandler?.()?.keyboardHost
+      if (!keys?.setFlipperLeftHeld || !keys?.queueInput) throw new Error('InputHandler keyboardHost hooks missing')
 
       const origDt = g.engine.getDeltaTime.bind(g.engine)
       g.engine.getDeltaTime = () => 1000 / 60
-      try {
-        g.inputActions?.handleFlipperLeft?.(true)
-        for (let i = 0; i < 90; i++) {
+      const step = (frames: number, each?: () => void) => {
+        for (let i = 0; i < frames; i++) {
           g.physicsController.stepPhysics(g.inputManager, g.inputActions, null, null)
+          each?.()
         }
+      }
+      const hold = (side: 'left' | 'right', held: boolean) => {
+        keys[side === 'left' ? 'setFlipperLeftHeld' : 'setFlipperRightHeld'](held)
+        keys.queueInput(side === 'left' ? 'flipperLeft' : 'flipperRight', held)
+      }
+      // Collider 1 is the rounded tip.
+      const tip = (side: 'left' | 'right') => {
+        const p = g.gameObjects.getAllFlippers().get(side).body.collider(1).translation()
+        return { x: p.x as number, z: p.z as number }
+      }
+
+      try {
+        const sides = (['left', 'right'] as const).map((side) => {
+          hold(side, false)
+          step(90)
+          const rest = tip(side)
+          hold(side, true)
+          step(60)
+          const active = tip(side)
+          hold(side, false)
+          step(90)
+
+          // Drop the ball onto the lowered blade, then flip.
+          const ball = g.ballManager.getBallBody()
+          g.physicsController.rebuildHandleCaches?.()
+          ball.setTranslation({ x: side === 'left' ? -2.2 : 2.2, y: -0.25, z: -7.6 }, true)
+          ball.setLinvel({ x: 0, y: 0, z: 0 }, true)
+          step(4)
+          hold(side, true)
+          let maxVz = -Infinity
+          step(60, () => { maxVz = Math.max(maxVz, ball.linvel().z) })
+          hold(side, false)
+          return { side, rest, active, maxVz }
+        })
+        return { sides, rapierMs: g.physics.getLastRapierStepMs() as number }
       } finally {
-        g.inputActions?.handleFlipperLeft?.(false)
         g.engine.getDeltaTime = origDt
       }
-      const vz = g.ballManager?.getBallBody?.()?.linvel().z ?? 0
-      const rapierMs = g.physics?.getLastRapierStepMs?.() ?? -1
-      const engine = (window as unknown as { currentPhysicsEngine?: string }).currentPhysicsEngine ?? null
-      return { ok: true, vz, rapierMs, engine }
     })
 
-    expect(launched.ok).toBe(true)
-    expect(launched.engine).toBe('wasm-owner')
-    expect(launched.rapierMs).toBe(0)
-    expect(Math.abs(launched.vz)).toBeGreaterThan(0.5)
+    expect(run.rapierMs).toBe(0)
+    for (const { side, rest, active, maxVz } of run.sides) {
+      expect(Math.abs(rest.x), `${side} tip rests inward of its hinge at |x| = 4`).toBeLessThan(4)
+      expect(active.z - rest.z, `${side} tip sweeps up the table`).toBeGreaterThan(2)
+      expect(Math.abs(active.x), `${side} tip sweeps toward the centre`).toBeLessThan(Math.abs(rest.x))
+      expect(maxVz, `${side} flipper strikes the ball up the table`).toBeGreaterThan(5)
+    }
   })
 
   test('plunger leaves the launch lane', async ({ page }) => {
