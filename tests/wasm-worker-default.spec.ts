@@ -100,9 +100,8 @@ test.describe('wasm-owner default, wasm-worker opt-in (#439, #444)', () => {
     const after = await readBall(page)
     expect(after.z - before.z, 'the worker must carry the launched ball up the lane').toBeGreaterThan(2)
 
-    // Flipper: drop the ball onto the lowered left blade, then flip, as wasm-owner-flipper.spec.ts
-    // does. The pose follows the blade (hinge → tip) and sits just above it: a ball placed inside
-    // the swept arc is thrown out of it at a speed that depends on what it was doing before.
+    // Flipper: drop the ball onto the lowered left blade, then flip. The pose is worked out from the
+    // blade (hinge → tip), just above it, so it follows the flipper wherever the table puts it.
     const placed = await page.evaluate(() => {
       const g = (window as any).game
       const flipper = g.gameObjects.getAllFlippers().get('left').body
