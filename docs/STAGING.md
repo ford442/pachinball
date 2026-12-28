@@ -7,10 +7,15 @@ Release; the Smoke and Visual stages run against this target.
 
 | | production | staging |
 |---|---|---|
-| workflow | `deploy.yml` (main / tags, gated on green CI + Native Physics) | `deploy-staging.yml` (any ref, manual) |
+| workflow | `deploy.yml` (main / tags, gated: see below) | `deploy-staging.yml` (any ref, manual) |
 | storage-manager project / target folder | `pachinball` | `pachinball-staging` |
 | URL | `LIVE_URL` (default `https://test.1ink.us/pachinball/`) | `STAGING_URL` (repo variable, no default) |
 | GitHub environment | `production` | `staging` |
+
+**Production gate:** `deploy.yml` ships a commit only if `ci.yml` and `native-physics.yml` both ran in full on
+that exact SHA (a push to `main` or a manual run) and succeeded; a missing, cancelled or unfinished run
+blocks like a failed one. Details and the required-check list: [TESTING.md](TESTING.md#the-deploy-gate).
+Staging has no such gate, so any ref can be looked at.
 
 The staging workflow pins `DEPLOY_PROJECT_NAME=pachinball-staging` and refuses to run when `STAGING_URL` is
 unset or points at the production project; `verify-live.mjs` would otherwise fall back to its production default.

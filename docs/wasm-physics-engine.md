@@ -1508,7 +1508,9 @@ $EMSDK/upstream/bin/clangd --check=native/src/bindings.cpp   # "All checks compl
 
 ## CI Workflows
 
-The GitHub Actions workflow (`.github/workflows/native-physics.yml`) runs on changes touching `native/**` or build scripts:
+The GitHub Actions workflow (`.github/workflows/native-physics.yml`) runs every job on each push to `main`
+and on manual dispatch. On a pull request it runs them when a covered path changed (the list is in the
+`changes` job), and `Native Physics result` reports either way ([TESTING.md](TESTING.md#the-deploy-gate)):
 
 | Job | Status | Tools | What it checks |
 |-----|--------|-------|----------------|
@@ -1531,9 +1533,7 @@ toolchain changes, and it re-runs parity and the golden traces. x64 jobs run on
 
 `native_ctest` runs in ~15 seconds without requiring Emscripten and gates PRs against C++ logic regressions. Additionally, `tests/embind-surface.test.ts` asserts that TypeScript interface definitions (`src/wasm/wasm-types.ts`) match the exported Embind surface (`native/src/bindings.cpp`), and `tests/wasm-worker-api-parity.test.ts` (Vitest, no WASM) fails when a mutating Embind function is not wrapped on `WasmPhysicsEngine`, or a mutating engine method has no `PhysicsWorkerCommand` and is not on its tracked-gap list. `tests/physics-worker-command-manifest.test.ts` checks the checked-in manifest `tests/fixtures/physics-worker-commands.json` against both `bindings.cpp` and the `PhysicsWorkerCommand` union: every embind `PhysicsWorld` method names its command or an exemption with a reason (#459).
 
-Skip options:
+There is no commit-message skip: a skipped job would leave `main` looking deployable unchecked.
 
-- **WASM job only:** include `[skip wasm-ci]` in the commit message.
-- **Entire workflow:** trigger manually via `workflow_dispatch` only.
 - **Local without emcc:** `npm run build:wasm` exits 0 with a skip message;
   the WASM CI job fails explicitly if `emcmake` is missing or artefacts are absent.

@@ -82,6 +82,50 @@ Each track switch calls `AdventureMode.clearTrack()` which:
 - The existing adventure campaign flow is not affected; test mode operates independently.
 - The `GameInputManager` registers Ctrl+Shift+M as a global shortcut (works in any game state).
 
+# What blocks a merge, and a deploy
+
+## The deploy gate
+
+`deploy.yml` (scheduled dry run, dispatch or `v*` tag) first runs `scripts/deploy-gate.mjs`. It ships a
+commit only if **both `ci.yml` and `native-physics.yml` ran on that exact SHA, in full, and succeeded**:
+
+- Only `push` and `workflow_dispatch` runs count. A `pull_request` run may have skipped jobs by path.
+- The newest such run of each workflow decides. Failed, cancelled, skipped, unfinished, missing, or
+  no answer from the API all block. A failure is never read as "not applicable".
+- So that every commit on `main` has that run, both workflows run every job on every push to `main`
+  (no `paths:` filter, no skip marker in commit messages), and a later push does not cancel it.
+
+To deploy a commit that has no run (older than this rule), dispatch both workflows on a branch or tag
+that points at it. `tests/deploy-gate.test.ts` holds the rule.
+
+## Required checks (repository owner's setting)
+
+As of 2026-12-28 `main` has **no branch protection**, so a job named "(Blocking)" blocks nothing by
+itself: #652 was merged under a minute after its checks started, and the WASM job failed 15 minutes later.
+In Settings → Branches (or Rules), require these status checks on `main`:
+
+| Workflow | Check to require |
+|----------|------------------|
+| CI | `typecheck / lint / test / build` |
+| CI | `playwright smoke (desktop + mobile, blocking)` |
+| CI | `playwright behaviour (dev server, wasm-owner, blocking)` |
+| CI | `playwright preview (built bundle, wasm=true)` |
+| CI | `playwright preview (built bundle, wasm=false)` |
+| Native Physics | `Native Physics result` |
+
+- Turn on **Do not allow bypassing the above settings**; without it an administrator can still merge
+  while checks are pending or red.
+- Require `Native Physics result`, not the individual native jobs: on a pull request that touches no
+  covered path they are skipped, and `result` is what checks that the skip was the right one.
+- Do not require `Migrations + RLS tests` (`arcade-db.yml`): it has a `paths:` filter, so on most pull
+  requests it never reports and the merge would wait forever.
+- A pull request opened before `Native Physics result` existed must merge `main` once to report it.
+
+## Nightly
+
+`nightly.yml` runs every dev-server spec in shards, printing each test as it finishes, so a shard that
+hits its time limit shows which spec it was on. It gates nothing.
+
 # Playwright configs and CI jobs
 
 | Config | Server | Port | Projects | CI job | Specs |

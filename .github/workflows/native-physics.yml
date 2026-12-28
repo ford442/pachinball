@@ -14,9 +14,13 @@
 # one-line rationale.
 # JS-only PRs outside those paths are not gated on Emscripten.
 #
-# Skip triggers:
-#   - workflow_dispatch for manual runs
-#   - Commit message containing "[skip wasm-ci]" skips the wasm_parity job
+# Every commit gets a conclusion (there is no `paths:` filter on the triggers):
+#   - push to main and workflow_dispatch run every job, whatever changed. The deploy gate
+#     (scripts/deploy-gate.mjs) reads these runs, so a job skipped here would let a commit on top of
+#     a red one pass.
+#   - pull_request runs the `changes` job first and skips the rest when no covered path changed.
+#   - `result` ("Native Physics result") fails unless every job succeeded, or every job was skipped
+#     for that reason. It is the check to require in branch protection (docs/TESTING.md).
 #
 # Local equivalents:
 #   npm run compile-db           # configure only → native/build-native/compile_commands.json
@@ -38,101 +42,92 @@ name: Native Physics
 on:
   workflow_dispatch:
   push:
-    paths:
-      - 'native/**'
-      - 'src/wasm/**'
-      - 'src/config/physics.ts'
-      - 'src/game-elements/physics.ts'
-      - 'src/game-elements/physics-preload.ts'
-      - 'src/engine/wasm-idle-preload.ts'
-      - 'tests/wasm-*.test.ts'
-      - 'tests/replay-worker-snapshot-wasm.test.ts'
-      - 'tests/wasm-*.spec.ts'
-      - 'tests/transform-buffer.test.ts'
-      - 'tests/helpers/wasm-owner-boot.ts'
-      - 'playwright.config.ts'
-      - '.emsdk-version'
-      - '.emsdk-commit'
-      - '.github/actions/setup-emsdk/**'
-      - 'scripts/build-wasm.sh'
-      - 'scripts/build-wasm-colab.sh'
-      - 'scripts/bench-wasm-flags.mjs'
-      - 'scripts/run-wasm-parity.mjs'
-      - 'scripts/print-wasm-flags.mjs'
-      - 'scripts/check-compile-db.mjs'
-      - 'scripts/check-wasm-docs.mjs'
-      - 'scripts/check-dist-wasm.mjs'
-      - 'scripts/run-clang-tidy.mjs'
-      - 'scripts/run-fuzzers.mjs'
-      - 'docs/wasm-physics-engine.md'
-      - 'src/game/physics/**'
-      - 'src/replay/**'
-      - 'tests/replays/**'
-      - 'scripts/verify-replay.mjs'
-      - 'scripts/verify-replay-node.mjs'
-      - 'src/sim/**'
-      - 'src/table/**'
-      - 'scripts/lib/**'
-      - 'services/replay-verifier/**'
-      - 'src/arcade/live-broadcast.ts'
-      - 'src/game/live-ui.ts'
-      - 'src/display/**'
-      - 'tests/live-spectate.spec.ts'
-      - 'package.json'
-      - '.github/workflows/native-physics.yml'
+    branches: [main]
   pull_request:
-    paths:
-      - 'native/**'
-      - 'src/wasm/**'
-      - 'src/config/physics.ts'
-      - 'src/game-elements/physics.ts'
-      - 'src/game-elements/physics-preload.ts'
-      - 'src/engine/wasm-idle-preload.ts'
-      - 'tests/wasm-*.test.ts'
-      - 'tests/replay-worker-snapshot-wasm.test.ts'
-      - 'tests/wasm-*.spec.ts'
-      - 'tests/transform-buffer.test.ts'
-      - 'tests/helpers/wasm-owner-boot.ts'
-      - 'playwright.config.ts'
-      - '.emsdk-version'
-      - '.emsdk-commit'
-      - '.github/actions/setup-emsdk/**'
-      - 'scripts/build-wasm.sh'
-      - 'scripts/build-wasm-colab.sh'
-      - 'scripts/bench-wasm-flags.mjs'
-      - 'scripts/run-wasm-parity.mjs'
-      - 'scripts/print-wasm-flags.mjs'
-      - 'scripts/check-compile-db.mjs'
-      - 'scripts/check-wasm-docs.mjs'
-      - 'scripts/check-dist-wasm.mjs'
-      - 'scripts/run-clang-tidy.mjs'
-      - 'scripts/run-fuzzers.mjs'
-      - 'docs/wasm-physics-engine.md'
-      - 'src/game/physics/**'
-      - 'src/replay/**'
-      - 'tests/replays/**'
-      - 'scripts/verify-replay.mjs'
-      - 'scripts/verify-replay-node.mjs'
-      - 'src/sim/**'
-      - 'src/table/**'
-      - 'scripts/lib/**'
-      - 'services/replay-verifier/**'
-      - 'src/arcade/live-broadcast.ts'
-      - 'src/game/live-ui.ts'
-      - 'src/display/**'
-      - 'tests/live-spectate.spec.ts'
-      - 'package.json'
-      - '.github/workflows/native-physics.yml'
 
 permissions:
   contents: read
 
 jobs:
+  # What a pull request has to run. Push and dispatch always run everything (see the header).
+  changes:
+    name: Changed paths
+    runs-on: ubuntu-24.04
+    outputs:
+      native: ${{ steps.filter.outputs.native }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # On a pull request HEAD is the merge commit, so HEAD^1 is the base it merges into.
+          fetch-depth: 2
+
+      - id: filter
+        name: Did a covered path change?
+        run: |
+          if [ "${GITHUB_EVENT_NAME}" != "pull_request" ]; then
+            echo "native=true" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          # A failing diff fails the step, which fails `result`: it is never read as "no change".
+          changed="$(git diff --no-renames --name-only HEAD^1 HEAD -- \
+            ':(glob)native/**' \
+            ':(glob)src/wasm/**' \
+            ':(glob)src/config/physics.ts' \
+            ':(glob)src/core/collision-groups.ts' \
+            ':(glob)src/game-elements/physics.ts' \
+            ':(glob)src/game-elements/physics-preload.ts' \
+            ':(glob)src/engine/wasm-idle-preload.ts' \
+            ':(glob)tests/wasm-*.test.ts' \
+            ':(glob)tests/replay-worker-snapshot-wasm.test.ts' \
+            ':(glob)tests/replay-snapshot-wasm.test.ts' \
+            ':(glob)tests/pin-field-wasm.test.ts' \
+            ':(glob)tests/axis-pull-field.test.ts' \
+            ':(glob)tests/wasm-*.spec.ts' \
+            ':(glob)tests/basic-gameplay.spec.ts' \
+            ':(glob)tests/replay-seed-determinism.spec.ts' \
+            ':(glob)tests/live-spectate.spec.ts' \
+            ':(glob)tests/transform-buffer.test.ts' \
+            ':(glob)tests/helpers/wasm-owner-boot.ts' \
+            ':(glob)playwright.config.ts' \
+            ':(glob).emsdk-version' \
+            ':(glob).emsdk-commit' \
+            ':(glob).github/actions/setup-emsdk/**' \
+            ':(glob)scripts/build-wasm.sh' \
+            ':(glob)scripts/build-wasm-colab.sh' \
+            ':(glob)scripts/bench-wasm-flags.mjs' \
+            ':(glob)scripts/run-wasm-parity.mjs' \
+            ':(glob)scripts/print-wasm-flags.mjs' \
+            ':(glob)scripts/check-compile-db.mjs' \
+            ':(glob)scripts/check-wasm-docs.mjs' \
+            ':(glob)scripts/check-dist-wasm.mjs' \
+            ':(glob)scripts/run-clang-tidy.mjs' \
+            ':(glob)scripts/run-fuzzers.mjs' \
+            ':(glob)docs/wasm-physics-engine.md' \
+            ':(glob)src/game/physics/**' \
+            ':(glob)src/replay/**' \
+            ':(glob)tests/replays/**' \
+            ':(glob)scripts/verify-replay.mjs' \
+            ':(glob)scripts/verify-replay-node.mjs' \
+            ':(glob)src/sim/**' \
+            ':(glob)src/table/**' \
+            ':(glob)scripts/lib/**' \
+            ':(glob)services/replay-verifier/**' \
+            ':(glob)src/arcade/live-broadcast.ts' \
+            ':(glob)src/game/live-ui.ts' \
+            ':(glob)src/display/**' \
+            ':(glob)package.json' \
+            ':(glob).github/workflows/native-physics.yml')"
+          echo "${changed}"
+          if [ -n "${changed}" ]; then native=true; else native=false; fi
+          echo "native=${native}" >> "${GITHUB_OUTPUT}"
+
   # x64 jobs are pinned to ubuntu-24.04: the latest-label runner moved to 26.04 on 2026-11-12,
   # where Playwright 1.57 cannot install Chromium's dependencies (#519). Move the pin deliberately.
   native_ctest:
     name: Native CTest (Blocking)
     runs-on: ubuntu-24.04
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
     steps:
       - uses: actions/checkout@v7
 
@@ -155,6 +150,8 @@ jobs:
   native_release_ctest:
     name: Native CTest Release -O3 (Blocking)
     runs-on: ubuntu-24.04
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
     steps:
       - uses: actions/checkout@v7
 
@@ -167,6 +164,8 @@ jobs:
   native_arm64_ctest:
     name: Native CTest aarch64 (Blocking)
     runs-on: ubuntu-24.04-arm
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
     steps:
       - uses: actions/checkout@v7
 
@@ -190,6 +189,8 @@ jobs:
   sanitizer_ctest:
     name: Sanitizer CTest (Blocking)
     runs-on: ubuntu-24.04
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
     steps:
       - uses: actions/checkout@v7
 
@@ -214,6 +215,8 @@ jobs:
   native_tidy:
     name: clang-tidy (Blocking)
     runs-on: ubuntu-24.04
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
     steps:
       - uses: actions/checkout@v7
 
@@ -235,6 +238,8 @@ jobs:
   fuzz:
     name: libFuzzer 60 s x 2 (Blocking)
     runs-on: ubuntu-24.04
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
     steps:
       - uses: actions/checkout@v7
 
@@ -259,7 +264,8 @@ jobs:
   wasm_parity:
     name: WASM Build + Parity (Blocking)
     runs-on: ubuntu-24.04
-    if: ${{ !contains(github.event.head_commit.message, '[skip wasm-ci]') }}
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
     steps:
       - uses: actions/checkout@v7
 
@@ -361,11 +367,13 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
+      # One worker: two SwiftShader pages at once stall each other's main thread for seconds, and
+      # live spectate (two browsers on its own) asserts on how fast the spectator's ghost appears.
       - name: Playwright wasm-owner + wasm-worker default (feel, debug draw, adventure, toy capture, pin field, MagSpin pull, live spectate)
         env:
           CI: 'true'
         run: >
-          npx playwright test --project=chromium --trace retain-on-failure
+          npx playwright test --project=chromium --workers=1 --reporter=list --trace retain-on-failure
           tests/wasm-owner-flipper.spec.ts
           tests/wasm-owner-debug-draw.spec.ts
           tests/wasm-owner-adventure.spec.ts
@@ -390,7 +398,8 @@ jobs:
   replay_goldens:
     name: Golden Replay Tapes (Blocking)
     runs-on: ubuntu-24.04
-    if: ${{ !contains(github.event.head_commit.message, '[skip wasm-ci]') }}
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
     steps:
       - uses: actions/checkout@v7
 
@@ -453,3 +462,30 @@ jobs:
           path: test-results/
           retention-days: 7
           if-no-files-found: ignore
+
+  # The one check branch protection needs from this workflow (docs/TESTING.md): it always runs.
+  result:
+    name: Native Physics result
+    runs-on: ubuntu-24.04
+    needs:
+      - changes
+      - native_ctest
+      - native_release_ctest
+      - native_arm64_ctest
+      - sanitizer_ctest
+      - native_tidy
+      - fuzz
+      - wasm_parity
+      - replay_goldens
+    if: always()
+    steps:
+      - name: Every job succeeded, or no covered path changed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "${NEEDS}" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          # Never a failure read as a skip: if `changes` failed, the others say `skipped` too.
+          echo "${NEEDS}" | jq -e '
+            .changes.result == "success" and (
+              (if .changes.outputs.native == "true" then "success" else "skipped" end) as $want
+              | [del(.changes)[] | .result] | all(. == $want))' > /dev/null
