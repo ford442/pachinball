@@ -64,6 +64,14 @@ export class MaterialLibrary extends MaterialLibraryBase {
     this.syncQualityTier()
   }
 
+  /** Each domain library has its own cache. */
+  override owns(material: unknown): boolean {
+    return (
+      super.owns(material) ||
+      [this.ballMats, this.metalMats, this.interactiveMats, this.structuralMats].some((lib) => lib.owns(material))
+    )
+  }
+
   private syncQualityTier(): void {
     this.ballMats.qualityTier = this._qualityTier
     this.metalMats.qualityTier = this._qualityTier

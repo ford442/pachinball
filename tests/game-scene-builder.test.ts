@@ -11,6 +11,7 @@ vi.mock('../src/cabinet', () => ({
     setQualityTier: vi.fn(),
     setStaticSceneGate: (gate: unknown) => { cabinetGate.received.push(gate) },
     loadCabinetPreset: () => cabinetLoad.current?.() ?? Promise.resolve(),
+    getDisplayMount: () => ({ name: 'cabinetDisplayMount' }),
   }),
 }))
 vi.mock('../src/objects', () => ({ applyTableDecorations: vi.fn() }))

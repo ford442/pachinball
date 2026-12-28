@@ -73,6 +73,12 @@ export const DEFAULT_SOFT_FOLLOW: SoftFollowConfig = {
   velocityPrediction: 0.1,
 }
 
+/** Head to flippers on every preset, at the table camera's field of view. */
+const MACHINE_VIEW = {
+  position: new Vector3(0, 30, -54),
+  target: new Vector3(0, 17, 20),
+} as const
+
 /**
  * CameraController implements rule-of-thirds-aware dynamic camera targeting
  * 
@@ -85,6 +91,8 @@ export const DEFAULT_SOFT_FOLLOW: SoftFollowConfig = {
  */
 export class CameraController {
   private tableCam: TargetCamera
+  /** The gameplay position, held while the menu shows the whole machine; null during play. */
+  private playPosition: Vector3 | null = null
   private currentTarget = new Vector3(0, 0, 2)
   private currentMode = CameraMode.IDLE
   private softFollowConfig: SoftFollowConfig
@@ -121,6 +129,24 @@ export class CameraController {
     this.baseFov = tableCam.fov
     // Initialize current target to camera's initial target
     this.currentTarget = tableCam.target.clone()
+  }
+
+  /**
+   * The menu looks at the whole machine, its head included: the gameplay view is aimed down at the
+   * table and never reaches the backbox. Leaving the menu puts the gameplay view back.
+   */
+  setMachineView(on: boolean): void {
+    if (on === (this.playPosition !== null)) return
+    if (on) {
+      this.playPosition = this.tableCam.position.clone()
+      this.tableCam.fov = this.baseFov
+      this.tableCam.position.copyFrom(MACHINE_VIEW.position)
+      this.tableCam.setTarget(MACHINE_VIEW.target.clone())
+      return
+    }
+    this.tableCam.position.copyFrom(this.playPosition!)
+    this.playPosition = null
+    this.tableCam.setTarget(this.currentTarget.clone())
   }
 
   /**

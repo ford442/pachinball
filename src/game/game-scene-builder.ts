@@ -5,7 +5,6 @@
 import type { ShadowRig } from './shadow-rig'
 import { createStandardMaterial } from '../materials/material-basic'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
-import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
@@ -149,7 +148,7 @@ export class GameSceneBuilder {
     await cabinetReady
 
     // After the cabinet: the border glow binds to the preset's 'cabinetBackbox' mesh.
-    display.createBackbox(new Vector3(0, 13.5, 26.5))
+    display.createBackbox(cabinetBuilder.getDisplayMount())
 
     if (tableCam && effects) {
       effects.registerCamera(tableCam)

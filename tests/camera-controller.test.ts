@@ -68,4 +68,22 @@ describe('CameraController', () => {
 
     expect(tableCam.fov).toBeCloseTo(0.9, 5)
   })
+
+  it('shows the whole machine on the menu and restores the exact gameplay view', () => {
+    const tableCam = {
+      position: new Vector3(0, 16, -21),
+      target: new Vector3(0, 2, 6),
+      fov: 0.85,
+      setTarget(t: Vector3) { this.target = t },
+    }
+    const controller = new CameraController(
+      tableCam as unknown as import('@babylonjs/core/Cameras/targetCamera').TargetCamera,
+    )
+    controller.setMachineView(true)
+    controller.setMachineView(true) // entering twice must not record the menu pose as the gameplay one
+    expect(tableCam.position.y).toBeGreaterThan(16)
+    controller.setMachineView(false)
+    expect([tableCam.position.x, tableCam.position.y, tableCam.position.z]).toEqual([0, 16, -21])
+    expect([tableCam.target.x, tableCam.target.y, tableCam.target.z]).toEqual([0, 2, 6])
+  })
 })

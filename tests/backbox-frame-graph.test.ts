@@ -155,6 +155,8 @@ function setup() {
     postProcessesEnabled: true,
     getEngine: () => ({
       isWebGPU: false,
+      setDepthBuffer: vi.fn(),
+      setDepthWrite: vi.fn(),
       createRenderTargetTexture: () => ({ texture: { incrementReferences: vi.fn() }, dispose: vi.fn() }),
     }),
     onBeforeRenderObservable: {

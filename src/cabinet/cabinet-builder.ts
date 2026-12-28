@@ -18,6 +18,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
 import { getMaterialLibrary } from '../materials'
 import { PALETTE, color, QualityTier } from '../game-elements/visual-language'
@@ -25,6 +26,8 @@ import type { TableMapType } from '../config/table-maps'
 import { TABLE_MAPS } from '../config/table-maps'
 import type { CabinetType, CabinetPreset } from './cabinet-types'
 import { CLASSIC_CONFIG, NEO_CONFIG, VERTICAL_CONFIG, WIDE_CONFIG } from './cabinet-presets'
+import { headMountPosition, presetHeadFace, type CabinetHeadFace } from './cabinet-head-mount'
+import { DEFAULT_DISPLAY_CONFIG } from '../display/display-types'
 import { setPlayfieldPanWidth } from '../audio/voice-hit'
 import type { StaticSceneGate } from '../core/static-scene-gate'
 import {
@@ -89,6 +92,13 @@ export interface LoadCabinetOptions {
 export class CabinetBuilder {
   private scene: Scene
   private cabinetMeshes: Mesh[] = []
+  /** Neck, screen bezel and (glTF shells without one) the head: ours, whichever path built the shell. */
+  private headMeshes: Mesh[] = []
+  /**
+   * What the backbox display is parented to. It outlives the cabinet meshes: disposing a mesh disposes
+   * its children, so a display parented to the head mesh would go with the first preset switch.
+   */
+  private readonly displayMount: TransformNode
   private neonMeshes: Mesh[] = []
   private decorationMeshes: Mesh[] = []
   private interiorLights: (PointLight | SpotLight)[] = []
@@ -97,11 +107,19 @@ export class CabinetBuilder {
   private currentPreset: CabinetPreset = CLASSIC_CONFIG
   private gltfContainer: AssetContainer | null = null
   private loadInFlight = false
+  private disposed = false
   private staticSceneGate: Pick<StaticSceneGate, 'hold'> | null = null
   private qualityTier: QualityTier = QualityTier.HIGH
 
   constructor(scene: Scene) {
     this.scene = scene
+    this.displayMount = new TransformNode('cabinetDisplayMount', scene)
+    this.placeDisplayMount(presetHeadFace(this.currentPreset))
+  }
+
+  /** The node on the cabinet head that carries the backbox display; it moves with every preset. */
+  getDisplayMount(): TransformNode {
+    return this.displayMount
   }
 
   setQualityTier(tier: QualityTier): void {
@@ -164,6 +182,7 @@ export class CabinetBuilder {
       if (preset.gltf) {
         try {
           await this.buildCabinetFromGltf(preset, options.onProgress)
+          await this.buildHead(preset)
           console.log(`[Cabinet] Loaded glTF preset: ${preset.name}`)
           return
         } catch (err) {
@@ -173,6 +192,7 @@ export class CabinetBuilder {
       }
 
       this.buildCabinetProcedural(builder)
+      await this.buildHead(preset)
       console.log(`[Cabinet] Loaded procedural preset: ${preset.name}`)
     } finally {
       this.loadInFlight = false
@@ -269,6 +289,44 @@ export class CabinetBuilder {
     this.buildInteriorLighting(preset)
 
     console.log(`[Cabinet] Built ${preset.name} cabinet (procedural)`)
+  }
+
+  private placeDisplayMount(face: CabinetHeadFace): void {
+    const { x, y, z } = headMountPosition(face, DEFAULT_DISPLAY_CONFIG.height)
+    this.displayMount.position.set(x, y, z)
+  }
+
+  /**
+   * Seat the display on the head of the shell that was just built. A shell with its own
+   * `cabinetBackbox` mesh (every procedural one, or an authored glTF) keeps it; otherwise the head is built.
+   */
+  private async buildHead(preset: CabinetPreset): Promise<void> {
+    const authored = this.gltfContainer ? this.cabinetMeshes.find((m) => m.name === 'cabinetBackbox') : undefined
+    let face = presetHeadFace(preset)
+    if (authored) {
+      authored.computeWorldMatrix(true)
+      const { minimumWorld: min, maximumWorld: max } = authored.getBoundingInfo().boundingBox
+      face = { bottomY: min.y, topY: max.y, frontZ: min.z }
+    }
+    this.placeDisplayMount(face)
+
+    let parts: typeof import('./cabinet-head')
+    try {
+      parts = await import('./cabinet-head')
+    } catch (err) {
+      console.warn('[Cabinet] Head chunk failed to load; the display has no housing:', err)
+      return
+    }
+    if (this.disposed) return
+    const materials = getMaterialLibrary(this.scene)
+    if (!authored) {
+      if (this.gltfContainer) this.headMeshes.push(...parts.createCabinetHead(this.scene, materials, preset))
+      this.headMeshes.push(parts.createHeadNeck(this.scene, materials, preset))
+    }
+    this.headMeshes.push(
+      ...parts.createScreenBezel(this.scene, materials, face, this.displayMount.position, DEFAULT_DISPLAY_CONFIG),
+    )
+    this.neonMeshes.push(...this.headMeshes.filter((m) => m.name.includes('Neon')))
   }
 
   private partitionMeshes(meshes: AbstractMesh[]): void {
@@ -431,13 +489,19 @@ export class CabinetBuilder {
     this.disposeGltfContainer()
 
     // Procedural meshes are not owned by an AssetContainer
-    if (!hadGltf) {
+    if (!hadGltf && this.cabinetMeshes.length > 0) {
+      const library = getMaterialLibrary(this.scene)
       for (const mesh of this.cabinetMeshes) {
-        if (!mesh.isDisposed()) {
-          mesh.dispose(false, true)
-        }
+        if (mesh.isDisposed()) continue
+        // Library materials are cached: disposing one leaves the next build of this preset undrawn.
+        // The head wears the border glow's clone, which `BackboxBorderGlow` disposes.
+        const shared = mesh.name === 'cabinetBackbox' || library.owns(mesh.material)
+        mesh.dispose(false, !shared)
       }
     }
+    // Their materials are the library's, shared with the next preset.
+    for (const mesh of this.headMeshes) mesh.dispose()
+    this.headMeshes = []
     this.cabinetMeshes = []
     this.neonMeshes = []
     this.decorationMeshes = []
@@ -457,6 +521,9 @@ export class CabinetBuilder {
    * Clean up all cabinet meshes and lights.
    */
   dispose(): void {
+    this.disposed = true
     this.disposeMeshesAndLights()
+    // Not recursive: the display disposes its own nodes.
+    this.displayMount.dispose(true)
   }
 }

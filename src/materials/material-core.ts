@@ -394,6 +394,12 @@ export class MaterialLibraryBase {
     return this.materialCache.get(name) || null
   }
 
+  /** True for a cached material, which every user shares: only the library may dispose it. */
+  owns(material: unknown): boolean {
+    for (const cached of this.materialCache.values()) if (cached === material) return true
+    return false
+  }
+
   dispose(): void {
     this.materialCache.forEach(mat => mat.dispose())
     this.materialCache.clear()

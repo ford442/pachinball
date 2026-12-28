@@ -99,6 +99,16 @@ export class BackboxBorderGlow {
     // Clone to avoid bleeding emissive animation onto the shared cabinet body
     // material. This class owns the cloned material and disposes it in dispose().
     const clonedMat = sourceMat.clone('backboxGlowMat')
+    // The cabinet bodies draw their bump / metallic maps into DynamicTextures. A clone of one is blank and never
+    // becomes ready, so the whole head was left undrawn: share the source's texture instead.
+    if (sourceMat.bumpTexture && clonedMat.bumpTexture !== sourceMat.bumpTexture) {
+      clonedMat.bumpTexture?.dispose()
+      clonedMat.bumpTexture = sourceMat.bumpTexture
+    }
+    if (sourceMat instanceof PBRMaterial && clonedMat instanceof PBRMaterial && sourceMat.metallicTexture) {
+      if (clonedMat.metallicTexture !== sourceMat.metallicTexture) clonedMat.metallicTexture?.dispose()
+      clonedMat.metallicTexture = sourceMat.metallicTexture
+    }
     clonedMat.emissiveColor = Color3.Black()
     backboxMesh.material = clonedMat
     this._ownedMaterial = clonedMat
