@@ -101,10 +101,17 @@ test.describe('wasm-owner default, wasm-worker opt-in (#439, #444)', () => {
       ball.setTranslation({ x: -2.5, y: 0.4, z: -6.2 }, true)
       ball.setLinvel({ x: 0, y: 0, z: -1.5 }, true)
       g.physicsController!.rebuildHandleCaches?.()
-      g.inputActions!.handleFlipperLeft!(true)
+      // The keyboard host, not inputActions: an owner mode drives the hinge from the input frame.
+      const keys = (g as unknown as { inputManager: any }).inputManager.getInputHandler().keyboardHost
+      keys.setFlipperLeftHeld(true)
+      keys.queueInput('flipperLeft', true)
     })
     await stepByHand(page, 45)
-    await page.evaluate(() => (window as unknown as GameHooks).game!.inputActions!.handleFlipperLeft!(false))
+    await page.evaluate(() => {
+      const keys = (window as any).game.inputManager.getInputHandler().keyboardHost
+      keys.setFlipperLeftHeld(false)
+      keys.queueInput('flipperLeft', false)
+    })
     await stepByHand(page, 15)
     const struck = await readBall(page)
     expect(Math.abs(struck.vz), 'the left flipper must strike the ball').toBeGreaterThan(0.5)
