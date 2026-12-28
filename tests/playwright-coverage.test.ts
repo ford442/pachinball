@@ -40,6 +40,12 @@ describe('Playwright spec coverage', () => {
     expect(nightly).toMatch(/run: npx playwright test --shard=/)
     // No file filter, no --grep: the shard covers everything the config matches.
     expect(nightly).not.toMatch(/npx playwright test --shard=\S+ \S+\.spec\.ts/)
+    // Every shard of the matrix is run: `shard: [1..N]` against `/N`.
+    const shards = /shard: \[([\d, ]+)\]/.exec(nightly)![1]!.split(',').map(Number)
+    const total = Number(/--shard=\$\{\{ matrix\.shard \}\}\/(\d+)/.exec(nightly)![1])
+    expect(shards).toEqual(Array.from({ length: total }, (_, i) => i + 1))
+    // The opt-in perf baseline skips itself in the shards; its own job switches it on.
+    expect(nightly).toMatch(/PERF_BASELINE: '1'\s+run: npx playwright test tests\/perf-baseline\.spec\.ts/)
   })
 
   it('every spec the dev config ignores is named in ci.yml or run by a deploy workflow', () => {

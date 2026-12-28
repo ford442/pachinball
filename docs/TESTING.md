@@ -123,8 +123,12 @@ In Settings → Branches (or Rules), require these status checks on `main`:
 
 ## Nightly
 
-`nightly.yml` runs every dev-server spec in shards, printing each test as it finishes, so a shard that
-hits its time limit shows which spec it was on. It gates nothing.
+`nightly.yml` runs every dev-server spec in four shards, one Playwright worker each: two SwiftShader
+pages on a 4-vCPU runner stall each other for seconds, which is where click and load timeouts came
+from. The render-perf baseline (`PERF_BASELINE=1`, report-only) has a job of its own, because it
+renders thousands of frames. The list reporter prints each test as it finishes, and Playwright's
+`--global-timeout` ends a run before the job limit does, so an overrunning shard names the test it was
+on. It gates nothing.
 
 # Playwright configs and CI jobs
 
