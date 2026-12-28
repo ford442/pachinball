@@ -5,7 +5,6 @@
  * Extracted and refactored from display.ts for modularity.
  */
 
-import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
@@ -90,9 +89,6 @@ export class DisplaySystem {
   private currentState: DisplayState = DisplayState.IDLE
   private jackpotPhase = 0
   private globalTime = 0
-
-  // Backbox position (kept for future use)
-  private backboxPosition: Vector3 | null = null
 
   // Live text rendered on the LCD overlay (Layer 3)
   private trackThemePrimary: string = PALETTE.CYAN
@@ -180,15 +176,11 @@ export class DisplaySystem {
     return this.backbox.getInfo()
   }
 
-  /** Create the backbox display at the specified position */
-  createBackbox(position: Vector3): void {
-    this.backboxPosition = position.clone()
-    // Use void expression to suppress "declared but never read" warning
-    void this.backboxPosition
-
+  /** Create the backbox display on `mount`, the node on the cabinet head it moves with. */
+  createBackbox(mount: TransformNode): void {
     // Create root transform node for the backbox hierarchy
     const backboxRoot = new TransformNode('backboxRoot', this.scene)
-    backboxRoot.position = position.clone()
+    backboxRoot.parent = mount
 
     // Attach layer meshes to the backbox root (back → front)
     this.physicalLayer.createLayer(backboxRoot, this.config)
@@ -209,9 +201,18 @@ export class DisplaySystem {
     // One composite of every layer above, on the one plane the scene camera sees.
     this.backbox.start(backboxRoot)
 
-    // Initialise border glow on the cabinet backbox mesh (built by cabinet preset).
+    this.bindCabinetHead()
+  }
+
+  /**
+   * Bind the border glow to the cabinet head on screen. Call again after a preset switch, which
+   * replaces the head mesh.
+   */
+  bindCabinetHead(): void {
+    if (!this.backboxRoot) return
+    this.borderGlow?.dispose()
     // It lights the cabinet frame (a scene mesh around the glass), so it is not a graph layer.
-    // The mesh is named 'cabinetBackbox' in all four cabinet presets.
+    // The mesh is named 'cabinetBackbox' in every cabinet, glTF or procedural.
     const backboxMesh = this.scene.getMeshByName('cabinetBackbox') as Mesh | null
     this.borderGlow = new BackboxBorderGlow(backboxMesh, this.scene, this.qualityTier, this.accessibility)
     // Wire EffectsSystem if already set (set in scene_rendering before createBackbox runs)

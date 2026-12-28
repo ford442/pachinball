@@ -99,6 +99,7 @@ export function registerManagers(game: Game): void {
   game.cabinetManager = new CabinetManager(game.scene!, {
     onPopupShow: (name) => game.mapCabinet?.showCabinetPopup(name),
     onUISelect: () => game.mapCabinet?.updateCabinetSelectorUI(),
+    onPresetChange: () => game.display?.bindCabinetHead(),
     initialType: game.machine?.cabinet,
   })
 

@@ -71,7 +71,19 @@ Menu shows a progress overlay during the boot (classic) load; **Start** stays di
 
 Examples: `cabinetNeonMarquee`, `cabinetLightBar`, `cabinetSidePlateDetail`.
 
-7. Ship both LODs under the paths above; replace placeholders without code changes.
+7. The backbox display sits on the head. Name the head mesh `cabinetBackbox` and the screen is centred on
+   its front (−Z) face; leave it out (as the placeholders do) and the builder adds a head with the preset's
+   `backbox*` dimensions. See "Backbox display mount".
+8. Ship both LODs under the paths above; replace placeholders without code changes.
+
+## Backbox display mount
+
+`CabinetBuilder.getDisplayMount()` is the node the display is parented to (`display.createBackbox(mount)`).
+It is placed against the head's front face on every load, glTF or procedural (`cabinet-head-mount.ts`), and
+outlives the cabinet meshes, so a preset switch moves the screen instead of disposing it.
+`cabinet-head.ts` (its own chunk) builds the screen's bezel, the neck between the side panels and the head,
+and the head itself when the shell has none. The gameplay camera looks down at the table and never sees the
+head; the menu uses `CameraController.setMachineView(true)`, which frames the whole machine.
 
 ## Runtime API
 

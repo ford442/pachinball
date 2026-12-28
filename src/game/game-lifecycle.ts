@@ -122,6 +122,7 @@ export class GameLifecycle {
     const { stateManager } = this.host
     const { startScreen, menuOverlay, pauseOverlay, gameOverScreen, finalScore } = this.host.screens
     stateManager.setState(newState)
+    this.host.cameraController?.setMachineView(newState === GameState.MENU)
 
     if (menuOverlay) menuOverlay.classList.remove('hidden')
     if (pauseOverlay) pauseOverlay.classList.add('hidden')

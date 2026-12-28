@@ -48,7 +48,7 @@ Browsers have strict autoplay policies. The implementation handles this graceful
 
 ### Aspect Ratio Handling
 - VideoTexture automatically maintains the video's aspect ratio
-- Display plane is 20x12 units (16:9)
+- Display plane is 20x12 units (16:9), mounted on the cabinet head and moved with it on a preset switch (`docs/CABINET_GLTF.md`, "Backbox display mount")
 - Letterboxing occurs automatically if video aspect differs
 - Use 16:9 source video for best results
 

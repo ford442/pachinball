@@ -92,6 +92,8 @@ function canvasMean(page: Page): Promise<number> {
     () =>
       new Promise<number>((resolve) => {
         const game = (window as ProbeWindow).game!
+        // The table fills the gameplay view; the menu's view of the whole machine is mostly dark room.
+        game.cameraController!.setMachineView(false)
         game.scene.onAfterRenderObservable.addOnce(() => {
           // WebGL2 runs only: `_gl` is the engine's internal context, read for a pixel probe.
           const gl = (game.engine as unknown as { _gl: WebGL2RenderingContext })._gl
@@ -108,7 +110,7 @@ function canvasMean(page: Page): Promise<number> {
   )
 }
 
-/** The cabinet scene behind the menu averages ~150 on 0..255; a black frame is ~0-5. */
+/** The table from the gameplay view averages ~150 on 0..255; a black frame is ~0-5. */
 const DRAWN = 40
 
 test.describe('Scene Frame Graph', () => {

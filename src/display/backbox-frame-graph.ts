@@ -467,6 +467,12 @@ export class BackboxFrameGraph {
       task.disabled = !postProcessesEnabled || !pass.isActive()
     }
     this.frameGraph.execute()
+    // The graph's full-screen passes leave the depth test off. Nothing turns it back on for a frozen
+    // active-mesh list, so the whole opaque pass drew in mesh order: a cabinet loaded later than the
+    // display was painted over it.
+    const engine = this.scene.getEngine()
+    engine.setDepthBuffer(true)
+    engine.setDepthWrite(true)
     this.executedFrames++
   }
 }

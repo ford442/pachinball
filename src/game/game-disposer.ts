@@ -141,11 +141,12 @@ export function disposeGame(game: Game): void {
   game.campaignMap?.dispose()
   game.campaignMap = null
 
-  resetMaterialLibrary()
   // CabinetBuilder is a singleton bound to the scene it was created with; dispose
   // it and drop it so a later Game does not inherit a builder for a dead scene.
   resetCabinetBuilder()
   game.cabinetManager = null
+  // After the builder, which asks the library which materials are shared.
+  resetMaterialLibrary()
   game.scene?.dispose()
   game.scene = null
   game.physics.dispose()

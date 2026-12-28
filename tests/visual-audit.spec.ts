@@ -191,7 +191,7 @@ function canvasStats(page: Page): Promise<Canvas> {
   )
 }
 
-/** The cabinet scene behind the menu averages ~150 on 0..255; a black frame is ~0-5. */
+/** The table from the gameplay view averages ~150 on 0..255; a black frame is ~0-5. */
 const DRAWN = 25
 
 async function attachShot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
@@ -224,7 +224,8 @@ for (const vp of VIEWPORTS) {
       expect.soft(l.coarse, 'pointer emulation').toBe(vp.touch)
       await expect(page).toHaveScreenshot(`menu-${vp.name}.png`)
 
-      // --- every cabinet preset frames, at the menu (the scene behind it is the cabinet) --------
+      // --- every cabinet preset frames, from the gameplay view (the menu's machine view is mostly dark room) ---
+      await page.evaluate(() => (window as Win).game!.cameraController.setMachineView(false))
       for (const cabinet of CABINETS) {
         await page.evaluate((c) => (window as Win).game!.cabinetManager.loadCabinetPreset(c), cabinet)
         expect.soft(await page.evaluate(() => (window as Win).game!.cabinetManager.getCurrentType()), `preset ${cabinet} active`).toBe(cabinet)
