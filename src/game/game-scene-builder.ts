@@ -9,7 +9,6 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
-import { Tools } from '@babylonjs/core/Misc/tools'
 import { Scene } from '@babylonjs/core/scene'
 import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera'
 import type { TimerScope } from '../core/timers'
@@ -69,10 +68,10 @@ export class GameSceneBuilder {
     const { scene, gameObjects, ballManager, tableCam, effects, display } = this.host
     if (!scene || !gameObjects || !ballManager || !display) return
 
-    // Root container for all playfield visuals — pitched so the far end rises toward
-    // the backbox. Rapier physics stay flat; gravity provides the slope simulation.
+    // Root container for all playfield visuals. It is deliberately not pitched: physics is
+    // flat (gravity z is the slope) and the ball is drawn at its body's world position, so any
+    // rotation here draws the ball outside the lanes and walls it is colliding with.
     const playfieldGroup = new TransformNode('playfieldGroup', scene)
-    playfieldGroup.rotation.x = Tools.ToRadians(18.0)
     this.host.playfieldGroup = playfieldGroup
 
     // The machine's cabinet, else classic: glTF (or procedural fallback). Started now, awaited at the end: walls, flippers
@@ -95,7 +94,7 @@ export class GameSceneBuilder {
     // ========================================================================
     // One-shot visual upgrade that turns the table from prototype to high-end
     // arcade cabinet. Uses Decal API + pure emissive geometry. Everything is
-    // parented under playfieldGroup so it perfectly follows the +18° tilt.
+    // parented under playfieldGroup with the rest of the deck.
     // ZERO physics bodies. Called right after the LCD ground is created.
     if (this.host.playfieldGroup) {
       const ground = scene.getMeshByName('lcdGround') as Mesh | null
@@ -114,12 +113,12 @@ export class GameSceneBuilder {
     gameObjects.createFlippers()
     ballManager.createMainBall()
 
-    // Parent flipper assemblies into the tilted playfield group (world pose preserved).
+    // Parent flipper assemblies into the playfield group (world pose preserved).
     for (const { mesh } of gameObjects.getAllFlippers().values()) {
       mesh.setParent(playfieldGroup, true)
     }
 
-    // Reparent walls + flippers into the tilted visual group.
+    // Reparent walls + flippers into the playfield visual group.
     // Ball is excluded — its position is overwritten each frame from Rapier world coords.
     scene.meshes
       .filter(m => !beforeStructure.has(m.uniqueId) && !m.parent && !/^ball$/i.test(m.name))
@@ -234,7 +233,7 @@ export class GameSceneBuilder {
       for (const mesh of gameplayMeshes) shadowRig.addDynamicCaster(mesh, true)
     }
 
-    // Reparent all new obstacle meshes into the tilted visual group
+    // Reparent all new obstacle meshes into the playfield visual group
     if (this.host.playfieldGroup) {
       const pg = this.host.playfieldGroup
       scene.meshes

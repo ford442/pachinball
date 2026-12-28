@@ -12,7 +12,7 @@ import { emissive, PALETTE, INTENSITY } from '../../game-elements/visual-languag
 // ============================================================================
 // This section transforms the playfield into a high-end 2025 cyber-arcade
 // cabinet. Everything here is 100% visual (no Rapier bodies, no colliders).
-// All decoration respects the +18° playfieldGroup tilt via parenting.
+// All decoration is parented under playfieldGroup.
 //
 // Design Language ("Nexus Cascade"):
 //   • Primary power: Electric CYAN

@@ -9,7 +9,7 @@ import { color, PALETTE } from '../../game-elements/visual-language'
 // ============================================================================
 // PURE-VISUAL CYBER-NEON DECALS
 // Zero physics impact — all elements are emissive + bloom-friendly only.
-// Decals automatically follow playfieldGroup tilt via target.parent wiring.
+// Decals automatically follow playfieldGroup via target.parent wiring.
 // ============================================================================
 
 export interface DecalOptions {
@@ -21,7 +21,7 @@ export interface DecalOptions {
 
 /**
  * Creates a projected neon decal on a target mesh (typically the LCD playfield ground).
- * Uses Babylon Decal API so the graphic conforms perfectly to the +18° tilted surface.
+ * Uses Babylon Decal API so the graphic conforms to the playfield surface.
  * The decal is re-parented to follow the playfieldGroup.
  *
  * NOTE: texturePath may be a placeholder until real decal PNGs (circuit traces, arrows, etc.)

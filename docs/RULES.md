@@ -93,8 +93,7 @@ One-key objects: `eq` / `ne` / `gt` / `gte` / `lt` / `lte` `[value, value]`,
 
 ### Playfield lamp inserts
 
-`light` / `unlight` draw persistent inserts on the pitched **drawn deck**, not
-the flat physics plane. An off lamp is a dim version of its colour. Placement
+`light` / `unlight` draw persistent inserts on the **drawn deck**. An off lamp is a dim version of its colour. Placement
 is presentation data on the machine, **outside `rules`**:
 
 ```json
@@ -109,8 +108,7 @@ An explicit placement wins; otherwise a lamp whose name matches a
 `GameConfig.table.laneSensors` id (such as `inlane-left`) uses its x/z.
 Unplaced names are not drawn and warn once per id. Coordinates are local to
 `playfieldGroup`, with inserts at y = -0.93, just above the deck at -1.
-The ball still moves on the flat physics plane, so visual alignment with a
-triggering ball can differ. Defaults are radius 0.45 and palette cyan.
+The deck is drawn flat, so x/z line up with the ball's physics position. Defaults are radius 0.45 and palette cyan.
 See docs/MACHINES.md for validation limits.
 
 The board loads lazily only for a **run program** containing `light`, including
