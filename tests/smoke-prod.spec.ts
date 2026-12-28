@@ -19,6 +19,15 @@ function isDocumentedLocalWasmFallback(url: string): boolean {
     new URL(requestUrl).pathname.endsWith('/wasm/PhysicsModule.wasm')
 }
 
+/**
+ * A backbox clip that did not load because the test took the page offline: clips stream on demand and
+ * are not precached (vite.config.ts `globIgnores`), and the display falls back. The neo machine's idle
+ * loop is one, so the offline reload always asks for it. Everything else must come from the precache.
+ */
+function isOfflineBackboxClip(url: string, errorText: string): boolean {
+  return errorText.includes('net::ERR_INTERNET_DISCONNECTED') && /\/backbox\/.*\.(mp4|webm)$/.test(url)
+}
+
 test('production runtime, gameplay, machine, adventure, lifecycle, and offline smoke', async ({
   page,
   context,
@@ -35,7 +44,8 @@ test('production runtime, gameplay, machine, adventure, lifecycle, and offline s
   const runtimeReports: string[] = []
 
   page.on('console', (message) => {
-    if (message.type() === 'error') consoleErrors.push(message.text())
+    if (message.type() !== 'error' || isOfflineBackboxClip(message.location().url, message.text())) return
+    consoleErrors.push(message.text())
   })
   page.on('pageerror', (error) => pageErrors.push(error.message))
   page.on('request', (request) => requests.push(request.url()))
@@ -44,6 +54,7 @@ test('production runtime, gameplay, machine, adventure, lifecycle, and offline s
     // `net::ERR_ABORTED` on a `media` request, not a failure. A host with range support (Apache, the staging
     // host) shows it where `vite preview` does not; a media 404 or 5xx is still caught by `badResponses`.
     if (request.resourceType() === 'media' && request.failure()?.errorText === 'net::ERR_ABORTED') return
+    if (isOfflineBackboxClip(request.url(), request.failure()?.errorText ?? '')) return
     failedRequests.push(`${request.url()} (${request.failure()?.errorText ?? 'failed'})`)
   })
   page.on('response', (response) => {

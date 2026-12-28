@@ -413,6 +413,8 @@ export default defineConfig(({ mode, command }) => ({
         globPatterns: [
           // glb: cabinet / insert models (~40 KB) — the default classic cabinet loads one at boot
           '**/*.{js,css,html,wasm,glb,svg,png,ogg,env,webp,ico,txt,webmanifest}',
+          // The static table-map list, fetched at every boot
+          'maps.json',
           // Machine descriptors + their JSON Schemas, so `?machine=<id>` loads offline (#518)
           'machines/**/*.json',
           'schemas/**/*.json',
