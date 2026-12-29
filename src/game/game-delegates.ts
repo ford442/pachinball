@@ -14,9 +14,13 @@ import type { PhysicsTuningPanel } from '../game-elements/physics-tuning-panel'
 import { LevelLoader } from './level-loader'
 import type { CampaignMapScreen } from '../adventure/ui/campaign-map'
 import { refreshDailyCascadeUI } from './daily-cascade-ui'
+import { runMidRunSwitch } from './run-assists'
 import { GameFields } from './game-fields'
 
 export abstract class GameDelegates extends GameFields {
+  /** Take the live run off the boards, with the reason shown to the player. */
+  abstract disqualifyRun(notice: string): void
+
   // --------------------------------------------------------------------------
   // Public API
   // --------------------------------------------------------------------------
@@ -188,7 +192,7 @@ export abstract class GameDelegates extends GameFields {
     getDailyCascadeState().setMode('vanilla')
     refreshDailyCascadeUI()
     if (this.stateManager.isPlaying()) {
-      this.enterCampaignStage()
+      runMidRunSwitch(this, () => this.enterCampaignStage())
       return
     }
     await this.lifecycle?.startGame()

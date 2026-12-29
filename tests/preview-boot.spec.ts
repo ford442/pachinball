@@ -23,3 +23,17 @@ test('production bundle boots cross-origin isolated on the expected physics engi
   // SwiftShader/ANGLE offers no WebGPU adapter, so this is the WebGPU-unsupported -> WebGL2 path.
   expect(state.renderer).toBe('webgl2')
 })
+
+test('developer keys do nothing in the production bundle', async ({ page }) => {
+  test.setTimeout(180_000)
+
+  await page.goto('/')
+  await expect(page.locator('#start-btn')).toBeEnabled({ timeout: 60_000 })
+  await page.locator('#start-btn').click()
+  await page.waitForFunction(() => window.game?.stateManager.isPlaying(), undefined, { timeout: 60_000 })
+
+  for (const key of ['KeyJ', 'KeyG', 'BracketLeft', 'BracketRight']) await page.keyboard.press(key)
+
+  const run = await page.evaluate(() => ({ score: window.game!.score, unranked: window.game!.runUnranked }))
+  expect(run).toEqual({ score: 0, unranked: false })
+})
