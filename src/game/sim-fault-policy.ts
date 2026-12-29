@@ -14,6 +14,8 @@
 import { createFaultWindow, recordFault, type FaultWindow, type SimFaultReport } from '../core/fault-window'
 import type { ReplayRunner } from '../replay/replay-runner'
 
+export const SIM_FAULT_NOTICE = 'An internal error interrupted this run: it is not ranked'
+
 export interface SimFaultHost {
   readonly replayRunner: Pick<ReplayRunner, 'isPlaying' | 'isStrict' | 'reject'>
   /** A live run is in progress (GameState.PLAYING). */
@@ -31,22 +33,39 @@ export interface SimFaultHost {
 export class SimFaultPolicy {
   private readonly host: SimFaultHost
   private window: FaultWindow | null = null
-  private unranked = false
+  /** Why this run is unranked, as told to the player; null while it is ranked. */
+  private notice: string | null = null
+  private faulted = false
   private ending = false
 
   constructor(host: SimFaultHost) {
     this.host = host
   }
 
-  /** This run hit a sim fault: it is submitted with `ranked: false`. */
+  /** This run is submitted with `ranked: false`. */
   isUnranked(): boolean {
-    return this.unranked
+    return this.notice !== null
+  }
+
+  getNotice(): string | null {
+    return this.notice
+  }
+
+  /**
+   * Unrank the run for something other than a fault (a key no replay records). The first reason
+   * wins; true when this call is the one that unranked the run.
+   */
+  disqualify(notice: string): boolean {
+    if (this.notice !== null) return false
+    this.notice = notice
+    return true
   }
 
   /** A new run starts ranked, with a clean window. */
   reset(): void {
     this.window = null
-    this.unranked = false
+    this.notice = null
+    this.faulted = false
     this.ending = false
   }
 
@@ -58,8 +77,9 @@ export class SimFaultPolicy {
       return
     }
     if (!this.host.isRunLive()) return
-    const first = !this.unranked
-    this.unranked = true
+    const first = !this.faulted
+    this.faulted = true
+    this.notice ??= SIM_FAULT_NOTICE
     this.window ??= createFaultWindow()
     const over = recordFault(this.window, this.host.frame())
     const ending = over && !this.ending

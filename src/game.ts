@@ -37,6 +37,7 @@ import { installSimClock } from './core/sim-clock'
 import { FrameScheduler, type FrameFault } from './core/frame-scheduler'
 import type { SimFaultReport } from './core/fault-window'
 import { SimFaultPolicy } from './game/sim-fault-policy'
+import { runDevCheat, runMidRunSwitch } from './game/run-assists'
 import { bootError, bootWarn } from './boot-log'
 import { engineDrawCallCount } from './engine/create-engine'
 import type { MachineDescriptor } from './schemas/machine'
@@ -130,9 +131,23 @@ export class Game
     this.simFaultPolicy.report(fault)
   }
 
-  /** This run hit a sim fault: submitted with `ranked: false` (`HUDHost`). */
+  /** This run is submitted with `ranked: false` (`HUDHost`): a sim fault, or a key no replay records. */
   get runUnranked(): boolean {
     return this.simFaultPolicy.isUnranked()
+  }
+
+  get runUnrankedNotice(): string | null {
+    return this.simFaultPolicy.getNotice()
+  }
+
+  disqualifyRun(notice: string): void {
+    if (this.simFaultPolicy.disqualify(notice)) this.uiManager?.showMessage(notice, 3000)
+  }
+
+  /** `[` / `]` in the holo-deck: any track, locked or not. */
+  private cycleTrackCheat(direction: 1 | -1): void {
+    if (!this.adventureMode?.isActive()) return
+    runDevCheat(this, () => this.slotAdventure?.cycleAdventureTrack(direction))
   }
 
   /** A new run starts ranked with a clean fault window (`LifecycleHost.startGame`). */
@@ -308,18 +323,15 @@ export class Game
         onReset: () => this.resetBall(),
         onStart: () => { if (!this.machineMenu.isOpen()) void this.lifecycle?.startGame() },
         onMachines: () => { if (!this.machineMenu.isOpen()) void this.machineMenu.open() },
-        onAdventureToggle: () => this.toggleAdventure(),
-        onTrackNext: () => this.slotAdventure?.cycleAdventureTrack(1),
-        onTrackPrev: () => this.slotAdventure?.cycleAdventureTrack(-1),
-        onJackpotTrigger: () => this.lifecycle?.triggerJackpot(),
+        onAdventureToggle: () => runMidRunSwitch(this, () => this.toggleAdventure()),
+        onTrackNext: () => this.cycleTrackCheat(1),
+        onTrackPrev: () => this.cycleTrackCheat(-1),
+        onJackpotTrigger: () => runDevCheat(this, () => this.lifecycle?.triggerJackpot()),
         onDebugHUD: () => {
           if (!this.isDebugHUDKeyboardEnabled()) return
           this.debugHUD?.toggle()
         },
-        onForceSlotSpin: () => {
-          if (!this.isDebugHUDAvailable()) return
-          this.slotAdventure?.forceSlotSpin()
-        },
+        onForceSlotSpin: () => runDevCheat(this, () => this.slotAdventure?.forceSlotSpin()),
         onMapSwitch: (index) => {
           const mapId = this.mapManager?.getMapSystem().getMapIds()[index]
           if (mapId !== undefined) {

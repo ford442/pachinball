@@ -44,8 +44,9 @@ export interface HUDHost {
 
   updateHUD(): void
   readonly replayRecorder?: import('../game-elements').ReplayRecorder
-  /** The run hit a physics / sim fault (#503 A3): submitted with `ranked: false`. */
+  /** A physics / sim fault (#503 A3) or a key no replay records: submitted with `ranked: false`. */
   readonly runUnranked?: boolean
+  readonly runUnrankedNotice?: string | null
 }
 
 /** A finished game, kept for submission and "Challenge friends". */
@@ -200,7 +201,8 @@ export class GameHUD {
     const run: FinishedRun = { payload, score: this.host.score, board, rulesHash, tableMapId, ranked }
     this.lastRun = run
     // Once, at game over — never from the frame path (#503 A3).
-    if (!ranked) this.host.uiManager?.showMessage('An internal error interrupted this run: it is not ranked', 5000)
+    const notice = this.host.runUnrankedNotice
+    if (notice) this.host.uiManager?.showMessage(notice, 5000)
 
     if (this.host.score < 1000) {
       console.log('[Leaderboard] Score too low for submission')
