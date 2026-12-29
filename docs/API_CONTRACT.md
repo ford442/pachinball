@@ -131,13 +131,14 @@ These hold for any client, through the functions or straight at PostgREST:
 ## Rules (#556)
 
 Every run names the rules it was played under: `rules_hash`, the SHA-256 of
-its rules as canonical JSON (docs/RULES.md). A tape of replay schema 4 carries
+its rules as canonical JSON, a machine's own playfield included (docs/RULES.md). A tape of replay schema 4 carries
 it as `rulesHash` (and the rules themselves when they are not the vanilla
 ones); an older tape was played under the legacy vanilla rules,
 `a46a08bbeb7d6b2db2e5bf5c43f16347343b10a89e82a50e60c8958b3edb8528`. A board is
 `(map_id, rules_hash)` — `scores_board` indexes `(map_id, rules_hash,
 adventure_level, score desc)` — so a machine with its own rules has its own
-board even on the vanilla table. `claim_score_verifications` hands the
+board even on the vanilla table, and so has one with the vanilla rules and its
+own playfield. `claim_score_verifications` hands the
 verifier the score's `rules_hash` and its challenge's `challenge_rules_hash`.
 
 ## Verification (Slice C)

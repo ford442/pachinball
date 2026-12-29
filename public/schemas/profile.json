@@ -1823,6 +1823,130 @@
           ],
           "additionalProperties": false
         },
+        "playfield": {
+          "type": "object",
+          "properties": {
+            "omit": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "bumpers",
+                  "pins",
+                  "magSpin",
+                  "nanoLoom",
+                  "prismCore",
+                  "gaussCannon",
+                  "quantumTunnel"
+                ],
+                "type": "string"
+              },
+              "maxItems": 7
+            },
+            "elements": {
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "bumper"
+                      },
+                      "x": {
+                        "type": "number",
+                        "minimum": -9,
+                        "maximum": 8
+                      },
+                      "z": {
+                        "type": "number",
+                        "minimum": -1,
+                        "maximum": 19
+                      },
+                      "scale": {
+                        "type": "number",
+                        "minimum": 0.6,
+                        "maximum": 1.6
+                      },
+                      "color": {
+                        "type": "string",
+                        "pattern": "^#[0-9a-f]{6}$"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "x",
+                      "z"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "wall"
+                      },
+                      "from": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "number",
+                            "minimum": -9.9,
+                            "maximum": 8.4
+                          },
+                          "z": {
+                            "type": "number",
+                            "minimum": -1.5,
+                            "maximum": 19.9
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "z"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "to": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "number",
+                            "minimum": -9.9,
+                            "maximum": 8.4
+                          },
+                          "z": {
+                            "type": "number",
+                            "minimum": -1.5,
+                            "maximum": 19.9
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "z"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "color": {
+                        "type": "string",
+                        "pattern": "^#[0-9a-f]{6}$"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "from",
+                      "to"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "maxItems": 32
+            }
+          },
+          "required": [
+            "elements"
+          ],
+          "additionalProperties": false
+        },
         "lamps": {
           "type": "object",
           "propertyNames": {

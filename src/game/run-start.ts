@@ -12,7 +12,8 @@ import { resolveStartMachine, type StartMachine } from '../cascade/start-machine
 import { initSessionRng, randomU32Seed } from '../core/seeded-rng'
 import type { BallType } from '../config'
 import { LEGACY_RULES_HASH, VANILLA_RULES_HASH, runRulesOf, vanillaRunRules, type RunRules } from '../rules'
-import type { MachineRules } from '../schemas/rules'
+import type { MachineDescriptor } from '../schemas/machine'
+import { playfieldFeeders, type TablePlayfield } from '../table/playfield'
 import { freshNudgeState, type NudgeState } from './physics/types'
 
 /** What `resolveRunStart` needs to know about the run being started. */
@@ -23,6 +24,8 @@ export interface RunStartInput {
   challengeSeed: number | null
   /** The campaign was selected from the menu (live games only). */
   campaign: boolean
+  /** The run's rules carry a playfield (#658): the machine's table, whatever the menu or a link selects. */
+  playfield: boolean
 }
 
 /**
@@ -35,13 +38,18 @@ export function resolveRunStart(input: RunStartInput): StartMachine {
   // A replay plays on the cascade table it was recorded on, whatever this
   // player has selected; their own next game gets their selection back (#444).
   if (input.replay) dailyState.beginReplay(input.replay.cascade ?? null)
-  else dailyState.endReplay()
+  else {
+    dailyState.endReplay()
+    // Back to vanilla before the run is named: its tape and its board must not cite a seeded table it never played.
+    if (input.playfield) dailyState.setMode('vanilla')
+  }
   return resolveStartMachine({
     mode: dailyState.getMode(),
     modeSeed: dailyState.getModeSeed(),
     replay: input.replay ? { seed: input.replay.seed, machine: input.replay.machine } : null,
     challengeSeed: input.challengeSeed,
     campaign: input.campaign,
+    playfield: input.playfield,
   })
 }
 
@@ -63,8 +71,8 @@ export { initSessionRng }
 
 /** The table pieces a machine changes when a run starts. */
 export interface MachineStartTable {
-  /** Dispose and rebuild the bumpers and pachinko pins (null: the vanilla ones). */
-  rebuildMutableToys(layout: TableLayout | null): void
+  /** Dispose and rebuild the bumpers, pachinko pins and playfield elements (null: the vanilla ones, and none). */
+  rebuildMutableToys(layout: TableLayout | null, playfield?: TablePlayfield | null): void
   /** Turn each feeder's gameplay on or off (null: all on). */
   applyFeederGameplayFlags(flags: Record<FeederKey, boolean> | null): void
   /** The world changed: rebuild the physics controller's handle caches (and the C++ export). */
@@ -72,15 +80,21 @@ export interface MachineStartTable {
 }
 
 /**
- * Rebuild the mutable toys (bumpers, pachinko field) and arm the feeders for the machine this game
- * starts on. Runs after the session RNG is seeded and before the first physics step, so the C++
- * world is re-exported before the frame-0 fingerprint.
+ * Rebuild the mutable toys (bumpers, pachinko field, a machine's playfield elements) and arm the
+ * feeders for the machine this game starts on. A `playfield` table is rebuilt on every start, like a
+ * seeded one, and marks the table as changed so the next vanilla run puts today's back. Runs after
+ * the session RNG is seeded and before the first physics step, so the C++ world is re-exported
+ * before the frame-0 fingerprint.
  */
-export function applyMachineOnStart(machine: StartMachine, table: MachineStartTable | null): void {
+export function applyMachineOnStart(machine: StartMachine, table: MachineStartTable | null, playfield: TablePlayfield | null = null): void {
   const state = getDailyCascadeState()
 
   if (machine.kind === 'vanilla') {
     state.clearWeekly()
+    if (playfield) {
+      if (table) buildPlayfieldTable(table, playfield)
+      return
+    }
     if (state.wasMutatorApplied()) {
       table?.rebuildMutableToys(null)
       table?.applyFeederGameplayFlags(null)
@@ -102,6 +116,17 @@ export function applyMachineOnStart(machine: StartMachine, table: MachineStartTa
   table.applyFeederGameplayFlags(layout.feedersEnabled)
   table.rebuildHandleCaches()
   state.markMutatorApplied(true)
+}
+
+/**
+ * Put a machine's playfield on the table: at the start of every run on it, and once at boot so the
+ * menu already shows the table that will be played.
+ */
+function buildPlayfieldTable(table: MachineStartTable, playfield: TablePlayfield): void {
+  table.rebuildMutableToys(null, playfield)
+  table.applyFeederGameplayFlags(playfieldFeeders(playfield))
+  table.rebuildHandleCaches()
+  getDailyCascadeState().markMutatorApplied(true)
 }
 
 /** The per-run numbers a new game starts from. */
@@ -152,21 +177,22 @@ export function resetPlayBall(
 export type RunRulesResolution = { ok: true; rules: RunRules; hash: string } | { ok: false; reason: string }
 
 /**
- * The rules a run plays under (#556). A live run plays its machine's rules (the vanilla rules without
- * a machine). A replay plays its tape's: the rules it carries inline — validated — or, when it
- * carries none, this build's vanilla rules; either way they must hash to the `rulesHash` the tape
- * names, or the replay is refused (`rules-mismatch`) rather than played under rules it never saw.
+ * The rules a run plays under (#556), its table included when the machine has a playfield (#658). A
+ * live run plays its machine's rules (the vanilla rules without a machine). A replay plays its
+ * tape's: the rules it carries inline — validated — or, when it carries none, this build's vanilla
+ * rules; either way they must hash to the `rulesHash` the tape names, or the replay is refused
+ * (`rules-mismatch`) rather than played under rules it never saw.
  *
  * Async only for rules that are not vanilla: the hashing and the rules schema are lazy chunks.
  */
 export async function resolveRunRules(input: {
   replay: { rulesHash?: string; rules?: Record<string, unknown> } | null
-  machineRules: MachineRules | null
+  machine: Pick<MachineDescriptor, 'rules' | 'playfield'> | null
 }): Promise<RunRulesResolution> {
-  const { replay, machineRules } = input
+  const { replay, machine } = input
   if (!replay) {
-    if (!machineRules) return { ok: true, rules: vanillaRunRules(), hash: VANILLA_RULES_HASH }
-    const rules = runRulesOf(machineRules)
+    if (!machine) return { ok: true, rules: vanillaRunRules(), hash: VANILLA_RULES_HASH }
+    const rules = runRulesOf(machine)
     const { rulesHash } = await import('../rules/rules-digest')
     return { ok: true, rules, hash: rulesHash(rules) }
   }

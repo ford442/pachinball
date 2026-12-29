@@ -26,6 +26,8 @@ export interface CabinetLightingConfig {
     height: number
     getAccessibility: () => ScreenBorderAccessibility
   }
+  /** The machine's `backbox.border`, `#rrggbb`: the strip and the LEDs wear it while the display idles. */
+  accent?: string
   qualityTier: QualityTier
 }
 
@@ -97,6 +99,9 @@ export class CabinetLighting {
       return
     }
 
+    // Without an accent the lights keep their constructed colours until the first display state.
+    if (this.config.accent) this.updateLightingForState()
+
     // Edge lights: positioned at cabinet corners/edges
     if (this.config.enableEdgeLighting) {
       this.createEdgeLights()
@@ -122,6 +127,7 @@ export class CabinetLighting {
           height: border.height,
           qualityTier: this.config.qualityTier,
           getAccessibility: border.getAccessibility,
+          accent: this.config.accent,
         })
         this.screenBorder.onDisplaySet(this.currentDisplayState)
         this.screenBorder.setEnabled(this.enabled)
@@ -214,6 +220,10 @@ export class CabinetLighting {
         edgeIntensity = 0.4
         underColor = new Color3(0.3, 0.4, 0.9)
         underIntensity = 0.2
+        if (this.config.accent) {
+          edgeColor = color(this.config.accent)
+          underColor = color(this.config.accent)
+        }
         break
 
       case DisplayState.FEVER:

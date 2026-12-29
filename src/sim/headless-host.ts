@@ -178,22 +178,23 @@ export class HeadlessHost implements PhysicsHost, InputActionsHost {
   async playReplay(payload: ReplayPayload): Promise<void> {
     this.replayRunner.load(payload)
     // The tape's rules (#556): a tape whose rules do not match the hash it names is refused.
-    const runRules = await resolveRunRules({ replay: payload, machineRules: null })
+    const runRules = await resolveRunRules({ replay: payload, machine: null })
     if (!runRules.ok) this.replayRunner.reject('rules-mismatch', runRules.reason)
     const { rules, hash } = runRules.ok ? runRules : { rules: vanillaRunRules(), hash: VANILLA_RULES_HASH }
     const runStart: RunStartInput = {
       replay: { seed: payload.seed, machine: payload.machine, cascade: payload.cascade ?? null },
       challengeSeed: null,
       campaign: false,
+      playfield: rules.playfield !== undefined,
     }
     const machine = resolveRunStart(runStart)
     if (machine.kind === 'weekly') await getDailyCascadeState().loadWeekly()
     initSessionRng(startSeed(machine, runStart))
     applyMachineOnStart(machine, {
-      rebuildMutableToys: (layout) => this.gameObjects.rebuildMutableToys(layout),
+      rebuildMutableToys: (layout, playfield) => this.gameObjects.rebuildMutableToys(layout, playfield),
       applyFeederGameplayFlags: (flags) => applyHeadlessFeederFlags(this.feeders, flags),
       rebuildHandleCaches: () => this.rebuildHandleCaches(),
-    })
+    }, rules.playfield ?? null)
 
     applyRunRules({ scoringBridge: this.physicsController.scoringBridge, ballManager: this.ballManager }, rules, hash)
     getScoringBreakdownManager().reset()

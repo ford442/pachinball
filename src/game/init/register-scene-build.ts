@@ -6,6 +6,7 @@
  */
 
 import type { Game } from '../../game'
+import { runPlayfieldOf } from '../../table/playfield'
 
 /** Build the critical scene; fails the stage if a table that needs both C++ flipper hinges lacks them. */
 export async function registerCriticalScene(game: Game): Promise<void> {
@@ -36,6 +37,9 @@ export async function registerGameplayBuild(game: Game): Promise<void> {
   // dispose() can land during the one-frame yield; the helpers below are already nulled/disposed.
   if (game.signal.aborted) return
   game.sceneBuilder?.buildGameplayScene()
-  game.physicsController?.rebuildHandleCaches()
+  // A machine with its own table shows it on the menu too; every run then rebuilds it at its start.
+  const playfield = game.machine?.playfield
+  if (runPlayfieldOf(playfield)) game.applyDailyCascadeOnStart({ kind: 'vanilla' }, playfield)
+  else game.physicsController?.rebuildHandleCaches()
   game.uiManager?.showLoadingState(false, { phase: 'cosmetic' })
 }

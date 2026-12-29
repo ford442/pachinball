@@ -17,6 +17,7 @@ import * as v from 'valibot'
 import { BALL_SPAWN_CONFIG, BallType } from '../config/balls'
 import { GAME_TUNING } from '../config/gameplay'
 import { inRange, intInRange, isRecord, strict, withCrossCheck } from './schema-kit'
+import { RunPlayfieldSchema } from './playfield'
 import { RulesProgramSchema } from './rules-program'
 import { WeeklyMachineSchema } from './weekly'
 
@@ -67,12 +68,14 @@ export type MachineRules = v.InferOutput<typeof MachineRulesSchema>
 
 /**
  * The rules a run plays under, as a tape carries them inline (#556): the scoring part of the rules
- * with the program resolved (`src/rules/rules-types.ts` `RunRules`).
+ * with the program resolved, and the machine's playfield when it has one (`src/rules/rules-types.ts`
+ * `RunRules`).
  */
 export const RunRulesSchema = strict({
   balls: MachineRulesSchema.entries.balls,
   fever: MachineRulesSchema.entries.fever,
   program: RulesProgramSchema,
+  playfield: v.optional(RunPlayfieldSchema),
 })
 /** The rules the game plays today (`BALL_SPAWN_CONFIG`, `GAME_TUNING.combo`), as machine rules. */
 export function defaultMachineRules(): MachineRules {

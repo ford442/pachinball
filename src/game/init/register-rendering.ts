@@ -69,6 +69,7 @@ export function registerRendering(game: Game, { scene }: InitContext, debugTools
       height: displayConfig.height,
       getAccessibility: () => game.accessibility,
     },
+    accent: game.machine?.backbox.border,
     qualityTier: game.qualityTier,
   })
   game.cabinetLighting.subscribeToEvents(game.eventBus)

@@ -40,6 +40,8 @@ import { SimFaultPolicy } from './game/sim-fault-policy'
 import { bootError, bootWarn } from './boot-log'
 import { engineDrawCallCount } from './engine/create-engine'
 import type { MachineDescriptor } from './schemas/machine'
+import { MachineMenu } from './machine/machine-menu'
+import { runPlayfieldOf } from './table/playfield'
 import { resolveGameScreens } from './game/game-screens'
 import { profileStore } from './profile/profile-store'
 
@@ -70,6 +72,8 @@ export class Game
    * frame, so a harness may wrap it), which runs the phases; disposed with the Game's signal.
    */
   readonly frameScheduler: FrameScheduler
+  /** The start screen's machine row and picker, and this machine's best-score key (#658). */
+  readonly machineMenu: MachineMenu
 
   constructor(engine: Engine | WebGPUEngine, physics: PhysicsSystem = new PhysicsSystem(), options: GameOptions = {}) {
     super(engine)
@@ -79,6 +83,13 @@ export class Game
       signal: this.signal,
       frame: () => this.renderFrame(),
       onFault: (fault) => this.onFrameFault(fault),
+    })
+    this.machineMenu = new MachineMenu({
+      signal: this.signal,
+      frames: this.frameScheduler,
+      machine: this.machine,
+      location: window.location,
+      onError: (message) => this.uiManager?.showMessage(message, 3000),
     })
   }
 
@@ -177,9 +188,11 @@ export class Game
         onWeekly: () => void challengeV2().then((m) => m.playWeekly(this)),
         isCampaignSelected: () => this.campaignStartSelected,
         setCampaignSelected: (selected) => { this.campaignStartSelected = selected },
+        fixedTable: runPlayfieldOf(this.machine?.playfield) ? this.machine?.name : undefined,
       })
 
-      this.bestScore = profileStore.getBest()
+      this.machineMenu.bind()
+      this.bestScore = profileStore.getBest(this.machineMenu.bestKey)
 
       const settings = SettingsManager.load()
       this.debugHUDEnabledInSettings = settings.enableDebugHUD
@@ -293,7 +306,8 @@ export class Game
         onNudge: (direction) => this.physicsController?.applyNudge(direction),
         onPause: () => this.lifecycle?.togglePause(),
         onReset: () => this.resetBall(),
-        onStart: () => { void this.lifecycle?.startGame() },
+        onStart: () => { if (!this.machineMenu.isOpen()) void this.lifecycle?.startGame() },
+        onMachines: () => { if (!this.machineMenu.isOpen()) void this.machineMenu.open() },
         onAdventureToggle: () => this.toggleAdventure(),
         onTrackNext: () => this.slotAdventure?.cycleAdventureTrack(1),
         onTrackPrev: () => this.slotAdventure?.cycleAdventureTrack(-1),

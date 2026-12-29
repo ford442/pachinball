@@ -1,0 +1,259 @@
+/**
+ * A machine's playfield (#658 Slice 1): the schema, what of it is a run's rules — so the geometry
+ * names the leaderboard and travels in the tape — and the colliders the headless table authors.
+ */
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { getDailyCascadeState, resetDailyCascadeState } from '../src/cascade/daily-cascade-state'
+import type { PhysicsBody } from '../src/core/physics-api'
+import { quatFromEulerAngles } from '../src/core/pose-math'
+import { applyMachineOnStart, resolveRunRules, resolveRunStart, type MachineStartTable } from '../src/game/run-start'
+import { SHARE_LINK_MAX_BYTES, decodeMachineShare, encodeMachineShare } from '../src/machine/machine-share'
+import { VANILLA_RULES_HASH, runRulesOf } from '../src/rules'
+import { rulesHash } from '../src/rules/rules-digest'
+import { validateMachine, type MachineDescriptor } from '../src/schemas/machine'
+import { PLAYFIELD_LIMITS, type Playfield, type PlayfieldElement } from '../src/schemas/playfield'
+import { RunRulesSchema, defaultMachineRules } from '../src/schemas/rules'
+import { parseWith } from '../src/schemas/schema-kit'
+import { HeadlessTable } from '../src/sim/headless-table'
+import { playfieldBumpers, playfieldFeeders, playfieldPins, runPlayfieldOf, wallPose } from '../src/table/playfield'
+import { VANILLA_BUMPERS } from '../src/table/table-colliders'
+import { WASM_PHYSICS_API as api } from '../src/wasm/wasm-physics-api'
+import { WasmTableWorld } from '../src/wasm/wasm-table-world'
+import type { WasmBody } from '../src/wasm/wasm-body'
+import { asSimEngine, makeFakeWasmEngine } from './helpers/fake-wasm-engine'
+
+const root = join(import.meta.dirname, '..')
+const lab = JSON.parse(readFileSync(join(root, 'tests/fixtures/machines/playfield-lab.json'), 'utf8')) as MachineDescriptor
+const labPlayfield = lab.playfield!
+
+const bumper = (over: Partial<Extract<PlayfieldElement, { kind: 'bumper' }>> = {}): PlayfieldElement => ({ kind: 'bumper', x: 1, z: 5, ...over })
+const wall = (from: [number, number], to: [number, number]): PlayfieldElement => ({
+  kind: 'wall', from: { x: from[0], z: from[1] }, to: { x: to[0], z: to[1] },
+})
+const hashOf = (playfield?: Playfield): string => rulesHash(runRulesOf({ rules: defaultMachineRules(), playfield }))
+
+afterEach(() => resetDailyCascadeState())
+
+describe('the playfield schema', () => {
+  const errorsFor = (playfield: unknown, over: object = {}): string[] => {
+    const result = validateMachine({ ...lab, ...over, playfield })
+    return result.ok ? [] : result.errors.map((e) => `${e.path}: ${e.message}`)
+  }
+
+  it('accepts the fixture machine, an empty playfield and every limit', () => {
+    expect(errorsFor(labPlayfield)).toEqual([])
+    expect(errorsFor({ elements: [] })).toEqual([])
+    const { bumper: b, elements } = PLAYFIELD_LIMITS
+    expect(errorsFor({ omit: ['bumpers', 'pins'], elements: Array.from({ length: elements }, () => bumper({ x: b.x.max, z: b.z.min, scale: b.scale.max })) })).toEqual([])
+  })
+
+  it('rejects what is off the table, in the launch lane, unknown or too short, with its path', () => {
+    expect(errorsFor({ elements: [bumper({ x: 10.5 })] })[0]).toMatch(/^playfield\.elements\[0\]\.x:/)
+    expect(errorsFor({ elements: [bumper({ z: -7 })] })[0]).toMatch(/^playfield\.elements\[0\]\.z:/)
+    expect(errorsFor({ elements: [bumper(), wall([0, 5], [9.5, 5])] })[0]).toMatch(/^playfield\.elements\[1\]\.to\.x:/)
+    expect(errorsFor({ elements: [wall([0, 5], [0.1, 5])] })).toEqual(['playfield.elements[0].to: a wall is at least 0.5 long'])
+    expect(errorsFor({ elements: [{ kind: 'spring', x: 0, z: 0 }] })[0]).toMatch(/kind/)
+    expect(errorsFor({ elements: [{ ...bumper(), y: 1 }] })).toEqual(['playfield.elements[0].y: unknown field'])
+    expect(errorsFor({ elements: [], omit: ['flippers'] })[0]).toMatch(/^playfield\.omit\[0\]: must be one of bumpers \| pins \| magSpin/)
+    expect(errorsFor({ elements: Array.from({ length: PLAYFIELD_LIMITS.elements + 1 }, () => bumper()) })).toEqual([`playfield.elements: at most ${PLAYFIELD_LIMITS.elements} elements`])
+  })
+
+  it('fits in a share link when it is full', async () => {
+    const full: Playfield = {
+      omit: ['bumpers', 'pins', 'magSpin', 'nanoLoom', 'prismCore', 'gaussCannon', 'quantumTunnel'],
+      elements: Array.from({ length: PLAYFIELD_LIMITS.elements }, (_, i) => ({
+        kind: 'wall', color: `#${(i * 520_193).toString(16).padStart(6, '0')}`,
+        from: { x: -9.123 + i * 0.2137, z: 1.457 + i * 0.311 }, to: { x: 8.391 - i * 0.1931, z: 18.733 - i * 0.2713 },
+      })),
+    }
+    expect(errorsFor(full)).toEqual([])
+    const payload = await encodeMachineShare({ ...lab, playfield: full })
+    expect(payload.length).toBeLessThan(SHARE_LINK_MAX_BYTES)
+    expect(await decodeMachineShare(payload)).toMatchObject({ ok: true, descriptor: { playfield: full } })
+  })
+
+  it('is only for a machine whose table is not seeded', () => {
+    expect(errorsFor(labPlayfield, { seedPolicy: 'daily' })[0]).toMatch(/^playfield: a seeded machine/)
+  })
+})
+
+describe('leaderboard identity: the playfield is part of rulesHash', () => {
+  it('no playfield, or one that changes nothing, is today\'s table', () => {
+    expect(hashOf()).toBe(VANILLA_RULES_HASH)
+    expect(hashOf({ elements: [] })).toBe(VANILLA_RULES_HASH)
+    expect(hashOf({ omit: [], elements: [] })).toBe(VANILLA_RULES_HASH)
+  })
+
+  it('two tables with the same rules and different geometry never share a hash', () => {
+    const tables: Playfield[] = [
+      { elements: [bumper()] },
+      { elements: [bumper({ x: 1.0001 })] },
+      { elements: [bumper({ z: 5.5 })] },
+      { elements: [bumper({ scale: 1.1 })] },
+      { elements: [bumper(), bumper()] },
+      { omit: ['bumpers'], elements: [bumper()] },
+      { omit: ['pins'], elements: [bumper()] },
+      { omit: ['bumpers', 'pins'], elements: [] },
+      { omit: ['nanoLoom'], elements: [] },
+      { elements: [wall([0, 5], [3, 5])] },
+      { elements: [wall([0, 5], [3, 5.25])] },
+    ]
+    const hashes = [VANILLA_RULES_HASH, ...tables.map(hashOf)]
+    expect(new Set(hashes).size).toBe(tables.length + 1)
+  })
+
+  it('colour, a spelled-out default and the order of `omit` do not split a board', () => {
+    expect(hashOf({ elements: [bumper({ color: '#ff0000' })] })).toBe(hashOf({ elements: [bumper()] }))
+    expect(hashOf({ elements: [bumper({ scale: 1 })] })).toBe(hashOf({ elements: [bumper()] }))
+    expect(hashOf({ omit: ['pins', 'bumpers', 'pins'].slice(0, 2) as Playfield['omit'], elements: [] })).toBe(hashOf({ omit: ['bumpers', 'pins'], elements: [] }))
+  })
+
+  it('a tape carries its table: the run rules survive JSON and a tampered table is refused', async () => {
+    const live = await resolveRunRules({ replay: null, machine: lab })
+    expect(live.ok).toBe(true)
+    if (!live.ok) return
+    expect(live.rules.playfield).toEqual(runPlayfieldOf(labPlayfield))
+    expect(JSON.stringify(live.rules)).not.toContain('color')
+    const rules = JSON.parse(JSON.stringify(live.rules)) as Record<string, unknown>
+    expect(parseWith(RunRulesSchema, rules).ok).toBe(true)
+    expect(await resolveRunRules({ replay: { rulesHash: live.hash, rules }, machine: null })).toEqual(live)
+
+    const moved = structuredClone(rules) as { playfield: { elements: Array<{ x: number }> } }
+    moved.playfield.elements[0]!.x += 0.5
+    expect(await resolveRunRules({ replay: { rulesHash: live.hash, rules: moved }, machine: null })).toMatchObject({ ok: false })
+    expect(await resolveRunRules({ replay: { rulesHash: VANILLA_RULES_HASH, rules }, machine: null })).toMatchObject({ ok: false })
+  })
+})
+
+describe('wall poses', () => {
+  it('turn the box onto the segment, whichever end comes first', () => {
+    for (const [from, to] of [[[0, 0], [3, 0]], [[0, 0], [0, 4]], [[-2, 1], [4, 6]], [[-2, 6], [4, 1]], [[5, 2], [-7, 3]]] as const) {
+      const a = { x: from[0], z: from[1] }
+      const b = { x: to[0], z: to[1] }
+      for (const pose of [wallPose(a, b), wallPose(b, a)]) {
+        const { x, y, z, w } = pose.rotation
+        expect(x * x + y * y + z * z + w * w).toBeCloseTo(1, 14)
+        expect(pose.length).toBeCloseTo(Math.hypot(b.x - a.x, b.z - a.z), 12)
+        // Local +x through the quaternion, half a length each way, is the two ends.
+        const dx = (1 - 2 * y * y) * (pose.length / 2)
+        const dz = -2 * w * y * (pose.length / 2)
+        const ends = [{ x: pose.center.x - dx, z: pose.center.z - dz }, { x: pose.center.x + dx, z: pose.center.z + dz }]
+        // Which end is which is the caller's order; a pose has none.
+        const want = Math.abs(ends[0]!.x - a.x) + Math.abs(ends[0]!.z - a.z) < 1e-6 ? [a, b] : [b, a]
+        ends.forEach((e, i) => {
+          expect(e.x).toBeCloseTo(want[i]!.x, 12)
+          expect(e.z).toBeCloseTo(want[i]!.z, 12)
+        })
+      }
+    }
+  })
+
+  it('agree with the yaw quaternion the other builders use', () => {
+    const pose = wallPose({ x: 0, z: 0 }, { x: 2, z: 2 })
+    const yaw = quatFromEulerAngles(0, -Math.PI / 4, 0)
+    expect(pose.rotation.y).toBeCloseTo(yaw.y, 14)
+    expect(pose.rotation.w).toBeCloseTo(yaw.w, 14)
+  })
+
+  it('never use a library function whose last bit a browser may choose', () => {
+    const code = readFileSync(join(root, 'src/table/playfield.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '')
+    expect(code.match(/Math\.(sin|cos|tan|atan2?|asin|acos|hypot|pow|exp|log)\b/g)).toBeNull()
+  })
+})
+
+describe('the table a playfield builds', () => {
+  const build = (playfield: Parameters<HeadlessTable['rebuildMutableToys']>[1]) => {
+    const world = new WasmTableWorld(asSimEngine(makeFakeWasmEngine()), { x: 0, y: -9.81, z: -5 })
+    const table = new HeadlessTable(world, api)
+    table.createBumpers()
+    table.createSlingshots()
+    table.createPachinkoField(null)
+    table.rebuildMutableToys(null, playfield)
+    const exported = new Set<PhysicsBody>(table.getWasmExportBodies())
+    const bodies = world.allBodies().filter((b: WasmBody) => exported.has(b))
+    return {
+      table,
+      shapes: bodies.map((b) => b.colliders.map((c) => c.desc.shape.kind).join('+')),
+      authored: bodies.map((b) => ({ at: b.translation(), turned: b.rotation(), colliders: b.colliders.map((c) => c.desc) })),
+    }
+  }
+
+  it('is the same from a machine file and from the tape it recorded', () => {
+    expect(build(labPlayfield).authored).toEqual(build(runPlayfieldOf(labPlayfield)!).authored)
+  })
+
+  it('replaces the omitted bumpers and ends with the walls, all in the C++ export', () => {
+    expect(build(labPlayfield).shapes).toEqual([
+      'box', 'box', // slingshots
+      ...Array<string>(4).fill('sphere+cylinder'),
+      'pinField',
+      'box', 'box', 'box',
+    ])
+  })
+
+  it('adds to the vanilla bumpers unless told otherwise', () => {
+    expect(playfieldBumpers({ elements: [bumper()] })).toEqual([...VANILLA_BUMPERS, { x: 1, z: 5, scale: 1, color: '#ffaa00' }])
+  })
+
+  it('can do without pins; the catcher stays a target', () => {
+    const { shapes, table } = build({ omit: ['bumpers', 'pins'], elements: [] })
+    expect(shapes).toEqual(['box', 'box'])
+    expect(table.getTargetBodies()).toHaveLength(1)
+  })
+
+  it('a rebuild for a vanilla run leaves nothing of it behind', () => {
+    const { table } = build(labPlayfield)
+    const vanilla = build(null)
+    table.rebuildMutableToys(null)
+    expect(table.getBumperBodies()).toHaveLength(vanilla.table.getBumperBodies().length)
+    expect(table.getWasmExportBodies()).toHaveLength(vanilla.table.getWasmExportBodies().length)
+  })
+
+  it('clears the pins a ball would wedge against, and no more than the wall\'s surroundings', () => {
+    const { keepOuts } = playfieldPins({ elements: [wall([-6, 2], [6, 14])] })
+    const cleared = (x: number, z: number) => keepOuts.some((k) => x >= k.minX && x <= k.maxX && z >= k.minZ && z <= k.maxZ)
+    for (let t = 0; t <= 1; t += 0.05) expect(cleared(-6 + 12 * t, 2 + 12 * t)).toBe(true)
+    expect(cleared(-5, 13)).toBe(false)
+    expect(cleared(5, 3)).toBe(false)
+  })
+})
+
+describe('starting a run on a playfield', () => {
+  const recordTable = () => {
+    const calls: string[] = []
+    const table: MachineStartTable = {
+      rebuildMutableToys: (layout, playfield) => calls.push(`rebuild:${layout ? 'layout' : 'null'}:${playfield ? 'playfield' : 'none'}`),
+      applyFeederGameplayFlags: (flags) => calls.push(`feeders:${flags === null ? 'all' : 'some'}`),
+      rebuildHandleCaches: () => calls.push('caches'),
+    }
+    return { calls, table }
+  }
+
+  it('plays the machine\'s table whatever the menu or a link selected, and names no seeded one', () => {
+    const state = getDailyCascadeState()
+    for (const select of [() => state.setMode('daily'), () => state.setMode('weekly'), () => state.setFreeSeed(7)]) {
+      select()
+      expect(resolveRunStart({ replay: null, challengeSeed: 42, campaign: false, playfield: true })).toEqual({ kind: 'vanilla' })
+      expect(state.describeForReplay()).toBeNull()
+      expect(state.getLeaderboardMapId('neon-helix')).toBe('neon-helix')
+    }
+  })
+
+  it('arms the feeders it did not omit', () => {
+    expect(playfieldFeeders({ elements: [bumper()] })).toBeNull()
+    expect(playfieldFeeders(labPlayfield)).toEqual({ magSpin: true, nanoLoom: false, prismCore: false, gaussCannon: true, quantumTunnel: true })
+  })
+
+  it('is rebuilt on every start, and a vanilla run after it puts today\'s table back once', () => {
+    const { calls, table } = recordTable()
+    applyMachineOnStart({ kind: 'vanilla' }, table, labPlayfield)
+    applyMachineOnStart({ kind: 'vanilla' }, table, labPlayfield)
+    expect(calls).toEqual(['rebuild:null:playfield', 'feeders:some', 'caches', 'rebuild:null:playfield', 'feeders:some', 'caches'])
+    calls.length = 0
+    applyMachineOnStart({ kind: 'vanilla' }, table)
+    applyMachineOnStart({ kind: 'vanilla' }, table)
+    expect(calls).toEqual(['rebuild:null:none', 'feeders:all', 'caches'])
+  })
+})

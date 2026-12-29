@@ -16,6 +16,7 @@ there is no second hand-written description, and nothing is cast
 | `rules.ts` | Machine rules: v1 (ball weights / points / fever multipliers, fever threshold, `cascade.weekly`) plus the v2 `program`; `RunRulesSchema`, the rules a tape carries inline | the machine loader; a replay with inline rules (`resolveRunRules`) |
 | `rules-program.ts` | Rules v2: the scoring program — events, values, conditions, actions, counters / timers / modes; a cross-check resolves every reference (docs/RULES.md) | with `rules.ts` |
 | `machine.ts` | `MachineDescriptor`; `validateMachine` | the machine loader (`?machine=`, share links) |
+| `playfield.ts` | A machine's `playfield` as a file writes it, and as a run plays it (`RunPlayfieldSchema`: physics only, no defaults left out) | with `machine.ts` and `rules.ts` |
 | `profile-core.ts` | The `Profile` minus editor drafts (`ProfileCoreSchema`), plus the key-binding, bests and achievement schemas | boot (`ProfileStore`) |
 | `profile.ts` | The versioned player `Profile` v2 (export / import, adds drafts); `parseProfile` migrates v1 | Settings → Profile (lazy) |
 | `arcade.ts` | Every arcade response body; the stored arcade session and offline queue | `arcade-api.ts` (lazy) |
@@ -101,7 +102,7 @@ inside `bundle-budget.json`.
 `scripts/json-schemas.ts` converts the schemas with `@valibot/to-json-schema`
 (a dev dependency only) into `public/schemas/{track,machine,machine-index,rules,weekly,profile,arcade}.json`,
 as draft-07. `machine-index.json` is `MachineIndexSchema` (`src/schemas/machine.ts`):
-`public/machines/index.json`, `{ schemaVersion: 1, machines: [{ id, name, cabinet }] }`,
+`public/machines/index.json`, `{ schemaVersion: 1, machines: [{ id, name, cabinet, poster }] }`,
 unknown keys rejected, ids unique, at most `MACHINE_LIMITS.indexMax` entries.
 Rewrite them after a schema change:
 

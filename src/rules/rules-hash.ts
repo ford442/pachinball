@@ -1,24 +1,31 @@
 /**
  * Naming a run's rules (#556 Slice 1). `rulesHash` (`rules-digest.ts`) is the SHA-256 of a run's
  * rules as canonical JSON. The hash is of the *run* rules (`RunRules`: ball economy, fever
- * threshold, program), with the program resolved — a machine that leaves `program` out plays, and
- * hashes as, the vanilla program. Leaderboards are keyed by (board, rulesHash), a tape records the
- * hash it was played under, and the verifier rejects a run whose tape and submission disagree.
+ * threshold, program, and the machine's playfield if it has one), with the program resolved — a
+ * machine that leaves `program` out plays, and hashes as, the vanilla program. Leaderboards are
+ * keyed by (board, rulesHash), a tape records the hash it was played under, and the verifier rejects
+ * a run whose tape and submission disagree.
  *
  * The constants here sit in the entry chunk (the recorder and every board read need them); the
  * hashing itself is a lazy chunk. Pure TS — no Babylon, no DOM.
  */
 
-import type { MachineRules } from '../schemas/rules'
+import type { MachineDescriptor } from '../schemas/machine'
+import { runPlayfieldOf } from '../table/playfield'
 import type { RunRules } from './rules-types'
 import { VANILLA_PROGRAM } from './vanilla'
 
 /** 64 lower-case hex characters. */
 export const RULES_HASH_PATTERN = /^[0-9a-f]{64}$/
 
-/** A machine's rules as the rules a run plays under: `cascade` dropped, a missing program filled with the vanilla one. */
-export function runRulesOf(rules: Pick<MachineRules, 'balls' | 'fever' | 'program'>): RunRules {
-  return { balls: rules.balls, fever: rules.fever, program: rules.program ?? VANILLA_PROGRAM }
+/**
+ * A machine as the rules a run plays under: `cascade` dropped, a missing program filled with the
+ * vanilla one, the playfield reduced to its physics (absent when the machine plays today's table).
+ */
+export function runRulesOf(machine: Pick<MachineDescriptor, 'rules' | 'playfield'>): RunRules {
+  const { rules } = machine
+  const playfield = runPlayfieldOf(machine.playfield)
+  return { balls: rules.balls, fever: rules.fever, program: rules.program ?? VANILLA_PROGRAM, ...(playfield ? { playfield } : {}) }
 }
 
 /**

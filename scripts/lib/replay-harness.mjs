@@ -12,6 +12,7 @@ import { createServer as createHttpServer } from 'node:http'
 import { createServer as createNetServer } from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { deflateRawSync } from 'node:zlib'
 import { chromium } from '@playwright/test'
 
 export const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -135,6 +136,15 @@ export async function serveDist(distDir) {
     server.listen(port, '127.0.0.1', resolve)
   })
   return { base: `http://127.0.0.1:${port}`, close: () => new Promise((resolve) => server.close(resolve)) }
+}
+
+/**
+ * `#machine=v1.…` for a machine file (repo-relative): a scenario records on a machine through a share
+ * link, so it need not be a shipped one. The encoding of `src/machine/machine-share.ts`.
+ */
+async function machineShareHash(file) {
+  const machine = JSON.parse(await readFile(path.join(repoRoot, file), 'utf8'))
+  return `#machine=v1.${deflateRawSync(JSON.stringify(machine)).toString('base64url')}`
 }
 
 export function launchBrowser() {
@@ -314,8 +324,10 @@ export async function runTape(browser, base, mode, tape, { verbose = false, ghos
   try {
     await page.addInitScript(() => localStorage.setItem('pachinball:physics-engine', 'wasm-owner'))
     // Verify opens the plain page: the cascade table comes from the payload, as when spectating.
+    // So does a machine's: its rules and playfield are in the tape (#658).
     const cascade = mode === 'record' && tape.scenario.cascade ? `&cascade=${tape.scenario.cascade.freeSeed}` : ''
-    await page.goto(`${base}/?renderer=webgl2&seed=${tape.scenario.seed}${cascade}`)
+    const machine = mode === 'record' && tape.scenario.machine ? await machineShareHash(tape.scenario.machine) : ''
+    await page.goto(`${base}/?renderer=webgl2&seed=${tape.scenario.seed}${cascade}${machine}`)
     await page.waitForFunction(() => !!window.game?.stateManager && !!window.game?.physicsController, null, {
       timeout: BOOT_TIMEOUT_MS,
     })

@@ -99,8 +99,8 @@ describe('rulesHash', () => {
   })
 
   it('a machine without a program plays, and hashes as, the vanilla program; its table does not count', () => {
-    expect(rulesHash(runRulesOf(defaultMachineRules()))).toBe(VANILLA_RULES_HASH)
-    expect(rulesHash(runRulesOf({ ...defaultMachineRules(), program: VANILLA_PROGRAM }))).toBe(VANILLA_RULES_HASH)
+    expect(rulesHash(runRulesOf({ rules: defaultMachineRules() }))).toBe(VANILLA_RULES_HASH)
+    expect(rulesHash(runRulesOf({ rules: { ...defaultMachineRules(), program: VANILLA_PROGRAM } }))).toBe(VANILLA_RULES_HASH)
   })
 
   it('the vanilla ball economy is the one the spawner always used', () => {
@@ -135,38 +135,38 @@ describe('a replay\'s rules', () => {
   it('an older tape reads as the legacy vanilla rules and replays under them', async () => {
     const old = ReplayRecorder.fromJSON({ version: 3, seed: 1, compressedFrames: '1:0,0,0,0,0,0,-' })
     expect(old.rulesHash).toBe(LEGACY_RULES_HASH)
-    expect(await resolveRunRules({ replay: old, machineRules: null })).toEqual({ ok: true, rules: vanillaRunRules(), hash: LEGACY_RULES_HASH })
+    expect(await resolveRunRules({ replay: old, machine: null })).toEqual({ ok: true, rules: vanillaRunRules(), hash: LEGACY_RULES_HASH })
   })
 
   it('a schema 4 tape without a well-formed hash is refused, not replayed as vanilla', async () => {
-    const res = await resolveRunRules({ replay: tape({ rulesHash: 'nope' }), machineRules: null })
+    const res = await resolveRunRules({ replay: tape({ rulesHash: 'nope' }), machine: null })
     expect(res).toMatchObject({ ok: false })
   })
 
   it('a tape naming rules it does not carry is refused', async () => {
-    const res = await resolveRunRules({ replay: tape({ rulesHash: 'e'.repeat(64) }), machineRules: null })
+    const res = await resolveRunRules({ replay: tape({ rulesHash: 'e'.repeat(64) }), machine: null })
     expect(res).toEqual({ ok: false, reason: expect.stringMatching(/played under rules eeeeeeeeeeee and does not carry them/) })
   })
 
   it('a tape carrying its rules replays under them; rules that do not hash to its hash are refused', async () => {
     const fire = { ...vanillaRunRules(), fever: { threshold: 3 } }
     const hash = rulesHash(fire)
-    const ok = await resolveRunRules({ replay: tape({ rulesHash: hash, rules: fire }), machineRules: null })
+    const ok = await resolveRunRules({ replay: tape({ rulesHash: hash, rules: fire }), machine: null })
     expect(ok).toEqual({ ok: true, rules: fire, hash })
     // Round-trips through the stored JSON.
     const stored = ReplayRecorder.fromJSON(ReplayRecorder.toJSON(tape({ rulesHash: hash, rules: fire })))
-    expect(await resolveRunRules({ replay: stored, machineRules: null })).toMatchObject({ ok: true, hash })
+    expect(await resolveRunRules({ replay: stored, machine: null })).toMatchObject({ ok: true, hash })
 
-    const forged = await resolveRunRules({ replay: tape({ rulesHash: VANILLA_RULES_HASH, rules: fire }), machineRules: null })
+    const forged = await resolveRunRules({ replay: tape({ rulesHash: VANILLA_RULES_HASH, rules: fire }), machine: null })
     expect(forged).toEqual({ ok: false, reason: expect.stringMatching(new RegExp(`hash to ${hash.slice(0, 12)}, but it names ${VANILLA_RULES_HASH.slice(0, 12)}`)) })
-    const invalid = await resolveRunRules({ replay: tape({ rulesHash: hash, rules: { ...fire, fever: { threshold: 0 } } }), machineRules: null })
+    const invalid = await resolveRunRules({ replay: tape({ rulesHash: hash, rules: { ...fire, fever: { threshold: 0 } } }), machine: null })
     expect(invalid).toMatchObject({ ok: false, reason: expect.stringMatching(/^the tape's rules are invalid: fever\.threshold/) })
   })
 
   it('a live run plays its machine\'s rules, or the vanilla ones', async () => {
-    expect(await resolveRunRules({ replay: null, machineRules: null })).toEqual({ ok: true, rules: vanillaRunRules(), hash: VANILLA_RULES_HASH })
-    const machine = { ...defaultMachineRules(), fever: { threshold: 4 } }
-    const res = await resolveRunRules({ replay: null, machineRules: machine })
+    expect(await resolveRunRules({ replay: null, machine: null })).toEqual({ ok: true, rules: vanillaRunRules(), hash: VANILLA_RULES_HASH })
+    const machine = { rules: { ...defaultMachineRules(), fever: { threshold: 4 } } }
+    const res = await resolveRunRules({ replay: null, machine })
     expect(res).toMatchObject({ ok: true, hash: rulesHash(runRulesOf(machine)) })
   })
 })

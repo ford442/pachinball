@@ -12,7 +12,7 @@
  */
 
 import { supportsAxisPullFields, supportsPinFields, type PhysicsApi, type PhysicsBody, type PhysicsRevoluteJoint, type PhysicsWorldSink } from '../core/physics-api'
-import { resolvePinField } from '../core/pin-field'
+import { resolvePinField, type PinKeepOut } from '../core/pin-field'
 import type { PinLattice, SeededPinField } from '../cascade/daily-cascade-layout'
 import {
   PEG_COLLIDER_RADIUS,
@@ -406,6 +406,14 @@ export const TABLE_OBSTACLES = {
 /** Where the vanilla pachinko field sits and how big it is (`PachinkoBuilder.createPachinkoField`). */
 export const PACHINKO_FIELD = { center: { x: 0, y: 0.5, z: 6 }, width: 24, height: 22 } as const
 
+/** What a machine's playfield changes about the vanilla pin lattice (`src/table/playfield.ts`, #658). */
+export interface PlayfieldPins {
+  /** No pins at all (the catcher stays). */
+  omit: boolean
+  /** Rectangles left clear of pins, so a ball passes between a pin and an element. */
+  keepOuts: PinKeepOut[]
+}
+
 export interface AuthoredPachinkoField {
   /** Every pin, as the resolver places it (or the off-lattice seeded positions). */
   placements: Array<{ x: number; z: number }>
@@ -428,11 +436,14 @@ export function authorPachinkoField(
   pinPositions?: { x: number; z: number }[],
   pinLattice?: PinLattice,
   seededField?: SeededPinField,
+  playfield?: PlayfieldPins,
 ): AuthoredPachinkoField {
   const pinBodies: PhysicsBody[] = []
   // One PinFieldSpec for the whole lattice: the C++ owner resolves it into pins, and the visual
   // instances come from the same resolver either way, so they sit exactly on the pins that collide.
-  const spec = pachinkoPinFieldSpec(center, width, height, pinPositions, pinLattice, seededField)
+  const spec = playfield?.omit
+    ? null
+    : pachinkoPinFieldSpec(center, width, height, pinPositions, pinLattice, seededField, playfield?.keepOuts)
   const placements = spec
     ? resolvePinField(spec).map((pin) => ({ x: pin.position.x, z: pin.position.z }))
     : (pinPositions ?? []).filter((p) => !pinInKeepOut(p.x, p.z)).map((p) => ({ x: p.x, z: p.z }))

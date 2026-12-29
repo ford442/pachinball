@@ -22,6 +22,8 @@ export interface GamepadState {
   rightFlipper: boolean
   /** Plunger button state */
   plunger: boolean
+  /** Share / Select: opens the machine picker from the menu */
+  menu: boolean
   /** Nudge X axis (-1 to 1) */
   nudgeX: number
   /** Nudge Y axis (-1 to 1) */
@@ -39,6 +41,7 @@ export class GamepadManager {
     leftFlipper: false,
     rightFlipper: false,
     plunger: false,
+    menu: false,
     nudgeX: 0,
     nudgeY: 0,
     connected: false
@@ -124,6 +127,7 @@ export class GamepadManager {
       leftFlipper,
       rightFlipper,
       plunger,
+      menu: gamepad.buttons[this.BUTTONS.Back]?.pressed ?? false,
       nudgeX,
       nudgeY,
       connected: true

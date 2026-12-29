@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { bindDailyCascadeUI, refreshDailyCascadeUI } from '../src/game/daily-cascade-ui'
 import { getDailyCascadeState, resetDailyCascadeState } from '../src/cascade/daily-cascade-state'
 
@@ -73,5 +73,27 @@ describe('start-screen mode select', () => {
     refreshDailyCascadeUI()
 
     expect((document.getElementById('cascade-mode') as HTMLSelectElement).value).toBe('campaign')
+  })
+})
+
+describe('start screen of a machine with its own table (#658)', () => {
+  it('offers its table and the campaign, not the seeded tables', () => {
+    mountDom()
+    document.body.insertAdjacentHTML('beforeend', '<button id="weekly-btn"></button>')
+    resetDailyCascadeState()
+    const abort = new AbortController()
+    const onWeekly = vi.fn()
+    bindDailyCascadeUI({ signal: abort.signal, onWeekly, fixedTable: 'Weeks on Fire' })
+
+    const options = [...(document.getElementById('cascade-mode') as HTMLSelectElement).options]
+    expect(options.filter((o) => !o.disabled).map((o) => o.value)).toEqual(['vanilla', 'campaign'])
+    expect(options[0]!.textContent).toBe('This machine')
+    expect(document.getElementById('cascade-seed-label')?.textContent).toBe('Weeks on Fire table')
+    const weekly = document.getElementById('weekly-btn') as HTMLButtonElement
+    expect(weekly.disabled).toBe(true)
+    weekly.click()
+    expect(onWeekly).not.toHaveBeenCalled()
+    abort.abort()
+    document.body.innerHTML = ''
   })
 })

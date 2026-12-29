@@ -155,6 +155,7 @@ function makeHost(over: Record<string, unknown> = {}) {
     soundSystem: { init: vi.fn(() => Promise.reject(new Error('no audio in tests'))) },
     timers: { setTimeout: vi.fn() },
     signal: new AbortController().signal,
+    machine: null,
     // Optional collaborators startGame reaches through `?.`: absent here.
     uiManager: null,
     ballManager: null,

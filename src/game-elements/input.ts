@@ -75,6 +75,7 @@ export class InputHandler {
   private onPause: () => void
   private onReset: () => void
   private onStart: () => void
+  private onMachines: () => void
   private onAdventureToggle: () => void
   private onTrackNext?: () => void
   private onTrackPrev?: () => void
@@ -120,6 +121,8 @@ export class InputHandler {
       onTrackNext?: () => void
       onTrackPrev?: () => void
       onJackpotTrigger?: () => void
+      /** Gamepad Share / Select on the menu: the machine picker. */
+      onMachines?: () => void
       getState: () => GameState
       getTiltActive: () => boolean
       getAdventureActive?: () => boolean
@@ -139,6 +142,7 @@ export class InputHandler {
     this.onTrackNext = handlers.onTrackNext
     this.onTrackPrev = handlers.onTrackPrev
     this.onJackpotTrigger = handlers.onJackpotTrigger
+    this.onMachines = handlers.onMachines || (() => {})
     this.getState = handlers.getState
     this.getTiltActive = handlers.getTiltActive
     this.getAdventureActive = handlers.getAdventureActive || (() => false)
@@ -200,6 +204,7 @@ export class InputHandler {
         this.pendingMenuPlungerHold = true
         this.onStart()
       }
+      if (state.menu && !prevState?.menu) this.onMachines()
       return
     }
 

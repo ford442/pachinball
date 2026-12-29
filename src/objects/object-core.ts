@@ -12,12 +12,14 @@ import type { PhysicsApi, PhysicsBody, PhysicsImpulseJoint, PhysicsWorldSink } f
 import { GameConfig } from '../config'
 import type { PhysicsBinding, BumperVisual } from '../game-elements/types'
 import { TargetBank } from '../table/target-bank'
-import { authorDeathZone, authorPlungerBody, PLUNGER_REST_Z } from '../table/table-colliders'
+import { authorDeathZone, authorPlungerBody, PLUNGER_REST_Z, type PlayfieldPins } from '../table/table-colliders'
+import { playfieldBumpers, playfieldPins, type TablePlayfield } from '../table/playfield'
 import { FlipperBuilder } from './object-flippers'
 import { BumperBuilder } from './object-bumpers'
 import { WallBuilder } from './object-walls'
 import { RailBuilder } from './object-rails'
 import { PachinkoBuilder } from './object-pachinko'
+import { PlayfieldBuilder } from './object-playfield'
 import { DecorationBuilder } from './object-decoration'
 import { LaneSensorBuilder, type LaneSensorDef } from './object-lane-sensors'
 import type { GameObjectRefs } from './object-types'
@@ -28,7 +30,8 @@ export class GameObjects {
   private world: PhysicsWorldSink
   private rapier: PhysicsApi
   private config: typeof GameConfig
-  private bindings: PhysicsBinding[] = []
+  /** Shared with `BallPresentation` (`getBindings`): never replaced while the table lives, only mutated. */
+  private readonly bindings: PhysicsBinding[] = []
   private bumperVisuals: BumperVisual[] = []
   private bumperBodies: PhysicsBody[] = []
   /** Targets' up / respawn state (`TargetBank`, shared with the headless replay table, #528). */
@@ -59,6 +62,7 @@ export class GameObjects {
   private wallBuilder: WallBuilder
   private railBuilder: RailBuilder
   private pachinkoBuilder: PachinkoBuilder
+  private playfieldBuilder: PlayfieldBuilder
   private decorationBuilder: DecorationBuilder
   private laneSensorBuilder: LaneSensorBuilder
 
@@ -87,6 +91,7 @@ export class GameObjects {
     this.wallBuilder = new WallBuilder(scene, world, rapier, config)
     this.railBuilder = new RailBuilder(scene, world, rapier, config)
     this.pachinkoBuilder = new PachinkoBuilder(scene, world, rapier, config)
+    this.playfieldBuilder = new PlayfieldBuilder(scene, world, rapier)
     this.decorationBuilder = new DecorationBuilder(scene, world, rapier, config)
     this.laneSensorBuilder = new LaneSensorBuilder(world, rapier)
   }
@@ -262,8 +267,9 @@ export class GameObjects {
     pinPositions?: { x: number; z: number }[],
     pinLattice?: PinLattice,
     seededField?: SeededPinField,
+    playfield?: PlayfieldPins,
   ): void {
-    const result = this.pachinkoBuilder.createPachinkoField(center, width, height, pinPositions, pinLattice, seededField)
+    const result = this.pachinkoBuilder.createPachinkoField(center, width, height, pinPositions, pinLattice, seededField, playfield)
     this.bindings.push(...result.bindings)
     for (const body of result.targetBodies) this.targets.add(body)
     this.targetMeshes.push(...result.targetMeshes)
@@ -272,22 +278,36 @@ export class GameObjects {
     this.refs.pins = result.pins
   }
 
+  /** A machine playfield's elements that are neither bumpers nor pins (#658). */
+  private createPlayfieldElements(playfield: TablePlayfield): void {
+    const result = this.playfieldBuilder.createWalls(playfield)
+    this.bindings.push(...result.bindings)
+    this.pinballMeshes.push(...result.meshes)
+  }
+
   /**
-   * Dispose and recreate bumpers + pachinko pins from a Daily Cascade layout
-   * (or vanilla defaults when layout is null). Does not touch walls/flippers/lanes/slingshots.
+   * Dispose and recreate bumpers + pachinko pins from a Daily Cascade layout, or from a machine's
+   * playfield with its other elements (or vanilla defaults when both are null). Does not touch
+   * walls/flippers/lanes/slingshots. `HeadlessTable.rebuildMutableToys` authors the same bodies in
+   * the same order.
    */
-  rebuildMutableToys(layout: import('../cascade/daily-cascade-layout').TableLayout | null): void {
+  rebuildMutableToys(layout: import('../cascade/daily-cascade-layout').TableLayout | null, playfield: TablePlayfield | null = null): void {
     // BumperBuilder toys have holograms; slingshots do not — preserve slingshot visuals/bodies
     const slingshotVisuals = this.bumperVisuals.filter((v) => !v.hologram)
     const slingshotBodies = new Set(slingshotVisuals.map((v) => v.body))
 
     this.bumperBuilder.dispose()
     this.pachinkoBuilder.dispose()
+    this.playfieldBuilder.dispose()
 
     this.pinballMeshes = this.pinballMeshes.filter((m) => !m.isDisposed())
-    this.bindings = this.bindings.filter(
+    // In place: `BallPresentation` holds this very array, and a new one would leave every ball spawned
+    // after a rebuild without pose sync.
+    const kept = this.bindings.filter(
       (b) => !b.mesh.isDisposed() && !!this.world.getRigidBody(b.rigidBody.handle),
     )
+    this.bindings.length = 0
+    this.bindings.push(...kept)
     this.bumperVisuals = slingshotVisuals
     this.bumperBodies = this.bumperBodies.filter(
       (b) => slingshotBodies.has(b) && !!this.world.getRigidBody(b.handle),
@@ -301,6 +321,10 @@ export class GameObjects {
     if (layout) {
       this.createBumpers(layout.bumpers)
       this.createPachinkoField(undefined, undefined, undefined, layout.pins, layout.pinLattice, layout.pinField)
+    } else if (playfield) {
+      this.createBumpers(playfieldBumpers(playfield))
+      this.createPachinkoField(undefined, undefined, undefined, undefined, undefined, undefined, playfieldPins(playfield))
+      this.createPlayfieldElements(playfield)
     } else {
       this.createBumpers()
       this.createPachinkoField()
@@ -494,6 +518,7 @@ export class GameObjects {
     this.wallBuilder.dispose()
     this.railBuilder.dispose()
     this.pachinkoBuilder.dispose()
+    this.playfieldBuilder.dispose()
     this.decorationBuilder.dispose()
     this.laneSensorBuilder.dispose()
 
@@ -512,7 +537,7 @@ export class GameObjects {
         m.dispose()
       }
     })
-    this.bindings = []
+    this.bindings.length = 0
     this.bumperVisuals = []
     this.bumperBodies = []
     this.targets.clear()

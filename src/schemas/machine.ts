@@ -1,7 +1,7 @@
 /**
  * `MachineDescriptor` (#506 Slice A): a machine as one piece of plain JSON —
- * cabinet preset + track(s) + backbox character + music stems + rules + seed
- * policy. Shipped machines live in `public/machines/*.json`; `?machine=<id>`
+ * cabinet preset + track(s) + playfield + backbox character + music stems +
+ * rules + seed policy. Shipped machines live in `public/machines/*.json`; `?machine=<id>`
  * boots one (`src/machine/machine-loader.ts`), and a share link carries one
  * compressed in the URL hash (`src/machine/machine-share.ts`).
  *
@@ -26,6 +26,7 @@ import { AdventureTrackType } from '../adventure/adventure-types'
 import { TrackDefinitionSchema } from './track'
 import { type WeeklyMachineDescriptor } from './weekly'
 import { MachineRulesSchema, defaultMachineRules } from './rules'
+import { PlayfieldSchema } from './playfield'
 import { validateWeeklyMachine } from '../cascade/weekly-machine'
 import {
   formatSchemaIssues,
@@ -177,6 +178,8 @@ export const MachineDescriptorSchema = withCrossCheck(
       backbox: BackboxSchema,
       audio: AudioSchema,
       rules: MachineRulesSchema,
+      /** What stands on the table. Absent: today's table. Its geometry is part of the run rules (`rulesHash`). */
+      playfield: v.optional(PlayfieldSchema),
       /** Presentation only: x/z on the drawn deck (playfieldGroup). */
       lamps: v.optional(LampsSchema),
       seedPolicy: enumOf(MACHINE_SEED_POLICIES),
@@ -184,7 +187,11 @@ export const MachineDescriptorSchema = withCrossCheck(
     'machine must be an object',
   ),
   (machine, issue, clean) => {
-    if (!clean || !isRecord(machine) || machine.seedPolicy !== 'weekly') return
+    if (!clean || !isRecord(machine)) return
+    if (machine.playfield !== undefined && machine.seedPolicy !== 'vanilla') {
+      issue(['playfield'], 'a seeded machine builds its table from its seed; use seedPolicy "vanilla" with a playfield')
+    }
+    if (machine.seedPolicy !== 'weekly') return
     const rules = machine.rules
     if (!(isRecord(rules) && isRecord(rules.cascade) && rules.cascade.weekly !== undefined)) {
       issue(['rules', 'cascade', 'weekly'], 'a weekly machine carries its seeded table')
@@ -194,7 +201,8 @@ export const MachineDescriptorSchema = withCrossCheck(
 
 /**
  * `public/machines/index.json`: the machine picker's list. Each entry names a
- * shipped `public/machines/<id>.json` and repeats its `name` and `cabinet`
+ * shipped `public/machines/<id>.json` and repeats its `name`, its `cabinet` and
+ * its idle poster, so the list shows without loading every machine
  * (tests/machine-data-audit.test.ts checks they agree). Unknown keys rejected.
  */
 export const MachineIndexSchema = strict(
@@ -207,6 +215,8 @@ export const MachineIndexSchema = strict(
           id: safePath(MACHINE_LIMITS.idPattern, 'must be lower-case letters, digits and dashes (≤ 48)'),
           name: v.pipe(v.string('must be a string'), v.minLength(1, 'must not be empty'), v.maxLength(MACHINE_LIMITS.nameMaxLength, `at most ${MACHINE_LIMITS.nameMaxLength} characters`)),
           cabinet: enumOf(MACHINE_CABINETS),
+          /** The machine's `backbox.idle.poster`, relative to `public/backbox/`. */
+          poster: safePath(BACKBOX_POSTER, 'must be a .png/.webp/.jpg path under public/backbox/'),
         }),
         'must be an array',
       ),
@@ -220,6 +230,7 @@ export const MachineIndexSchema = strict(
 
 export type MachineDescriptor = v.InferOutput<typeof MachineDescriptorSchema>
 export type MachineBackbox = MachineDescriptor['backbox']
+export type MachineIndexEntry = v.InferOutput<typeof MachineIndexSchema>['machines'][number]
 export type MachineIssue = SchemaIssue
 
 export type MachineValidation =
