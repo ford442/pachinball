@@ -11,6 +11,7 @@ import { GameConfig } from '../../config'
 import { authorRailColliders } from '../../table/table-colliders'
 import { getMaterialLibrary } from '../../materials'
 import type { PhysicsBinding } from '../../game-elements/types'
+import { mergeStatic } from './merge-static'
 
 export class DecorationBuilder {
   private scene: Scene
@@ -75,6 +76,7 @@ export class DecorationBuilder {
     tray.material = brushedMetalMat
 
     // Random chrome balls with better distribution
+    const dummyBalls: Mesh[] = []
     for (let i = 0; i < 25; i++) {
       const dummyBall = MeshBuilder.CreateSphere(`dummyBall_${i}`, { diameter: 0.7 + Math.random() * 0.2 }, this.scene)
       const x = Scalar.RandomRange(-trayWidth / 2 + 1.5, trayWidth / 2 - 1.5)
@@ -82,7 +84,9 @@ export class DecorationBuilder {
       const y = Scalar.RandomRange(0.3, 0.6)
       dummyBall.position.set(x, y, z).addInPlace(tray.position)
       dummyBall.material = chromeMat
+      dummyBalls.push(dummyBall)
     }
+    mergeStatic('dummyBalls', dummyBalls)
 
     // Enhanced control panel
     const panel = MeshBuilder.CreateBox('controlPanel', { width: 8, height: 1.8, depth: 3 }, this.scene)

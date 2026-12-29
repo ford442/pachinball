@@ -49,15 +49,6 @@ export interface CabinetPreset {
     backboxEdge: boolean
   }
 
-  // Lighting positions (relative to cabinet center)
-  lightPoints: {
-    interior: Vector3
-    leftAccent: Vector3
-    rightAccent: Vector3
-    marqueeSpot: { pos: Vector3; target: Vector3 }
-    underGlow?: Vector3
-  }
-
   // Special features
   hasAngledSides: boolean
   hasExtendedMarquee: boolean
@@ -101,5 +92,4 @@ export interface CabinetConfig {
     hasCoinDoor: boolean
   }
   neonLayout: CabinetPreset['neonLayout']
-  lightPoints: CabinetPreset['lightPoints']
 }

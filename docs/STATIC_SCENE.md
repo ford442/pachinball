@@ -29,8 +29,9 @@ caster, or toggles meshes in bulk, call `invalidate` (or `hold` around async wor
 
 - **Materials** (`FrozenMaterialSet`, `src/game/frozen-material-set.ts`): an explicit allowlist, one `add(material, why)` per
   material with the reason it is safe. Today only unlit room decor (`disableLighting`, never written after creation). Never add a
-  material that the quality sync or an effect animates, a ball material, or one with `FresnelRimMaterialPlugin`. On WebGL2 the
-  light-budget clamp runs over the set before every freeze, because a frozen material never recompiles to pick it up.
+  material that the quality sync or an effect animates, a ball material, or one with `FresnelRimMaterialPlugin`. The light budget
+  (`LightRig.applyBudget`) is set on the whole set before every freeze, because a frozen material never recompiles to pick it up.
+  Nothing adds a light during play (`light-rig.ts`); a tier change turns one on or off, and that already invalidates the gate.
 - **Active meshes** (`FrozenActiveMeshes`, `src/game/frozen-active-meshes.ts`): the list is captured unclipped (it must not
   depend on where the camera aims) and thawed by `RenderStateWatcher` when a mesh is enabled / disabled / re-materialled, a
   material changes render group, a particle system starts or stops, `scene.particlesEnabled` flips, or the camera moves or is

@@ -13,6 +13,7 @@ import type { HapticManager } from '../game-elements/haptics'
 import type { ZoneTriggerSystem } from '../game-elements/zone-trigger-system'
 import type { AdventureManager } from './game-adventure'
 import type { TableMapManager } from './game-maps'
+import type { LightRig } from './light-rig'
 import { getScenario } from '../game-elements'
 import { getZoneConfig } from '../adventure/zone-registry'
 import { getMaterialLibrary } from '../materials'
@@ -34,8 +35,7 @@ export interface ScenarioHost {
   readonly adventureManager: AdventureManager | null
 
   cabinetNeonLights: import('@babylonjs/core/Lights/pointLight').PointLight[]
-  keyLight: import('@babylonjs/core/Lights/directionalLight').DirectionalLight | null
-  rimLight: import('@babylonjs/core/Lights/directionalLight').DirectionalLight | null
+  readonly lightRig: LightRig | null
 
   gameMode: 'fixed' | 'dynamic'
 
@@ -198,18 +198,11 @@ export class GameScenario {
   }
 
   applyScenarioLighting(lighting: { ambientColor: string; keyLightColor: string; rimLightColor: string }): void {
-    if (this.host.keyLight) {
-      this.host.keyLight.diffuse = Color3.FromHexString(lighting.keyLightColor)
-    }
-    if (this.host.rimLight) {
-      this.host.rimLight.diffuse = Color3.FromHexString(lighting.rimLightColor)
-    }
-    if (this.host.scene) {
-      const hemiLight = this.host.scene.getLightByName('hemiLight') as import('@babylonjs/core/Lights/hemisphericLight').HemisphericLight
-      if (hemiLight) {
-        hemiLight.diffuse = Color3.FromHexString(lighting.ambientColor)
-      }
-    }
+    const rig = this.host.lightRig
+    if (!rig) return
+    rig.key.diffuse = Color3.FromHexString(lighting.keyLightColor)
+    rig.rim.diffuse = Color3.FromHexString(lighting.rimLightColor)
+    rig.setFill(lighting.ambientColor)
   }
 
   private showZoneSystemPopup(message: string): void {

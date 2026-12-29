@@ -1,4 +1,3 @@
-import type { PointLight } from '@babylonjs/core/Lights/pointLight'
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import type { Color3 } from '@babylonjs/core/Maths/math.color'
@@ -49,10 +48,10 @@ export enum GameState {
   GAME_OVER,
 }
 
+/** An LED strip on the cabinet: emissive geometry, not a scene light (`light-plan.ts`). */
 export interface CabinetLight {
   mesh: Mesh
   material: StandardMaterial | PBRMaterial
-  pointLight: PointLight
 }
 
 /**

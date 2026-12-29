@@ -225,13 +225,6 @@ export function mockBabylonCore() {
     Scalar: {
       Lerp: (a: number, b: number, t: number) => a + (b - a) * t,
     },
-    PointLight: vi.fn().mockImplementation(function (this: Record<string, unknown>) {
-      this.diffuse = null
-      this.intensity = 0
-      this.range = 0
-      this.parent = null
-      return this
-    }),
     Quaternion: {
       FromEulerAngles: vi.fn().mockReturnValue({ x: 0, y: 0, z: 0, w: 1 }),
     },

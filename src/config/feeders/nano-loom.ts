@@ -24,8 +24,6 @@ export interface NanoLoomTunables {
     readonly pinActivationScaleBoost: number
     readonly pinActivationEmissiveBase: number
     readonly weaveExitMarginY: number
-    readonly stateLightIdle: number
-    readonly stateLightLift: number
   }
 }
 
@@ -53,7 +51,5 @@ export const NANO_LOOM_TUNABLES = Object.freeze({
     pinActivationScaleBoost: 0.5,
     pinActivationEmissiveBase: 0.5,
     weaveExitMarginY: 0.5,
-    stateLightIdle: 0.2,
-    stateLightLift: 1.0,
   }),
 } as const satisfies NanoLoomTunables)

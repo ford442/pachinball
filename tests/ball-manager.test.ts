@@ -85,7 +85,6 @@ vi.mock('@babylonjs/core', () => ({
     this.a = a
     return this
   }),
-  PointLight: vi.fn().mockReturnValue({ parent: null, diffuse: null, intensity: 0, range: 0 }),
   ParticleSystem: vi.fn().mockImplementation(function (this: Record<string, unknown>) {
     this.particleTexture = null
     this.emitter = null
@@ -848,6 +847,28 @@ describe('BallManager', () => {
       expect(manager.getBallBody()).toBeNull()
       expect(manager.getBallBodies()).toEqual([])
     })
+  })
+
+  // -------------------------------------------------------------------------
+  // The ball light is the rig's (#657): the view only aims it, so a ball never adds or removes a light.
+  // -------------------------------------------------------------------------
+  it('holds the ball light on the main ball, and darkens it when there is none', () => {
+    const position = { x: 0, y: 0, z: 0, copyFrom(p: { x: number; y: number; z: number }) { Object.assign(this, p) } }
+    const light = { position, diffuse: null, intensity: 0 }
+    const view = new BallPresentation({} as never, [], null, light as never)
+    const body = makeFakeBody()
+    const sim = { ballBody: body as never, getBallType: () => BallType.STANDARD, hasBallData: () => true }
+    view.attach(sim)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ;(view as any).meshByBody.set(body, { position: { x: 1, y: 2, z: 3 } })
+
+    view.updateTrailEffects()
+    expect(light.intensity).toBeGreaterThan(0)
+    expect(light.position).toMatchObject({ x: 1, y: 2, z: 3 })
+
+    sim.ballBody = null as never
+    view.updateTrailEffects()
+    expect(light.intensity).toBe(0)
   })
 
   // -------------------------------------------------------------------------

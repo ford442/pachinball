@@ -18,7 +18,6 @@ export async function registerCriticalScene(game: Game): Promise<void> {
       })
     },
   })
-  game.cabinetBuilder?.updateCabinetLightExclusions()
 
   // Owner modes (wasm-owner / wasm-worker) move the flippers only through C++ hinges, which
   // rebuildHandleCaches() realises. It used to run first in scene_gameplay_build, after Start

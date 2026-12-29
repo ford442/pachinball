@@ -23,6 +23,7 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import type { Scene } from '@babylonjs/core/scene'
 import type { StaticSceneInvalidation, StaticSceneTarget } from '../core/static-scene-gate'
 import type { QualityTier } from '../game-elements/visual-language'
+import { byRenderPriority, LIGHT_PRIORITY } from './light-plan'
 import {
   applyShadowSettings,
   resolveDynamicShadowSettings,
@@ -34,11 +35,6 @@ import {
 /** `RenderTargetTexture.refreshRate`: 0 renders once (until the counter is reset), 1 every frame. */
 const RENDER_ONCE = 0
 const RENDER_EVERY_FRAME = 1
-
-/** A material that can cap how many lights it binds (StandardMaterial, PBRMaterial). */
-interface LightCapped {
-  maxSimultaneousLights?: number
-}
 
 export class ShadowRig implements StaticSceneTarget {
   readonly name = 'static-shadow-map'
@@ -52,8 +48,6 @@ export class ShadowRig implements StaticSceneTarget {
   private readonly staticLight: DirectionalLight
   private readonly dynamicLight: DirectionalLight
   private readonly receivers: AbstractMesh[] = []
-  /** Materials already given the extra light slot, so a shared material is bumped once. */
-  private readonly bumped = new WeakSet<object>()
   private staticSettings: ShadowSettings
   private dynamicSettings: ShadowSettings
   private staticLive = true
@@ -66,10 +60,8 @@ export class ShadowRig implements StaticSceneTarget {
     this.staticSettings = resolveStaticShadowSettings(tier)
     this.dynamicSettings = resolveDynamicShadowSettings(tier)
 
-    // Created next to the key light so they keep its place in the scene's light order, which
-    // decides which lights a material with a light cap binds.
-    this.staticLight = this.createTwin('keyLightStatic')
-    this.dynamicLight = this.createTwin('keyLightDynamic')
+    this.staticLight = this.createTwin('keyLightStatic', LIGHT_PRIORITY.keyStatic)
+    this.dynamicLight = this.createTwin('keyLightDynamic', LIGHT_PRIORITY.keyDynamic)
 
     this.staticGenerator = new ShadowGenerator(this.staticSettings.mapSize, this.staticLight)
     applyShadowSettings(this.staticGenerator, this.staticSettings)
@@ -79,9 +71,10 @@ export class ShadowRig implements StaticSceneTarget {
     this.syncObserver = scene.onBeforeRenderObservable.add(() => this.sync())
   }
 
-  private createTwin(name: string): DirectionalLight {
+  private createTwin(name: string, renderPriority: number): DirectionalLight {
     const twin = new DirectionalLight(name, this.keyLight.direction.clone(), this.scene)
     twin.position = this.keyLight.position.clone()
+    twin.renderPriority = renderPriority
     // Off until a receiver exists: a light with no `includedOnlyMeshes` lights every mesh.
     twin.setEnabled(false)
     return twin
@@ -112,14 +105,6 @@ export class ShadowRig implements StaticSceneTarget {
     this.receivers.push(mesh)
     this.syncReceiverLists()
     mesh.onDisposeObservable.addOnce(() => this.removeReceiver(mesh))
-
-    // The twins replace one light on this mesh (the key light) with two, so a material capped to
-    // N lights would drop its Nth light (the bounce light, on a default cap of 4).
-    const material = mesh.material as (LightCapped & object) | null
-    if (material && material.maxSimultaneousLights !== undefined && !this.bumped.has(material)) {
-      this.bumped.add(material)
-      material.maxSimultaneousLights += 1
-    }
   }
 
   private removeReceiver(mesh: AbstractMesh): void {
@@ -137,6 +122,8 @@ export class ShadowRig implements StaticSceneTarget {
     const active = receivers.length > 0
     this.staticLight.setEnabled(active)
     this.dynamicLight.setEnabled(active)
+    // Babylon appends a light that starts to affect a mesh; the plan wants the twins first.
+    for (const mesh of receivers) mesh.lightSources.sort(byRenderPriority)
     if (active) this.sync()
   }
 

@@ -6,10 +6,7 @@
 
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
 import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera'
-import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight'
-import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight'
-import { PointLight } from '@babylonjs/core/Lights/pointLight'
-import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator'
+import type { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator'
 // Side-effect: registers ShadowGeneratorSceneComponent on Scene
 import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent'
 import { createStandardMaterial } from '../materials/material-basic'
@@ -19,10 +16,6 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder'
 import { Scene } from '@babylonjs/core/scene'
-import { SceneLoader } from '@babylonjs/core/Loading/sceneLoader'
-import type { ISceneLoaderPlugin, ISceneLoaderPluginAsync } from '@babylonjs/core/Loading/sceneLoader'
-import type { Observer } from '@babylonjs/core/Misc/observable'
-import type { Material } from '@babylonjs/core/Materials/material'
 import type { SceneInstrumentation } from '@babylonjs/core/Instrumentation/sceneInstrumentation'
 import type { EngineInstrumentation } from '@babylonjs/core/Instrumentation/engineInstrumentation'
 import {
@@ -35,23 +28,16 @@ import type { Engine } from '@babylonjs/core/Engines/engine'
 import type { WebGPUEngine } from '@babylonjs/core/Engines/webgpuEngine'
 
 import {
-  SURFACES,
-  LIGHTING,
   color,
   QualityTier,
   PALETTE,
   type AccessibilityConfig,
 } from '../game-elements'
 import { getMaterialLibrary, detectQualityTier } from '../materials'
+import { LightRig, uniformBuffersPerStage } from './light-rig'
 import { ShadowRig } from './shadow-rig'
 import type { StaticSceneGate, StaticSceneTarget } from '../core/static-scene-gate'
 import type { FreezableMaterial } from './frozen-material-set'
-import {
-  clampMaterialLights,
-  computeWebGLLightBudget,
-  DEFAULT_LIGHT_BUDGET,
-  type LightCappedMaterial,
-} from '../materials/light-budget'
 import type { EventBus } from '../core/event-bus'
 import type { FrameScheduler } from '../core/frame-scheduler'
 import { formatGpuCapabilities, resolveGpuCapabilities } from '../engine/gpu-capabilities'
@@ -74,9 +60,7 @@ export interface RendererHost {
   dynamicShadowGenerator: ShadowGenerator | null
   shadowRig: ShadowRig | null
   readonly staticSceneGate?: Pick<StaticSceneGate, 'invalidate'> | null
-  keyLight: DirectionalLight | null
-  rimLight: DirectionalLight | null
-  bounceLight: PointLight | null
+  lightRig: LightRig | null
   showDebugUI: boolean
   sceneInstrumentation: SceneInstrumentation | null
   engineInstrumentation: EngineInstrumentation | null
@@ -98,9 +82,6 @@ export class GameRenderer {
   private _sceneOptimizer: SceneOptimizer | null = null
   private _lastResizeWidth = 0
   private _lastResizeHeight = 0
-  private _lightBudgetTeardown: (() => void) | null = null
-  /** WebGL2 only: clamps `maxSimultaneousLights` to the uniform-block budget (see installWebGLLightBudget). */
-  private _lightClamp: ((materials: LightCappedMaterial[]) => number) | null = null
   /**
    * The allowlist of materials to freeze while the scene is static, each with the reason it is
    * safe. Only collected here; the frozen set that uses it is built by static-scene-install.ts
@@ -145,6 +126,7 @@ export class GameRenderer {
     }
     this.postProcess.applyQualityTier(tier)
     this.host.shadowRig?.applyTier(tier)
+    this.host.lightRig?.applyTier(tier)
     this.resolution?.onQualityTierChanged()
   }
 
@@ -167,68 +149,43 @@ export class GameRenderer {
     // here, so an automatic drop changes the technique exactly like a settings change does.
     const next = this.postProcess.dropQualityTierOnce()
     this.host.shadowRig?.applyTier(next)
+    this.host.lightRig?.applyTier(next)
     this.resolution?.onQualityTierChanged()
     return next
   }
 
-  /** What static-scene-install.ts needs from the renderer: the freeze allowlist and the WebGL light clamp. */
+  /** What static-scene-install.ts needs from the renderer: the freeze allowlist and the light budget. */
   getStaticSceneInputs(): {
     frozenMaterials: ReadonlyArray<readonly [FreezableMaterial, string]>
-    clampLights: (materials: FreezableMaterial[]) => void
+    applyLightBudget: ((materials: FreezableMaterial[]) => void) | undefined
     staticShadows: StaticSceneTarget | null
   } {
     return {
       staticShadows: this.host.shadowRig,
       frozenMaterials: this.frozenMaterialCandidates,
-      clampLights: (materials) => { this._lightClamp?.(materials) },
+      applyLightBudget: this.host.lightRig?.applyBudget,
     }
   }
 
-  /** Setup key, rim, bounce, and fill lights + shadow generator. */
+  /** Create the light rig and the key light's shadow generators. */
   setupLighting(): void {
-    const { scene } = this.host
+    const { scene, engine } = this.host
     if (!scene) return
-
-    this.installWebGLLightBudget()
 
     // Environment lighting. This is what detects the hardware tier and writes it to
     // `host.qualityTier`, so everything tier-dependent below reads the host AFTER this call
     // (it used to be destructured first, so boot always saw the field's MEDIUM default).
     this.setupEnvironmentLighting()
 
-    // Fill hemisphere
-    const hemiLight = new HemisphericLight('hemiLight', new Vector3(0.2, 1, 0.1), scene)
-    hemiLight.intensity = LIGHTING.FILL.intensity
-    hemiLight.diffuse = color(LIGHTING.FILL.color)
-    hemiLight.groundColor = color(SURFACES.VOID)
-
-    // Key light with shadows
-    const keyLight = new DirectionalLight('keyLight', new Vector3(-0.6, -0.8, 0.2), scene)
-    keyLight.intensity = LIGHTING.KEY.intensity
-    keyLight.diffuse = color(LIGHTING.KEY.color)
-    keyLight.position = new Vector3(-15, 25, -15)
-    this.host.keyLight = keyLight
+    const lightRig = new LightRig(scene, this.host.qualityTier, uniformBuffersPerStage(engine))
+    this.host.lightRig = lightRig
 
     // Static (cabinet) and dynamic (balls, flippers, ...) shadows are two generators on two twins
     // of the key light; see shadow-rig.ts for why they cannot share the key light itself.
-    const shadowRig = new ShadowRig(scene, keyLight, this.host.qualityTier)
+    const shadowRig = new ShadowRig(scene, lightRig.key, this.host.qualityTier)
     this.host.shadowRig = shadowRig
     this.host.shadowGenerator = shadowRig.staticGenerator
     this.host.dynamicShadowGenerator = shadowRig.dynamicGenerator
-
-    // Rim light
-    const rimLight = new DirectionalLight('rimLight', new Vector3(0.2, -0.3, 0.9), scene)
-    rimLight.intensity = LIGHTING.RIM.intensity
-    rimLight.diffuse = color(LIGHTING.RIM.color)
-    rimLight.position = new Vector3(5, 12, -25)
-    this.host.rimLight = rimLight
-
-    // Bounce light
-    const bounceLight = new PointLight('bounceLight', new Vector3(0, -2, 5), scene)
-    bounceLight.intensity = LIGHTING.BOUNCE.intensity
-    bounceLight.diffuse = color(LIGHTING.BOUNCE.color)
-    bounceLight.range = 20
-    this.host.bounceLight = bounceLight
   }
 
   private setupEnvironmentLighting(): void {
@@ -282,11 +239,6 @@ export class GameRenderer {
     wallMat.diffuseColor = Color3.FromHexString('#050508')
     wallMat.roughness = 1.0
     backWall.material = wallMat
-
-    const ambientGlow = new HemisphericLight('ambientGlow', new Vector3(0, 1, -1), scene)
-    ambientGlow.intensity = 0.15
-    ambientGlow.diffuse = Color3.FromHexString('#1a1a3e')
-    ambientGlow.groundColor = Color3.FromHexString('#0a0a12')
 
     // ========================================================================
     // NEXUS CASCADE — DRAMATIC ARCADE ENVIRONMENT
@@ -524,61 +476,8 @@ export class GameRenderer {
     console.log('[SceneOptimizer] Adaptive quality optimizer started (target: 55 fps, no mesh merge)')
   }
 
-  /**
-   * WebGL only: keep every material's `maxSimultaneousLights` within the
-   * uniform-block budget (see materials/light-budget.ts). Babylon's glTF
-   * loader raises it to `scene.lights.length` on all scene materials after
-   * each load, which overflows GL_MAX_*_UNIFORM_BLOCKS and breaks every
-   * effect compile. Re-clamp on new materials and whenever a glTF loader
-   * changes state (READY fires synchronously right after that raise, before
-   * the next render). WebGPU is deliberately left untouched.
-   */
-  private installWebGLLightBudget(): void {
-    const { engine, scene } = this.host
-    if (!scene || engine.isWebGPU || this._lightBudgetTeardown) return
-
-    const webgl = engine as Engine
-    let budget = DEFAULT_LIGHT_BUDGET
-    if (webgl.supportsUniformBuffers && webgl._gl) {
-      const gl = webgl._gl
-      budget = computeWebGLLightBudget(
-        gl.getParameter(gl.MAX_VERTEX_UNIFORM_BLOCKS) as number,
-        gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_BLOCKS) as number,
-      )
-    }
-
-    const clampAll = (): void => { clampMaterialLights(scene.materials as LightCappedMaterial[], budget) }
-    clampAll()
-    this._lightClamp = (materials) => clampMaterialLights(materials, budget)
-
-    const materialObserver = scene.onNewMaterialAddedObservable.add((material: Material) => {
-      clampMaterialLights([material as LightCappedMaterial], budget)
-    })
-
-    type StatefulLoader = { onLoaderStateChangedObservable?: { add(cb: () => void): unknown; remove(o: unknown): boolean } }
-    const loaderObservers: Array<[StatefulLoader, unknown]> = []
-    const pluginObserver: Observer<ISceneLoaderPlugin | ISceneLoaderPluginAsync> =
-      SceneLoader.OnPluginActivatedObservable.add((plugin) => {
-        const loader = plugin as typeof plugin & StatefulLoader
-        const observable = loader.onLoaderStateChangedObservable
-        if (!observable) return
-        loaderObservers.push([loader, observable.add(clampAll)])
-      })
-
-    this._lightBudgetTeardown = () => {
-      this._lightClamp = null
-      scene.onNewMaterialAddedObservable.remove(materialObserver)
-      SceneLoader.OnPluginActivatedObservable.remove(pluginObserver)
-      for (const [loader, observer] of loaderObservers) {
-        loader.onLoaderStateChangedObservable?.remove(observer)
-      }
-    }
-  }
-
   dispose(): void {
     this.frozenMaterialCandidates.length = 0
-    this._lightBudgetTeardown?.()
-    this._lightBudgetTeardown = null
 
     this.postProcess.dispose()
     this.resolution?.dispose()
@@ -596,5 +495,7 @@ export class GameRenderer {
     this.host.shadowRig = null
     this.host.shadowGenerator = null
     this.host.dynamicShadowGenerator = null
+    this.host.lightRig?.dispose()
+    this.host.lightRig = null
   }
 }

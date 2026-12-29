@@ -19,7 +19,7 @@ export function registerGameplay(game: Game, { scene, world, rapier }: InitConte
   game.gameObjects = new GameObjects(scene, world, rapier, GameConfig)
   // Teleports snap the interpolated pose (#523); the controller is resolved at call time.
   const requestPoseSnap = (body: PhysicsBody): void => game.physicsController?.requestPoseSnap(body)
-  game.ballManager = new BallManager(world, rapier, new BallPresentation(scene, game.gameObjects.getBindings(), requestPoseSnap))
+  game.ballManager = new BallManager(world, rapier, new BallPresentation(scene, game.gameObjects.getBindings(), requestPoseSnap, game.lightRig?.ball))
   game.ballManager.setOnGoldBallCollected((type, points) => {
     console.log(`[Game] Gold ball collected: ${type}, points: ${points}`)
   })

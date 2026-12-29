@@ -1,6 +1,5 @@
 import type { AssetContainer } from '@babylonjs/core/assetContainer'
 import { magSpinCaptureCandidate } from './feeder-triggers'
-import { PointLight } from '@babylonjs/core/Lights/pointLight'
 import { createStandardMaterial } from '../../materials/material-basic'
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
@@ -46,7 +45,6 @@ export class MagSpinFeeder {
   public _mesh: Mesh | null = null
   private ringMeshes: Mesh[] = []
   private ringMaterials: StandardMaterial[] = []
-  private light: PointLight | null = null
 
   private state: MagSpinState = MagSpinState.IDLE
   private timer = 0
@@ -153,10 +151,6 @@ export class MagSpinFeeder {
       this.ringMaterials.push(ringMat)
     }
 
-    this.light = new PointLight('magSpinLight', this.position.add(new Vector3(0, 2, 0)), this.scene)
-    this.light.diffuse = color(FEEDER_STYLES.MAG_SPIN.active)
-    this.light.intensity = 0.5
-    this.light.range = 10
   }
 
   /** The body that owns the well's physics: the pull field, or the Rapier-era bowl. */
@@ -264,7 +258,6 @@ export class MagSpinFeeder {
     } else if (this.physicsBody && this.world.getRigidBody(this.physicsBody.handle)) {
       this.physicsBody.setEnabled(enabled)
     }
-    if (this.light) this.light.setEnabled(enabled)
   }
 
   /**
@@ -312,9 +305,6 @@ export class MagSpinFeeder {
     if (this.state === MagSpinState.IDLE) {
       this.idlePulsePhase += dt
       const pulse = 0.5 + 0.5 * Math.sin(this.idlePulsePhase * anim.idlePulseFrequency)
-      if (this.light) {
-        this.light.intensity = anim.idleLightBase + pulse * anim.idleLightPulseAmplitude
-      }
       // In place: every ring material owns its emissive Color3 (see setRingColor).
       const k = anim.idleEmissiveBase + pulse * anim.idleEmissivePulseAmplitude
       for (const mat of this.ringMaterials) {
@@ -387,11 +377,6 @@ export class MagSpinFeeder {
       translation: { x: targetPos.x, y: targetPos.y, z: targetPos.z },
       rotation: { x: spinQ.x, y: spinQ.y, z: spinQ.z, w: spinQ.w },
     })
-
-    const chargeT = 1 - Math.max(0, this.timer) / this.config.spinDuration
-    if (this.light) {
-      this.light.intensity = this.config.animation.spinChargeLightBase + chargeT * this.config.animation.spinChargeLightScale
-    }
   }
 
   private checkProximity(ballBodies: PhysicsBody[]): void {
@@ -415,27 +400,15 @@ export class MagSpinFeeder {
     switch (newState) {
       case MagSpinState.IDLE:
         this.setRingColor(FEEDER_STYLES.MAG_SPIN.active)
-        if (this.light) {
-          this.light.diffuse = color(FEEDER_STYLES.MAG_SPIN.active)
-          this.light.intensity = this.config.animation.stateLightIdle
-        }
         break
 
       case MagSpinState.CATCH:
         this.setRingColor(FEEDER_STYLES.MAG_SPIN.locked)
-        if (this.light) {
-          this.light.diffuse = color(FEEDER_STYLES.MAG_SPIN.locked)
-          this.light.intensity = this.config.animation.stateLightCatch
-        }
         break
 
       case MagSpinState.SPIN:
         this.timer = this.config.spinDuration
         this.setRingColor(FEEDER_STYLES.MAG_SPIN.release)
-        if (this.light) {
-          this.light.diffuse = color(FEEDER_STYLES.MAG_SPIN.release)
-          this.light.intensity = this.config.animation.stateLightSpin
-        }
         break
 
       case MagSpinState.RELEASE:
@@ -445,9 +418,6 @@ export class MagSpinFeeder {
       case MagSpinState.COOLDOWN:
         this.timer = this.config.cooldown
         this.setRingColor('#666666')
-        if (this.light) {
-          this.light.intensity = this.config.animation.stateLightCooldown
-        }
         break
     }
   }

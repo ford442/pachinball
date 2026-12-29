@@ -5,7 +5,6 @@
  * preset is actually built (bundle-budget.json).
  */
 
-import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { CabinetPreset } from './cabinet-types'
 
 export const CLASSIC_CONFIG: CabinetPreset = {
@@ -33,16 +32,6 @@ export const CLASSIC_CONFIG: CabinetPreset = {
     coinDoor: true,
     underCabinet: false,
     backboxEdge: false,
-  },
-
-  lightPoints: {
-    interior: new Vector3(0, 2, 5),
-    leftAccent: new Vector3(-15, 6, -8),
-    rightAccent: new Vector3(15, 6, -8),
-    marqueeSpot: {
-      pos: new Vector3(0, 19, 26),
-      target: new Vector3(0, -1, 0.3),
-    },
   },
 
   hasAngledSides: false,
@@ -83,17 +72,6 @@ export const NEO_CONFIG: CabinetPreset = {
     backboxEdge: true,
   },
 
-  lightPoints: {
-    interior: new Vector3(0, 1, 5),
-    leftAccent: new Vector3(-14, 4, -10),
-    rightAccent: new Vector3(14, 4, -10),
-    marqueeSpot: {
-      pos: new Vector3(0, 17, 24),
-      target: new Vector3(0, -1, 0.2),
-    },
-    underGlow: new Vector3(0, -8, 5),
-  },
-
   hasAngledSides: true,
   hasExtendedMarquee: true,
   hasCoinDoor: true,
@@ -132,17 +110,6 @@ export const VERTICAL_CONFIG: CabinetPreset = {
     backboxEdge: true,
   },
 
-  lightPoints: {
-    interior: new Vector3(0, 3, 5),
-    leftAccent: new Vector3(-12, 8, -6),
-    rightAccent: new Vector3(12, 8, -6),
-    marqueeSpot: {
-      pos: new Vector3(0, 21, 20),
-      target: new Vector3(0, -1, 0.4),
-    },
-    underGlow: new Vector3(0, -8, 5),
-  },
-
   hasAngledSides: false,
   hasExtendedMarquee: true,
   hasCoinDoor: false,
@@ -179,16 +146,6 @@ export const WIDE_CONFIG: CabinetPreset = {
     coinDoor: true,
     underCabinet: false,
     backboxEdge: true,
-  },
-
-  lightPoints: {
-    interior: new Vector3(0, 2, 5),
-    leftAccent: new Vector3(-18, 6, -8),
-    rightAccent: new Vector3(18, 6, -8),
-    marqueeSpot: {
-      pos: new Vector3(0, 19, 28),
-      target: new Vector3(0, -1, 0.3),
-    },
   },
 
   hasAngledSides: false,

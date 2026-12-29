@@ -1,17 +1,15 @@
 /**
- * Game Cabinet Builder — Cabinet geometry, decorative elements, room environment.
+ * Game Cabinet Builder — Cabinet geometry, decorative elements, cabinet themes.
  */
 
 import { Animation } from '@babylonjs/core/Animations/animation'
 import { GlowLayer } from '@babylonjs/core/Layers/glowLayer'
-import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight'
-import { PointLight } from '@babylonjs/core/Lights/pointLight'
+import type { PointLight } from '@babylonjs/core/Lights/pointLight'
 import type { ShadowRig } from './shadow-rig'
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import { createStandardMaterial } from '../materials/material-basic'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
-import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder'
 import { Scene } from '@babylonjs/core/scene'
@@ -32,8 +30,6 @@ export interface CabinetBuilderHost {
   gameObjects: GameObjects | null
   mapManager: TableMapManager | null
   cabinetNeonLights: PointLight[]
-  roomMeshes: Mesh[]
-  ambientRoomLight: HemisphericLight | null
   effects: EffectsSystem | null
 }
 
@@ -287,103 +283,8 @@ export class GameCabinetBuilder {
   }
 
   // ============================================================================
-  // ROOM ENVIRONMENT
+  // CABINET THEMES
   // ============================================================================
-
-  createDarkRoomEnvironment(): void {
-    const { scene, roomMeshes } = this.host
-    if (!scene) return
-
-    const floor = MeshBuilder.CreateGround('roomFloor', { width: 100, height: 100 }, scene)
-    floor.position.y = -8
-    const floorMat = createStandardMaterial(scene, 'floorMat')
-    floorMat.diffuseColor = Color3.FromHexString('#0a0a0a')
-    floorMat.specularColor = Color3.FromHexString('#111111')
-    floorMat.roughness = 0.8
-    floor.material = floorMat
-    roomMeshes.push(floor)
-
-    const backWall = MeshBuilder.CreatePlane('roomBackWall', { width: 80, height: 40 }, scene)
-    backWall.position.set(0, 10, 30)
-    backWall.rotation.x = Math.PI
-    const wallMat = createStandardMaterial(scene, 'wallMat')
-    wallMat.diffuseColor = Color3.FromHexString('#050505')
-    wallMat.roughness = 1.0
-    backWall.material = wallMat
-    roomMeshes.push(backWall)
-
-    const leftWall = MeshBuilder.CreatePlane('roomLeftWall', { width: 60, height: 30 }, scene)
-    leftWall.position.set(-50, 5, 0)
-    leftWall.rotation.y = Math.PI / 2
-    leftWall.material = wallMat
-    roomMeshes.push(leftWall)
-
-    const rightWall = MeshBuilder.CreatePlane('roomRightWall', { width: 60, height: 30 }, scene)
-    rightWall.position.set(50, 5, 0)
-    rightWall.rotation.y = -Math.PI / 2
-    rightWall.material = wallMat
-    roomMeshes.push(rightWall)
-
-    this.host.ambientRoomLight = new HemisphericLight('roomAmbient', new Vector3(0, 1, 0), scene)
-    this.host.ambientRoomLight.intensity = 0.1
-    this.host.ambientRoomLight.diffuse = Color3.FromHexString('#1a1a2e')
-    this.host.ambientRoomLight.groundColor = Color3.FromHexString('#050505')
-
-    this.createCabinetNeonLights()
-    console.log('[GameCabinetBuilder] Dark room environment created')
-  }
-
-  private createCabinetNeonLights(): void {
-    const { scene, cabinetNeonLights } = this.host
-    if (!scene) return
-
-    const leftNeon = new PointLight('leftNeon', new Vector3(-15, 2, 5), scene)
-    leftNeon.intensity = 0.8
-    leftNeon.diffuse = Color3.FromHexString(PALETTE.CYAN)
-    leftNeon.range = 15
-    cabinetNeonLights.push(leftNeon)
-
-    const rightNeon = new PointLight('rightNeon', new Vector3(16, 2, 5), scene)
-    rightNeon.intensity = 0.8
-    rightNeon.diffuse = Color3.FromHexString(PALETTE.MAGENTA)
-    rightNeon.range = 15
-    cabinetNeonLights.push(rightNeon)
-
-    const backNeon = new PointLight('backNeon', new Vector3(0, 5, -15), scene)
-    backNeon.intensity = 0.5
-    backNeon.diffuse = Color3.FromHexString(PALETTE.PURPLE)
-    backNeon.range = 20
-    cabinetNeonLights.push(backNeon)
-
-    const underNeon = new PointLight('underNeon', new Vector3(0, -4, 5), scene)
-    underNeon.intensity = 0.6
-    underNeon.diffuse = Color3.FromHexString(PALETTE.CYAN)
-    underNeon.range = 12
-    cabinetNeonLights.push(underNeon)
-  }
-
-  /**
-   * Exclude non-cabinet meshes from cabinet neon lights to prevent light bleed
-   * into the playfield and balls.
-   */
-  updateCabinetLightExclusions(): void {
-    const { scene, cabinetNeonLights } = this.host
-    if (!scene || cabinetNeonLights.length === 0) return
-
-    const excludedNames = ['lcdGround', 'flipperGlow']
-    const excludedMeshes = scene.meshes.filter(m => {
-      if (!m) return false
-      return excludedNames.some(name => m.name.includes(name)) || m.name.startsWith('ball')
-    })
-
-    for (const light of cabinetNeonLights) {
-      for (const mesh of excludedMeshes) {
-        light.excludedMeshes.push(mesh)
-      }
-    }
-
-    console.log(`[GameCabinetBuilder] Excluded ${excludedMeshes.length} meshes from cabinet neon lights`)
-  }
 
   updateCabinetLightingForMap(): void {
     const { mapManager, cabinetNeonLights, effects } = this.host

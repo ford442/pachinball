@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator'
 import type { QualityTier } from '../src/game-elements/visual-palette'
+import { boundLights, planLights, type RigLightId } from '../src/game/light-plan'
 import type { BootedGame, BootedGameWindow } from './game-test-handle'
 
 /**
@@ -16,6 +17,19 @@ type ProbeWindow = BootedGameWindow
  * `_isSwiftShader` flag are private, plain properties at runtime.
  */
 type SwiftShaderProbe = { postProcess: { _isSwiftShader: boolean } }
+
+/** The scene names of the planned lights (LightRig, ShadowRig). */
+const RIG_LIGHT_NAMES: Record<RigLightId, string> = {
+  keyStatic: 'keyLightStatic',
+  keyDynamic: 'keyLightDynamic',
+  key: 'keyLight',
+  hemi: 'hemiLight',
+  rim: 'rimLight',
+  bounce: 'bounceLight',
+  ball: 'ballLight',
+  edge: 'edgeLight',
+  underCabinet: 'underCabinetGlow',
+}
 
 /** Console messages that mean a shader failed to build — the #427 failure signature. */
 const COMPILE_ERROR = /Error compiling effect|Unable to compile effect|Shader compilation/i
@@ -262,10 +276,10 @@ test.describe('render hygiene (#443)', () => {
         dynamicCasters: names(game.dynamicShadowGenerator!),
         receivers: receivers.map((m) => m.name),
         allReceive: receivers.every((m) => m.receiveShadows),
-        keyExcludes: game.keyLight.excludedMeshes.map((m) => m.name),
+        keyExcludes: game.lightRig!.key.excludedMeshes.map((m) => m.name),
         twinNames: twins.map((l) => l.name).sort(),
         twinIntensity: twins.reduce((sum, l) => sum + l.intensity, 0),
-        keyIntensity: game.keyLight.intensity,
+        keyIntensity: game.lightRig!.key.intensity,
         twinsLightOnly: twins.every((l) => l.includedOnlyMeshes.map((m) => m.name).join() === receivers.map((m) => m.name).join()),
       }
     })
@@ -320,6 +334,121 @@ test.describe('render hygiene (#443)', () => {
     expect((await count(20)).staticRenders, 'and then stays still').toBe(0)
 
     expect(compileErrors, 'no shader compile errors with the twin lights').toEqual([])
+  })
+
+  test('an idle table marks lights dirty at most twice per frame, on every tier (#657)', async ({ page }) => {
+    test.setTimeout(900_000)
+    await boot(page)
+    await page.evaluate(() => {
+      const game = (window as ProbeWindow).game!
+      game.performanceMonitor.setOnSustainedJank(null)
+      // HIGH's geometry pass is a second renderer that used to switch the shadow lights; let it run here.
+      ;(game.renderer as unknown as SwiftShaderProbe).postProcess._isSwiftShader = false
+    })
+    await page.evaluate(() => (window as ProbeWindow).game!.startGame())
+
+    for (const tier of ['medium', 'high'] as const) {
+      await page.evaluate((t) => (window as ProbeWindow).game!.renderer.applyQualityTier(t as QualityTier), tier)
+      await page.waitForFunction(() => !(window as ProbeWindow).game!.renderer.getSceneGraphInfo().pending, undefined, { timeout: 600_000 })
+      for (let i = 0; i < 40 && (await page.evaluate(() => (window as ProbeWindow).game!.staticSceneGate!.getStats().state)) !== 'frozen'; i++) {
+        await renderFrames(page, 2)
+      }
+
+      // `Light._markMeshesAsLightDirty` walks every scene mesh. The backbox graph used to trigger it
+      // about 60 times per frame by switching `shadowEnabled` on every light around each layer.
+      const sample = await page.evaluate(
+        (count) =>
+          new Promise<{ backboxFrames: number; heavy: boolean; perFrame: number; byLight: Record<string, number> }>((resolve) => {
+            const game = (window as ProbeWindow).game!
+            type Sweeper = { name: string; _markMeshesAsLightDirty(): void }
+            // Every light inherits the one method from Babylon's `Light`.
+            let proto = game.scene.lights[0] as unknown as Sweeper
+            while (!Object.prototype.hasOwnProperty.call(proto, '_markMeshesAsLightDirty')) proto = Object.getPrototypeOf(proto)
+            const original = proto._markMeshesAsLightDirty
+            const byLight: Record<string, number> = {}
+            proto._markMeshesAsLightDirty = function (this: Sweeper) {
+              byLight[this.name] = (byLight[this.name] ?? 0) + 1
+              original.call(this)
+            }
+            const executed = () => game.display.getBackboxGraphInfo().graph?.executedFrames ?? 0
+            const start = executed()
+            let left = count
+            const observer = game.scene.onAfterRenderObservable.add(() => {
+              if (--left > 0) return
+              game.scene.onAfterRenderObservable.remove(observer)
+              proto._markMeshesAsLightDirty = original
+              resolve({
+                backboxFrames: executed() - start,
+                heavy: game.renderer.getSceneGraphInfo().graph?.nodes.includes('scene:geometry') ?? false,
+                perFrame: Object.values(byLight).reduce((a, b) => a + b, 0) / count,
+                byLight,
+              })
+            })
+          }),
+        30,
+      )
+      expect(sample.backboxFrames, `${tier}: the backbox graph ran while counting`).toBeGreaterThan(0)
+      expect(sample.heavy, `${tier}: geometry pass`).toBe(tier === 'high')
+      expect(sample.perFrame, `${tier}: scene-wide light-dirty sweeps per frame ${JSON.stringify(sample.byLight)}`).toBeLessThanOrEqual(2)
+    }
+  })
+
+  test('every lit mesh binds the planned lights in the planned order, whatever the tier did before (#657)', async ({ page }) => {
+    test.setTimeout(600_000)
+    await boot(page)
+    await page.evaluate(() => (window as ProbeWindow).game!.performanceMonitor.setOnSustainedJank(null))
+    await page.evaluate(() => (window as ProbeWindow).game!.startGame())
+
+    // LOW turns a light off and MEDIUM turns it back on: Babylon re-adds it at the end of each list.
+    for (const tier of ['medium', 'low', 'medium', 'high'] as const) {
+      await page.evaluate((t) => (window as ProbeWindow).game!.renderer.applyQualityTier(t as QualityTier), tier)
+      await renderFrames(page, 3)
+      const { lists, budget, sceneLights } = await page.evaluate(() => {
+        const game = (window as ProbeWindow).game!
+        const receivers = new Set(game.shadowRig.getReceivers())
+        const lists: Record<string, string[]> = {}
+        for (const mesh of game.scene.meshes) {
+          const material = mesh.material as { maxSimultaneousLights?: number; disableLighting?: boolean; unlit?: boolean } | null
+          if (material?.maxSimultaneousLights === undefined || material.disableLighting || material.unlit) continue
+          const lights = mesh.lightSources.map((light) => light.name)
+          const key = `${receivers.has(mesh) ? 'receiver' : 'other'} (binds ${material.maxSimultaneousLights}): ${lights.join(', ')}`
+          ;(lists[key] ??= []).push(mesh.name)
+        }
+        return { lists, budget: game.lightRig.plan.budget, sceneLights: game.scene.lights.map((light) => light.name) }
+      })
+      const plan = planLights(tier as QualityTier, budget)
+      const planned = (['receiver', 'other'] as const).map(
+        (mesh) => `${mesh} (binds ${budget}): ${boundLights(plan, mesh).map((id) => RIG_LIGHT_NAMES[id]).join(', ')}`,
+      )
+      expect(Object.keys(lists).sort(), `${tier}: ${JSON.stringify(lists)}`).toEqual(planned.sort())
+      expect([...sceneLights].sort(), 'no light outside the rig').toEqual(Object.values(RIG_LIGHT_NAMES).sort())
+    }
+  })
+
+  test('MEDIUM draws the idle table in at most 400 calls (#657)', async ({ page }) => {
+    test.setTimeout(600_000)
+    await boot(page)
+    await page.evaluate(() => (window as ProbeWindow).game!.performanceMonitor.setOnSustainedJank(null))
+    await page.evaluate(() => (window as ProbeWindow).game!.startGame())
+    await page.evaluate(() => (window as ProbeWindow).game!.renderer.applyQualityTier('medium' as QualityTier))
+    await renderFrames(page, 20)
+    const draws = await page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          const game = (window as ProbeWindow).game!
+          // Cumulative: nothing here resets it. 20 frames cover the backbox graph's own cadence.
+          const counter = (game.engine as unknown as { _drawCalls: { current: number } })._drawCalls
+          const start = counter.current
+          let left = 20
+          const observer = game.scene.onAfterRenderObservable.add(() => {
+            if (--left > 0) return
+            game.scene.onAfterRenderObservable.remove(observer)
+            resolve((counter.current - start) / 20)
+          })
+        }),
+    )
+    expect(draws).toBeGreaterThan(50)
+    expect(draws).toBeLessThanOrEqual(400)
   })
 
   test('the static-scene gate sees spawns, collects, tier changes, cabinet loads and FEVER windows', async ({ page }) => {

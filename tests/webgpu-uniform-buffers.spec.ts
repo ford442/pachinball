@@ -264,6 +264,12 @@ test.describe(`WebGPU with ${LIMIT} uniform buffers per stage (opt-in)`, () => {
     await withPage(baseURL, async (page) => {
       const requests: string[] = []
       page.on('request', (request) => requests.push(request.url()))
+      // Babylon warns when a mesh has more lights than fit and drops the rest; the light plan (#657)
+      // leaves nothing to drop.
+      const droppedLights: string[] = []
+      page.on('console', (message) => {
+        if (/simultaneous lights/i.test(message.text())) droppedLights.push(message.text())
+      })
       await bootAndStart(page)
 
       // LOW again after HIGH: the scene target goes from 4x MSAA back to 1x, which has to reallocate.
@@ -292,6 +298,7 @@ test.describe(`WebGPU with ${LIMIT} uniform buffers per stage (opt-in)`, () => {
       // The count is real: the lit materials use most of the limit.
       const { record } = await read(page)
       expect(max(record.pipelines, 'fragment')).toBeGreaterThan(4)
+      expect(droppedLights).toEqual([])
       expect(requests.filter((url) => TRANSLATOR_REQUEST.test(url)), 'every node compiled as WGSL').toEqual([])
     })
   })

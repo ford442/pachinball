@@ -161,9 +161,9 @@ describe('MagSpin pull field (owner path)', () => {
   it('setGameplayEnabled(false) switches the well off and back on', () => {
     const { feeder } = ownerRig()
     const [well] = feeder.getBodies() as WasmBody[]
-    // The Babylon mock's meshes and light carry no setEnabled; this test is about the well.
-    const scene = feeder as unknown as { ringMeshes: unknown[]; floorMesh: unknown; light: unknown }
-    for (const node of [feeder._mesh, scene.floorMesh, scene.light, ...scene.ringMeshes]) {
+    // The Babylon mock's meshes carry no setEnabled; this test is about the well.
+    const scene = feeder as unknown as { ringMeshes: unknown[]; floorMesh: unknown }
+    for (const node of [feeder._mesh, scene.floorMesh, ...scene.ringMeshes]) {
       Object.assign(node as object, { setEnabled: vi.fn() })
     }
 

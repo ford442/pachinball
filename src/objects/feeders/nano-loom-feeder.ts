@@ -1,5 +1,4 @@
 import type { AssetContainer } from '@babylonjs/core/assetContainer'
-import { PointLight } from '@babylonjs/core/Lights/pointLight'
 import { createStandardMaterial } from '../../materials/material-basic'
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
@@ -47,7 +46,6 @@ export class NanoLoomFeeder {
   public _frameMesh: Mesh | null = null
   public _intakeMesh: Mesh | null = null
   private pins: Mesh[] = []
-  private light: PointLight | null = null
 
   private state: NanoLoomState = NanoLoomState.IDLE
   private timer: number = 0
@@ -130,7 +128,6 @@ export class NanoLoomFeeder {
         mesh.setEnabled(enabled)
       }
     }
-    if (this.light) this.light.setEnabled(enabled)
   }
 
   private createVisuals(): void {
@@ -193,11 +190,6 @@ export class NanoLoomFeeder {
       }
     }
 
-    // Light
-    this.light = new PointLight("nanoLoomLight", this.position, this.scene)
-    this.light.diffuse = Color3.FromHexString("#00ff00")
-    this.light.intensity = 0.2
-    this.light.range = 8
   }
 
   private createPhysics(): void {
@@ -395,14 +387,9 @@ export class NanoLoomFeeder {
       switch (newState) {
           case NanoLoomState.IDLE:
               this.caughtBall = null
-              if (this.light) this.light.intensity = this.config.animation.stateLightIdle
               break
 
           case NanoLoomState.LIFT:
-              if (this.light) {
-                  this.light.diffuse = Color3.FromHexString("#00ffff")
-                  this.light.intensity = this.config.animation.stateLightLift
-              }
               break
 
           case NanoLoomState.WEAVE:
@@ -412,9 +399,6 @@ export class NanoLoomFeeder {
                   this.capture.release(this.caughtBall, {
                       impulse: { x: (getSessionRngFork(RNG_FORK.FEEDER).next() - 0.5) * this.config.weaveNudgeImpulse, y: 0, z: 0 },
                   })
-              }
-              if (this.light) {
-                  this.light.diffuse = Color3.FromHexString("#ff00ff") // Magenta for chaos
               }
               break
 

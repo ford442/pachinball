@@ -1,10 +1,8 @@
 import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera'
-import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight'
-import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight'
-import { PointLight } from '@babylonjs/core/Lights/pointLight'
+import type { PointLight } from '@babylonjs/core/Lights/pointLight'
 import type { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator'
+import type { LightRig } from './light-rig'
 import type { ShadowRig } from './shadow-rig'
-import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
 import { SceneOptimizer } from '@babylonjs/core/Misc/sceneOptimizer'
@@ -183,10 +181,8 @@ export abstract class GameFields {
   shadowRig: ShadowRig | null = null
   playfieldGroup: TransformNode | null = null
 
-  // Scene lights
-  keyLight: DirectionalLight | null = null
-  rimLight: DirectionalLight | null = null
-  bounceLight: PointLight | null = null
+  /** Every light in the scene except the key light's shadow twins (`shadowRig`). */
+  lightRig: LightRig | null = null
   tableCam: TargetCamera | null = null
 
   // Game State
@@ -228,10 +224,7 @@ export abstract class GameFields {
   dynamicWorld: ReturnType<typeof getDynamicWorld> | null = null
   ballStackVisual: BallStackVisual | null = null
 
-  // Room
-  roomMeshes: Mesh[] = []
   cabinetNeonLights: PointLight[] = []
-  ambientRoomLight: HemisphericLight | null = null
 
   // Debug
   showDebugUI = false

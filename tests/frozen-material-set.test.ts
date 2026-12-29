@@ -70,7 +70,7 @@ describe('FrozenMaterialSet', () => {
     const log: string[] = []
     const a = makeMaterial('a', log)
     const set = new FrozenMaterialSet({
-      clampLights: (materials) => {
+      applyLightBudget: (materials) => {
         log.push(`clamp:${materials.map((m) => m.name).join(',')}`)
         for (const m of materials) m.maxSimultaneousLights = 4
       },
@@ -89,7 +89,7 @@ describe('FrozenMaterialSet', () => {
 
   it('freezes (after clamping) a member added while the set is already frozen', () => {
     const log: string[] = []
-    const set = new FrozenMaterialSet({ clampLights: (m) => { if (m.length > 0) log.push(`clamp:${m.map((x) => x.name).join(',')}`) } })
+    const set = new FrozenMaterialSet({ applyLightBudget: (m) => { if (m.length > 0) log.push(`clamp:${m.map((x) => x.name).join(',')}`) } })
     set.refreeze()
     set.add(makeMaterial('late', log), REASON)
     expect(log).toEqual(['clamp:late', 'freeze:late'])

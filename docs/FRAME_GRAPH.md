@@ -259,7 +259,7 @@ on a device clamped to 12 (`tests/webgpu-uniform-buffers.spec.ts`), no node need
 |---|---|
 | every full-screen pass: bloom (extract, blurs, merge), image processing, sharpen, FXAA, SSAO, SSR, motion blur | 2 / 2 |
 | the geometry pass of the HIGH-only nodes (it draws with each material's own light set) | up to 12 / 12 |
-| lit scene materials (Babylon sizes each material's light count to the limit) | 12 / 12 |
+| lit scene materials (8 lights at most, `src/game/light-plan.ts`) | 12 / 12 |
 
 So the geometry pass is at the limit, not over it, and has no gate of its own: should it ever overflow, the first
 step down (`conservative`) removes it.
@@ -274,12 +274,12 @@ count. `window.bootstrapGpuProbe.postProcessTier` is unchanged.
 
 | Limit / failure | Handled by | In the graph |
 |---|---|---|
-| `maxUniformBuffersPerShaderStage` (12 on many adapters) | Nothing up front: every adapter boots at tier `full` | Every node fits (table above). The adapter's limit decides how many lights a lit material binds (Babylon), not which nodes exist |
+| `maxUniformBuffersPerShaderStage` (12 on many adapters) | Nothing up front: every adapter boots at tier `full` | Every node fits (table above). Lit materials bind at most the 8 lights that fit into 12, on every adapter (`materials/light-budget.ts`) |
 | Runtime WebGPU validation error (uniform-buffer overflow) | `isUniformBufferLimitError` (then `isInvalidPipelineError` while it persists) → `downgradePostProcessTier`, **one level at a time**: `full` → `conservative` (no SSAO / SSR / motion blur / geometry pass) → `bloom-only` (no image processing, sharpen, FXAA) → `none` | The manager re-plans at the lower tier and ignores further errors until the new graph has rendered `OVERFLOW_SETTLE_FRAMES` frames. A level that removes no node is passed straight through. `none` has no node: the graph is disposed and the camera renders to the canvas. Each level is one `postprocess-tier-runtime` entry, with the same `[Bootstrap][gpu-degrade]` marker. On WebGPU the graph records into a command buffer of its own (see below the table) |
 | The graph fails to build (chunk fetch, shader, device) | `PostProcessManager.onGraphFailed` | Treated as tier `none`, recorded as `postprocess-tier-runtime` with the error as the reason, `game.postProcessDegraded = true`. A *rebuild* that fails keeps the running generation |
 | WebGPU device creation | `create-engine.ts`: `core` + max limits → `compatibility` → WebGL2 (`ENGINE_BOOTSTRAP.md`) | Unchanged. Both graphs build on all three (spike above; `WEBGPU_CI=1` runs the scene graph spec on `core` and `compatibility`) |
 | Optional WebGPU features (`float32-filterable`, `timestamp-query`, …) | `requiredFeatures: []`; checked at the point of use | A node that wants one checks `adapter.features` when the graph is built and falls back. **Never** add it to `requiredFeatures` (no node needs one today) |
-| WebGL2 uniform blocks per stage | `materials/light-budget.ts` clamps per-material lights | Unchanged (a material limit, not a pass limit) |
+| WebGL2 uniform blocks per stage | The same light budget as WebGPU (`materials/light-budget.ts`) | Unchanged (a material limit, not a pass limit) |
 | Too few draw buffers / no float render targets / software rasteriser | `heavyAvailable` | The HIGH-only nodes are left out (`heavy-unavailable`), `postProcessDegraded` is set, bloom and the grade stay |
 | `?nopp=1` | `PostProcessManager.setup()` returns before any state exists | No graph, no controller; the backbox graph is the composite only |
 | Reduced motion / photosensitive (`detectAccessibility()`) | `syncAccessibility()` re-plans (settings screen) and `applyQualityTier` re-plans (pause menu) | Reduced motion drops bloom, sharpen, the vignette and the HIGH-only nodes; photosensitive leaves the backbox CRT / jackpot nodes out, as in Slice A |

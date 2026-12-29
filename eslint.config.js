@@ -29,6 +29,16 @@ const STANDARD_MATERIAL_SYNTAX = {
     'transient material (material-transient.ts + TransientField), TrailMaterialPool, or a recycled slot; never one per spawn.',
 }
 
+// #657: every light is one uniform buffer in every lit material, and one more than the budget is
+// silently dropped. The rig (planned by src/game/light-plan.ts) is all of them.
+const LIGHT_SYNTAX = {
+  selector: 'NewExpression[callee.name=/^(Hemispheric|Directional|Point|Spot|RectArea)Light$/]',
+  message:
+    'Do not create a light outside src/game/light-rig.ts and shadow-rig.ts. A glow is emissive geometry picked up by ' +
+    'bloom; a light the table really needs is a new entry in src/game/light-plan.ts.',
+}
+const LIGHT_RIG_FILES = ['src/game/light-rig.ts', 'src/game/shadow-rig.ts']
+
 // Where timers are banned (long-lived systems); see the block that uses it.
 const TIMER_DIRS = [
   'src/game/**/*.ts',
@@ -124,25 +134,34 @@ export default defineConfig([
   // state) takes `// eslint-disable-next-line no-restricted-syntax -- <why>`.
   // engine/, wasm/, config/ and cabinet/ are bootstrap/worker code and stay outside.
   //
-  // `no-restricted-syntax` options replace rather than merge across config objects, so the two
-  // lists are composed here and each file gets exactly one object's worth:
-  //   - the timer dirs (minus materials/): timers + StandardMaterial
-  //   - materials/: timers only (it is where StandardMaterial is built)
-  //   - every other src dir except cabinet/: StandardMaterial only
-  // (cabinet/ keeps its presets' materials; a glTF shell keeps what the asset brought.)
+  // `no-restricted-syntax` options replace rather than merge across config objects, so the lists are
+  // composed here and each file gets exactly one object's worth:
+  //   - the timer dirs (minus materials/): timers + StandardMaterial + lights
+  //   - the light rig: the same without lights
+  //   - materials/: timers + lights (it is where StandardMaterial is built)
+  //   - cabinet/: lights only (its presets keep their materials; a glTF shell keeps what the asset brought)
+  //   - every other src dir: StandardMaterial + lights
   {
     files: ['src/**/*.ts'],
     ignores: ['src/materials/**', 'src/cabinet/**', ...TIMER_DIRS],
-    rules: { 'no-restricted-syntax': ['error', STANDARD_MATERIAL_SYNTAX] },
+    rules: { 'no-restricted-syntax': ['error', STANDARD_MATERIAL_SYNTAX, LIGHT_SYNTAX] },
   },
   {
     files: TIMER_DIRS,
-    ignores: ['src/materials/**'],
+    ignores: ['src/materials/**', ...LIGHT_RIG_FILES],
+    rules: { 'no-restricted-syntax': ['error', ...TIMER_SYNTAX, STANDARD_MATERIAL_SYNTAX, LIGHT_SYNTAX] },
+  },
+  {
+    files: LIGHT_RIG_FILES,
     rules: { 'no-restricted-syntax': ['error', ...TIMER_SYNTAX, STANDARD_MATERIAL_SYNTAX] },
   },
   {
     files: ['src/materials/**/*.ts'],
-    rules: { 'no-restricted-syntax': ['error', ...TIMER_SYNTAX] },
+    rules: { 'no-restricted-syntax': ['error', ...TIMER_SYNTAX, LIGHT_SYNTAX] },
+  },
+  {
+    files: ['src/cabinet/**/*.ts'],
+    rules: { 'no-restricted-syntax': ['error', LIGHT_SYNTAX] },
   },
   // #506 slice 1: the player's state goes through ProfileStore, and every other `localStorage` use
   // (flags, caches, the arcade session) through src/profile/local-store.ts, the one module that may
