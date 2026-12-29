@@ -45,6 +45,34 @@ describe('InputHandler', () => {
     handler = new InputHandler(callbacks, true)
   })
 
+  describe('gamepad on the menu', () => {
+    it('Share / Select asks for the machine list once per press, and only there', () => {
+      const buttons = Array.from({ length: 16 }, () => ({ pressed: false }))
+      const pad = { index: 0, id: 'pad', buttons, axes: [0, 0] }
+      vi.stubGlobal('window', new EventTarget())
+      vi.stubGlobal('navigator', { getGamepads: () => [pad] })
+      const onMachines = vi.fn()
+      let state = GameState.MENU
+      const menu = new InputHandler({ ...callbacks, onMachines, getState: () => state }, true)
+      menu.setupGamepad()
+      const connected = Object.assign(new Event('gamepadconnected'), { gamepad: pad })
+      window.dispatchEvent(connected)
+
+      menu.pollGamepad()
+      buttons[8]!.pressed = true
+      menu.pollGamepad()
+      menu.pollGamepad()
+      expect(onMachines).toHaveBeenCalledTimes(1)
+      buttons[8]!.pressed = false
+      menu.pollGamepad()
+      state = GameState.PLAYING
+      buttons[8]!.pressed = true
+      menu.pollGamepad()
+      expect(onMachines).toHaveBeenCalledTimes(1)
+      vi.unstubAllGlobals()
+    })
+  })
+
   describe('handleKeyDown', () => {
     it('queues flipperLeft when Digit1 is pressed', () => {
       handler.handleKeyDown(new KeyboardEvent('keydown', { code: 'Digit1' }))

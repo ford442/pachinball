@@ -5,6 +5,7 @@ import { getDailyCascadeState } from '../cascade/daily-cascade-state'
 import type { FeederKey } from '../cascade/daily-cascade-layout'
 import type { StartMachine } from '../cascade/start-machine'
 import { applyMachineOnStart, resetPlayBall } from './run-start'
+import type { TablePlayfield } from '../table/playfield'
 import type { CabinetType } from '../cabinet'
 
 import { TABLE_MAPS } from '../config/table-maps'
@@ -28,12 +29,12 @@ export abstract class GameDelegates extends GameFields {
    * RNG is seeded and before the first physics step, so the C++ world is
    * re-exported before the frame-0 fingerprint.
    */
-  applyDailyCascadeOnStart(machine: StartMachine): void {
+  applyDailyCascadeOnStart(machine: StartMachine, playfield: TablePlayfield | null = null): void {
     applyMachineOnStart(machine, this.gameObjects ? {
-      rebuildMutableToys: (layout) => this.gameObjects?.rebuildMutableToys(layout),
+      rebuildMutableToys: (layout, pf) => this.gameObjects?.rebuildMutableToys(layout, pf),
       applyFeederGameplayFlags: (flags) => this.applyFeederGameplayFlags(flags),
       rebuildHandleCaches: () => this.physicsController?.rebuildHandleCaches(),
-    } : null)
+    } : null, playfield)
   }
 
   private applyFeederGameplayFlags(flags: Record<FeederKey, boolean> | null): void {

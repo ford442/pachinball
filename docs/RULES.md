@@ -142,9 +142,13 @@ a sim fault (the run goes unranked; a strict playback rejects it).
 ## `rulesHash`
 
 `rulesHash` = SHA-256 (hex) of the run rules — `{ balls, fever, program }`
-with the program resolved, `cascade` left out — as canonical JSON (keys
+with the program resolved, `cascade` left out, plus `playfield` for a machine
+with its own table (#658, docs/MACHINES.md) — as canonical JSON (keys
 sorted at every level; `src/rules/rules-digest.ts`, a lazy chunk). Key order
-never changes it; any scoring field does. The vanilla rules' hash is pinned
+never changes it; any scoring field does, and so does any collider of the
+playfield: the same rules on another table are another board. The playfield
+is hashed as it is played (`runPlayfieldOf`: defaults filled, colours
+dropped), and is absent when a machine has none, so today's hashes stand. The vanilla rules' hash is pinned
 (`VANILLA_RULES_HASH` in `src/rules/rules-hash.ts`), so a vanilla run never
 hashes; `tests/rules-hash.test.ts` recomputes it.
 

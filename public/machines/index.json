@@ -4,27 +4,32 @@
     {
       "id": "classic",
       "name": "Classic Pinball",
-      "cabinet": "classic"
+      "cabinet": "classic",
+      "poster": "attract.png"
     },
     {
       "id": "neo",
       "name": "Neo Arcade",
-      "cabinet": "neo"
+      "cabinet": "neo",
+      "poster": "tracks/neon-helix.webp"
     },
     {
       "id": "vertical",
       "name": "Vertical Shooter",
-      "cabinet": "vertical"
+      "cabinet": "vertical",
+      "poster": "tracks/pachinko-hall.webp"
     },
     {
       "id": "wide",
       "name": "Deluxe Wide",
-      "cabinet": "wide"
+      "cabinet": "wide",
+      "poster": "tracks/retro-wave-hills.webp"
     },
     {
       "id": "weeks-on-fire",
-      "name": "Weeks on Fire (placeholder clips)",
-      "cabinet": "classic"
+      "name": "Weeks on Fire",
+      "cabinet": "classic",
+      "poster": "attract.png"
     }
   ]
 }

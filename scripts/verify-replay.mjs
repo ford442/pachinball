@@ -115,9 +115,10 @@ async function main() {
     }
     return
   }
+  // Browser first: it dies with this process, a server started before a failed launch would not.
+  const browser = await launchBrowser()
   const server = opts.url ? null : await startDevServer({ verbose: opts.verbose })
   const base = opts.url ?? server.base
-  const browser = await launchBrowser()
   let failed = 0
   try {
     for (const file of opts.files) {

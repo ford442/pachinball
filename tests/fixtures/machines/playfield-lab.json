@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "id": "playfield-lab",
+  "name": "Playfield Lab",
+  "cabinet": "classic",
+  "tracks": [
+    {
+      "id": "NEON_HELIX"
+    }
+  ],
+  "backbox": {
+    "idle": {
+      "video": "attract.mp4",
+      "poster": "attract.png"
+    },
+    "reach": {
+      "video": "reach.mp4",
+      "poster": "reach.png"
+    },
+    "fever": {
+      "video": "fever.mp4",
+      "poster": "fever.png"
+    },
+    "border": "#00ffff",
+    "shaderParams": {}
+  },
+  "audio": {
+    "stems": [],
+    "bpm": 120
+  },
+  "rules": {
+    "balls": {
+      "weights": {
+        "standard": 0.75,
+        "gold_plated": 0.2,
+        "solid_gold": 0.05
+      },
+      "points": {
+        "standard": 0,
+        "gold_plated": 1000,
+        "solid_gold": 5000
+      },
+      "feverMultipliers": {
+        "standard": 1,
+        "gold_plated": 2,
+        "solid_gold": 5
+      }
+    },
+    "fever": {
+      "threshold": 12
+    },
+    "cascade": {}
+  },
+  "seedPolicy": "vanilla",
+  "playfield": {
+    "omit": [
+      "bumpers",
+      "nanoLoom",
+      "prismCore"
+    ],
+    "elements": [
+      {
+        "kind": "bumper",
+        "x": 0,
+        "z": 12,
+        "scale": 1.2,
+        "color": "#ff5a1f"
+      },
+      {
+        "kind": "bumper",
+        "x": -4,
+        "z": 9
+      },
+      {
+        "kind": "bumper",
+        "x": 4,
+        "z": 9
+      },
+      {
+        "kind": "bumper",
+        "x": 0,
+        "z": 2.5,
+        "scale": 0.8
+      },
+      {
+        "kind": "wall",
+        "from": {
+          "x": -9.9,
+          "z": 4
+        },
+        "to": {
+          "x": -6.5,
+          "z": 0.5
+        },
+        "color": "#ff5a1f"
+      },
+      {
+        "kind": "wall",
+        "from": {
+          "x": 8.4,
+          "z": 4
+        },
+        "to": {
+          "x": 5.5,
+          "z": 0.5
+        }
+      },
+      {
+        "kind": "wall",
+        "from": {
+          "x": -2,
+          "z": 15.5
+        },
+        "to": {
+          "x": 2.5,
+          "z": 17.25
+        }
+      }
+    ]
+  }
+}

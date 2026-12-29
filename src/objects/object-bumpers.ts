@@ -145,15 +145,10 @@ export class BumperBuilder {
       this.meshes.push(bumper, bumperCap, bumperRing, holoInner, holoOuter, wireframeRing)
     }
 
-    if (specs && specs.length > 0) {
-      for (const s of specs) {
-        make(s.x, s.z, s.color, s.scale)
-      }
-    } else {
-      // The vanilla layout (`VANILLA_BUMPERS`, all left of the launch corridor).
-      for (const s of VANILLA_BUMPERS) {
-        make(s.x, s.z, s.color, s.scale)
-      }
+    // No specs: the vanilla layout (`VANILLA_BUMPERS`, all left of the launch corridor). An empty
+    // list is a table with no bumpers, as the headless table reads it.
+    for (const s of specs ?? VANILLA_BUMPERS) {
+      make(s.x, s.z, s.color, s.scale)
     }
 
     return {

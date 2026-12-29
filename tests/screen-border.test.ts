@@ -144,6 +144,20 @@ describe('ScreenBorderModel', () => {
       }
     })
 
+    it('a machine\'s accent is the idle colour, and only the idle colour', () => {
+      const settled = (accent: string | undefined, state: DisplayState) => {
+        const model = new ScreenBorderModel(() => DEFAULT, accent)
+        model.setDisplayState(state)
+        run(model, 3)
+        return model.colors[0]!
+      }
+      const [r, g, b] = settled('#ff5a1f', DisplayState.IDLE)
+      expect(r).toBeGreaterThan(g)
+      expect(g).toBeGreaterThan(b)
+      expect(settled('#ff5a1f', DisplayState.IDLE)).not.toEqual(settled(undefined, DisplayState.IDLE))
+      expect(settled('#ff5a1f', DisplayState.ADVENTURE)).toEqual(settled(undefined, DisplayState.ADVENTURE))
+    })
+
     it('every segment shows the state colour outside a jackpot', () => {
       const m = modelIn(DEFAULT, DisplayState.PORTAL_OPEN, 0)
       for (let i = 1; i < BORDER_SEGMENT_COUNT; i++) expect(m.colors[i]).toEqual(m.colors[0])

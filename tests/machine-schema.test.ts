@@ -34,13 +34,13 @@ const errorsOf = (raw: unknown): string[] => {
 
 describe('shipped machines (public/machines)', () => {
   it('are the index.json entries: every cabinet has a machine, and each entry repeats its file', () => {
-    const index = readJson(join(machineDir, 'index.json')) as { machines: Array<{ id: string; name: string; cabinet: string }> }
+    const index = readJson(join(machineDir, 'index.json')) as { machines: Array<{ id: string; name: string; cabinet: string; poster: string }> }
     const ids = index.machines.map((m) => m.id)
     expect(machineFiles.map((f) => f.replace(/\.json$/, '')).sort()).toEqual([...ids].sort())
     // The per-cabinet machines (their ids are the cabinet names) stay one per cabinet.
     expect([...SHIPPED_MACHINE_IDS].sort()).toEqual([...MACHINE_CABINETS].sort())
     for (const id of SHIPPED_MACHINE_IDS) expect(shipped(id).cabinet).toBe(id)
-    expect(index.machines).toEqual(ids.map((id) => ({ id, name: shipped(id).name, cabinet: shipped(id).cabinet })))
+    expect(index.machines).toEqual(ids.map((id) => ({ id, name: shipped(id).name, cabinet: shipped(id).cabinet, poster: shipped(id).backbox.idle.poster })))
   })
 
   for (const file of machineFiles) {
@@ -49,7 +49,7 @@ describe('shipped machines (public/machines)', () => {
       expect(errorsOf(raw)).toEqual([])
       const machine = raw as MachineDescriptor
       expect(`${machine.id}.json`).toBe(file)
-      expect(rulesHash(runRulesOf(machine.rules))).toBe(VANILLA_RULES_HASH)
+      expect(rulesHash(runRulesOf(machine))).toBe(VANILLA_RULES_HASH)
       for (const ref of [machine.backbox.idle, machine.backbox.reach, machine.backbox.fever]) {
         expect(existsSync(join(root, 'public/backbox', ref.video)), ref.video).toBe(true)
         if (ref.poster) expect(existsSync(join(root, 'public/backbox', ref.poster)), ref.poster).toBe(true)
@@ -68,7 +68,7 @@ describe('shipped machines (public/machines)', () => {
       for (const lamps of [{ lane: { x: 0, z: 0 } }, { lane: { x: 3, z: -8, radius: 0.6, color: '#ff8800' } }]) {
         const parsed = validateMachine({ ...machine, lamps })
         expect(parsed.ok).toBe(true)
-        if (parsed.ok) expect(rulesHash(runRulesOf(parsed.descriptor.rules))).toBe(rulesHash(runRulesOf(machine.rules)))
+        if (parsed.ok) expect(rulesHash(runRulesOf(parsed.descriptor))).toBe(rulesHash(runRulesOf(machine)))
       }
     }
   })
@@ -186,6 +186,6 @@ describe('validateMachine rejects', () => {
     const d = base() as unknown as MachineDescriptor
     d.rules.fever.threshold = 20
     expect(errorsOf(d)).toEqual([])
-    expect(rulesHash(runRulesOf(d.rules))).not.toBe(VANILLA_RULES_HASH)
+    expect(rulesHash(runRulesOf(d))).not.toBe(VANILLA_RULES_HASH)
   })
 })

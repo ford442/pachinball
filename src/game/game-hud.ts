@@ -188,8 +188,10 @@ export class GameHUD {
     recorder?.stop(this.host.score)
     const tableMapId = this.host.mapManager?.getCurrentMap() || 'neon-helix'
     const challenge = getChallengeSystem().getActiveChallenge()
-    // A weekly run has the week's own board (#444 Slice D).
-    const board = challenge?.kind === 'weekly' && challenge.board
+    // A weekly run has the week's own board (#444 Slice D). A machine with its own playfield never
+    // played the week's table, whatever challenge the page was opened with (#658).
+    const ownTable = recorder?.getLastPayload()?.rules?.playfield !== undefined
+    const board = challenge?.kind === 'weekly' && challenge.board && !ownTable
       ? challenge.board
       : getDailyCascadeState().getLeaderboardMapId(tableMapId)
     const ranked = !this.host.runUnranked

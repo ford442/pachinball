@@ -7,7 +7,7 @@ import type { PhysicsApi, PhysicsBody, PhysicsWorldSink } from '../core/physics-
 import { GameConfig } from '../config'
 import type { PinLattice, SeededPinField } from '../cascade/daily-cascade-layout'
 import { PEG_BASE_RADIUS, PEG_HEIGHT, PEG_TOP_RADIUS, PIN_Y } from './pachinko-pin-field'
-import { authorPachinkoField, PACHINKO_FIELD } from '../table/table-colliders'
+import { authorPachinkoField, PACHINKO_FIELD, type PlayfieldPins } from '../table/table-colliders'
 import { getMaterialLibrary } from '../materials'
 import type { PhysicsBinding } from '../game-elements/types'
 import { setPinLatticeInstances } from './pin-lattice'
@@ -47,6 +47,7 @@ export class PachinkoBuilder {
     pinPositions?: { x: number; z: number }[],
     pinLattice?: PinLattice,
     seededField?: SeededPinField,
+    playfield?: PlayfieldPins,
   ): {
     bindings: PhysicsBinding[]
     targetBodies: PhysicsBody[]
@@ -129,7 +130,7 @@ export class PachinkoBuilder {
     // its own fixed cylinder. The visual instances come from the same
     // resolver either way, so they sit exactly on the pins that collide.
     // ================================================================
-    const field = authorPachinkoField(this.world, this.rapier, center, width, height, pinPositions, pinLattice, seededField)
+    const field = authorPachinkoField(this.world, this.rapier, center, width, height, pinPositions, pinLattice, seededField, playfield)
     const placements: PinPlacement[] = field.placements
     pinBodies.push(...field.pinBodies)
     this.bodies.push(...field.pinBodies)

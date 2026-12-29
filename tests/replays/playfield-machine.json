@@ -1,0 +1,503 @@
+{
+  "name": "playfield-machine",
+  "description": "A machine with its own playfield (#658): bumpers replaced, three walls, pins cleared around them. The tape carries the table in its rules; a plain page and the headless runner rebuild it.",
+  "scenario": {
+    "seed": 444008,
+    "machine": "tests/fixtures/machines/playfield-lab.json",
+    "setup": [
+      {
+        "action": "ontoBumper",
+        "index": 2,
+        "vel": [
+          0.35,
+          0,
+          -4
+        ]
+      }
+    ],
+    "input": {
+      "steps": 1200,
+      "launches": [
+        {
+          "step": 30,
+          "charge": 1
+        },
+        {
+          "step": 600,
+          "charge": 0.85
+        }
+      ],
+      "flippers": {
+        "period": 48,
+        "left": [
+          8,
+          20
+        ],
+        "right": [
+          32,
+          44
+        ]
+      },
+      "nudges": [
+        {
+          "step": 240,
+          "x": 1,
+          "z": 0
+        },
+        {
+          "step": 520,
+          "x": -1,
+          "z": 0
+        }
+      ]
+    }
+  },
+  "replay": {
+    "version": 4,
+    "buildId": "ef53f909333a-dirty",
+    "mapId": "neon-helix",
+    "seed": 444008,
+    "physicsEngine": "wasm-owner",
+    "renderer": "webgl2",
+    "createdAt": "2026-12-29T14:17:45.175Z",
+    "rulesHash": "8d458155345047dead18a312c4a0bebc07438e9f803d50c66cf503b376c3954f",
+    "rules": {
+      "balls": {
+        "weights": {
+          "standard": 0.75,
+          "gold_plated": 0.2,
+          "solid_gold": 0.05
+        },
+        "points": {
+          "standard": 0,
+          "gold_plated": 1000,
+          "solid_gold": 5000
+        },
+        "feverMultipliers": {
+          "standard": 1,
+          "gold_plated": 2,
+          "solid_gold": 5
+        }
+      },
+      "fever": {
+        "threshold": 12
+      },
+      "program": {
+        "handlers": [
+          {
+            "on": "bumper",
+            "do": [
+              {
+                "award": {
+                  "points": 100,
+                  "scale": [
+                    {
+                      "tier": {
+                        "of": "event.combo",
+                        "per": 3
+                      }
+                    },
+                    "event.chainMultiplier"
+                  ],
+                  "source": "bumper-hit"
+                }
+              }
+            ]
+          },
+          {
+            "on": "bumper",
+            "if": [
+              {
+                "gt": [
+                  "event.chainBonus",
+                  0
+                ]
+              }
+            ],
+            "do": [
+              {
+                "award": {
+                  "points": "event.chainBonus",
+                  "source": "combo-chain-bonus",
+                  "tally": "chain-bonus"
+                }
+              }
+            ]
+          },
+          {
+            "on": "bumper",
+            "do": [
+              {
+                "comboHit": {}
+              }
+            ]
+          },
+          {
+            "on": "bumper",
+            "if": [
+              {
+                "gte": [
+                  "event.combo",
+                  "rules.feverThreshold"
+                ]
+              },
+              {
+                "display": "idle"
+              }
+            ],
+            "do": [
+              {
+                "emit": "fever:start"
+              },
+              {
+                "display": "fever"
+              },
+              {
+                "cue": {
+                  "lighting": {
+                    "mode": "fever",
+                    "seconds": 0
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "on": "target",
+            "do": [
+              {
+                "award": {
+                  "points": 500,
+                  "source": "target-hit"
+                }
+              },
+              {
+                "comboHit": {}
+              },
+              {
+                "cue": {
+                  "beep": 1200
+                }
+              },
+              {
+                "addBalls": 1
+              },
+              {
+                "emit": "reach:start"
+              },
+              {
+                "display": "reach"
+              },
+              {
+                "cue": {
+                  "lighting": {
+                    "mode": "reach",
+                    "seconds": 3
+                  }
+                }
+              },
+              {
+                "cue": {
+                  "atmosphere": "REACH"
+                }
+              }
+            ]
+          },
+          {
+            "on": "spinner",
+            "do": [
+              {
+                "comboHit": {}
+              },
+              {
+                "award": {
+                  "points": 150,
+                  "source": "spinner-hit"
+                }
+              }
+            ]
+          },
+          {
+            "on": "saucer",
+            "do": [
+              {
+                "comboHit": {}
+              }
+            ]
+          },
+          {
+            "on": "launcher",
+            "do": [
+              {
+                "comboHit": {}
+              }
+            ]
+          },
+          {
+            "on": "gate",
+            "do": [
+              {
+                "comboHit": {}
+              }
+            ]
+          },
+          {
+            "on": "lane",
+            "kind": "launch",
+            "do": [
+              {
+                "award": {
+                  "points": 25,
+                  "source": "lane-rollover:{id}"
+                }
+              }
+            ]
+          },
+          {
+            "on": "lane",
+            "kind": "inlane",
+            "do": [
+              {
+                "award": {
+                  "points": 15,
+                  "source": "lane-rollover:{id}"
+                }
+              }
+            ]
+          },
+          {
+            "on": "lane",
+            "kind": "outlane",
+            "do": [
+              {
+                "award": {
+                  "points": 10,
+                  "source": "lane-rollover:{id}"
+                }
+              }
+            ]
+          },
+          {
+            "on": "lane",
+            "kind": "drainApproach",
+            "do": [
+              {
+                "award": {
+                  "points": 20,
+                  "source": "lane-rollover:{id}"
+                }
+              }
+            ]
+          },
+          {
+            "on": "comboExpire",
+            "if": [
+              {
+                "display": "fever"
+              }
+            ],
+            "do": [
+              {
+                "emit": "fever:end"
+              },
+              {
+                "display": "idle"
+              },
+              {
+                "cue": {
+                  "lighting": {
+                    "mode": "normal",
+                    "seconds": 0
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "on": "drain",
+            "if": [
+              {
+                "display": "fever"
+              }
+            ],
+            "do": [
+              {
+                "emit": "fever:end"
+              },
+              {
+                "display": "idle"
+              },
+              {
+                "cue": {
+                  "lighting": {
+                    "mode": "normal",
+                    "seconds": 0
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "on": "goldCollect",
+            "if": [
+              {
+                "in": [
+                  "event.goldBalls",
+                  [
+                    10,
+                    20
+                  ]
+                ]
+              }
+            ],
+            "do": [
+              {
+                "multiball": {
+                  "balls": 2,
+                  "reason": "gold-threshold"
+                }
+              }
+            ]
+          },
+          {
+            "on": "goldCollect",
+            "if": [
+              {
+                "eq": [
+                  "event.jackpot",
+                  1
+                ]
+              }
+            ],
+            "do": [
+              {
+                "cue": {
+                  "goldPulse": {}
+                }
+              },
+              {
+                "emit": "jackpot:start"
+              },
+              {
+                "display": "jackpot"
+              },
+              {
+                "cue": {
+                  "haptic": "jackpot"
+                }
+              }
+            ]
+          },
+          {
+            "on": "goldCollect",
+            "if": [
+              {
+                "eq": [
+                  "event.jackpot",
+                  0
+                ]
+              }
+            ],
+            "do": [
+              {
+                "cue": {
+                  "bloom": 1.5
+                }
+              }
+            ]
+          },
+          {
+            "on": "jackpot",
+            "do": [
+              {
+                "multiball": {
+                  "balls": 3,
+                  "reason": "jackpot"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "playfield": {
+        "omit": [
+          "bumpers",
+          "nanoLoom",
+          "prismCore"
+        ],
+        "elements": [
+          {
+            "kind": "bumper",
+            "x": 0,
+            "z": 12,
+            "scale": 1.2
+          },
+          {
+            "kind": "bumper",
+            "x": -4,
+            "z": 9,
+            "scale": 1
+          },
+          {
+            "kind": "bumper",
+            "x": 4,
+            "z": 9,
+            "scale": 1
+          },
+          {
+            "kind": "bumper",
+            "x": 0,
+            "z": 2.5,
+            "scale": 0.8
+          },
+          {
+            "kind": "wall",
+            "from": {
+              "x": -9.9,
+              "z": 4
+            },
+            "to": {
+              "x": -6.5,
+              "z": 0.5
+            }
+          },
+          {
+            "kind": "wall",
+            "from": {
+              "x": 8.4,
+              "z": 4
+            },
+            "to": {
+              "x": 5.5,
+              "z": 0.5
+            }
+          },
+          {
+            "kind": "wall",
+            "from": {
+              "x": -2,
+              "z": 15.5
+            },
+            "to": {
+              "x": 2.5,
+              "z": 17.25
+            }
+          }
+        ]
+      }
+    },
+    "snapshotVersion": 2,
+    "staticHash": "655552f9552bc58b",
+    "pinFieldOccupancy": "2b88c575",
+    "feederTunablesHash": "98bf211f",
+    "initialSnapshot": "UEJTTgIAAAAWAQAAi8UrVflSVWUBAAAAEAAAAAAAAAAAAAAABAAAAAEAAAABAAAAAAAAABEAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAw/UcwWZmtsCJiIg8AAAAQQQAAAAK1yM9zcxMPc3MzD08AAAAAwAAAAMAAAAAAAAAAAAAAAEAAAAAAAAAAgAAAAAAAAADAAAAAAAAAAEAAAACAAAAAAAAAM3MHMDNzBxAzcxMPwAAgL4AAIC+ZmZOQQAA4MAAAODAMzOzPgAAAAAAAAAAAAAAAAAAAAAAAAAAAACAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPMENb/zBDW/AACAP/MENT/zBDU/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAPwAAAD8AAAA/AAAgQr3+Yj+9/mI/AACAPpqZmT6amZk+AAAAP2Zmxj9mZsY/AAAAPwAAAD8AAAA/AAAAPwAAAD8AAAA/AAAAPwAAAD8AAAA/XI9CP2ZmZj9mZmY/KVwPPgrXoz0K16M9zczMPQAAAD8AAAA/7FE4PgAAAEAAAABAAACAPwAAAEAAAABAAAAAAAAAAAAAAAAAAAAAAAEAAAABAAAAAQAAAAEAAAABAAAAAAAAAAAAAAAAAAAA////////////////////////////////AgAAAAIAAAAAAAAAAQAAAAEAAAAAAIDAAACAvgAA4MAAAAAAAACAPwAAAAAAAAC0ZWbGvwAAAAAAAAAAAAAAAPMENb/zBDU/kgoGv9sPST/bD8lBAADIRs3MTD4BAAAAAgAAAAEAAAAAAIBAAACAvgAA4MAAAAAAAACAPwAAAAAAAAA0ZWbGPwAAAAAAAAAAAAAAAPMENb/zBDU/2w9Jv5IKBj/bD8nBAADIRs3MTD4AAAAAAAAAAAIAAAABAAAAAgAAAAEAAAACAAAAAQAAAAQAAAABAAAABAAAAAEAAAACAAAAAQAAAAIAAAABAAAAAgAAAAEAAAACAAAAAQAAAAIAAAABAAAAAgAAAAEAAAACAAAAAQAAAAIAAAABAAAAAgAAAAEAAAACAAAAAQAAAAIAAAABAAAABAAAAAEAAAAEAAAAAQAAAAQAAAABAAAABAAAAAEAAAAgAAAAAQAAAAIAAAABAAAACAAAAAEAAAAIAAAAAQAAAAgAAAABAAAACAAAAAEAAAAIAAAAAQAAAAgAAAABAAAACAAAAAEAAAAIAAAAAQAAAAgAAAABAAAACAAAAAEAAAAIAAAAAQAAAAgAAAABAAAACAAAAAEAAAAIAAAAAQAAAAgAAAABAAAACAAAAAEAAAAIAAAAAQAAAP//////////AAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAA=",
+    "finalScore": 850,
+    "frames": [],
+    "compressedFrames": "8:0,0,0,0,0,0,-;12:1,0,0,0,0,0,-;10:0,0,0,0,0,0,-;1:0,0,1,0,0,0,1;1:0,0,0,0,0,0,-;12:0,1,0,0,0,0,-;12:0,0,0,0,0,0,-;12:1,0,0,0,0,0,-;12:0,0,0,0,0,0,-;12:0,1,0,0,0,0,-;12:0,0,0,0,0,0,-;12:1,0,0,0,0,0,-;12:0,0,0,0,0,0,-;12:0,1,0,0,0,0,-;12:0,0,0,0,0,0,-;12:1,0,0,0,0,0,-;12:0,0,0,0,0,0,-;12:0,1,0,0,0,0,-;12:0,0,0,0,0,0,-;12:1,0,0,0,0,0,-;12:0,0,0,0,0,0,-;12:0,1,0,0,0,0,-;4:0,0,0,0,0,0,-;1:0,0,0,1,0,0,-;7:0,0,0,0,0,0,-;12:1,0,0,0,0,0,-;12:0,0,0,0,0,0,-;12:0,1,0,0,0,0,-;12:0,0,0,0,0,0,-;12:1,0,0,0,0,0,-;12:0,0,0,0,0,0,-;12:0,1,0,0,0,0,-;12:0,0,0,0,0,0,-;12:1,0,0,0,0,0,-;12:0,0,0,0,0,0,-;12:0,1,0,0,0,0,-;12:0,0,0,0,0,0,-;12:1,0,0,0,0,0,-;12:0,0,0,0,0,0,-;12:0,1,0,0,0,0,-;12:0,0,0,0,0,0,-;12:1,0,0,0,0,0,-;12:0,0,0,0,0,0,-;12:0,1,0,0,0,0,-;12:0,0,0,0,0,0,-;12:1,0,0,0,0,0,-;12:0,0,0,0,0,0,-;8:0,1,0,0,0,0,-;1:0,1,0,-1,0,0,-;3:0,1,0,0,0,0,-;12:0,0,0,0,0,0,-;12:1,0,0,0,0,0,-;12:0,0,0,0,0,0,-;12:0,1,0,0,0,0,-;12:0,0,0,0,0,0,-;12:1,0,0,0,0,0,-;4:0,0,0,0,0,0,-;1:0,0,1,0,0,0,0.85;7:0,0,0,0,0,0,-;12:0,1,0,0,0,0,-;12:0,0,0,0,0,0,-;12:1,0,0,0,0,0,-;12:0,0,0,0,0,0,-;12:0,1,0,0,0,0,-;12:0,0,0,0,0,0,-;12:1,0,0,0,0,0,-;12:0,0,0,0,0,0,-;12:0,1,0,0,0,0,-;12:0,0,0,0,0,0,-;12:1,0,0,0,0,0,-;12:0,0,0,0,0,0,-;12:0,1,0,0,0,0,-;12:0,0,0,0,0,0,-;12:1,0,0,0,0,0,-;12:0,0,0,0,0,0,-;12:0,1,0,0,0,0,-;12:0,0,0,0,0,0,-;12:1,0,0,0,0,0,-;12:0,0,0,0,0,0,-;12:0,1,0,0,0,0,-;12:0,0,0,0,0,0,-;12:1,0,0,0,0,0,-;12:0,0,0,0,0,0,-;12:0,1,0,0,0,0,-;12:0,0,0,0,0,0,-;12:1,0,0,0,0,0,-;12:0,0,0,0,0,0,-;12:0,1,0,0,0,0,-;12:0,0,0,0,0,0,-;12:1,0,0,0,0,0,-;12:0,0,0,0,0,0,-;12:0,1,0,0,0,0,-;12:0,0,0,0,0,0,-;12:1,0,0,0,0,0,-;12:0,0,0,0,0,0,-;12:0,1,0,0,0,0,-;12:0,0,0,0,0,0,-;12:1,0,0,0,0,0,-;12:0,0,0,0,0,0,-;12:0,1,0,0,0,0,-;12:0,0,0,0,0,0,-;12:1,0,0,0,0,0,-;12:0,0,0,0,0,0,-;12:0,1,0,0,0,0,-;12:0,0,0,0,0,0,-;12:1,0,0,0,0,0,-;12:0,0,0,0,0,0,-;12:0,1,0,0,0,0,-;4:0,0,0,0,0,0,-"
+  },
+  "golden": {
+    "finalStateHash": "834ec7c278e45c1b",
+    "score": 850,
+    "steps": 1200
+  }
+}

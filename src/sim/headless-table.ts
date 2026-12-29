@@ -53,6 +53,7 @@ import {
   VANILLA_BUMPERS,
   type BumperSpec,
 } from '../table/table-colliders'
+import { authorPlayfieldWall, playfieldBumpers, playfieldPins, playfieldWalls, wallPose, type TablePlayfield } from '../table/playfield'
 import type { HeadlessGuard } from './headless-guard'
 
 const NO_BINDINGS: PhysicsBinding[] = []
@@ -63,7 +64,7 @@ export class HeadlessTable implements TableObjectsSim {
   /** Slingshots first, then bumpers (as `GameObjects` keeps them across a rebuild). */
   private bumperRefs: BumperRef[] = []
   private bumperBodies: PhysicsBody[] = []
-  /** Bodies of the toys a machine rebuilds (bumpers, pins, the catcher), removed by `rebuildMutableToys`. */
+  /** Bodies of the toys a machine rebuilds (bumpers, pins, the catcher, playfield elements), removed by `rebuildMutableToys`. */
   private mutableBodies: PhysicsBody[] = []
   /** Bodies the game binds to a mesh: walls, wedges, slingshots, rails, bumpers, the pin field. */
   private bound: PhysicsBody[] = []
@@ -126,14 +127,24 @@ export class HeadlessTable implements TableObjectsSim {
     }
   }
 
-  createPachinkoField(layout: TableLayout | null): void {
-    const field = layout
-      ? authorPachinkoField(this.world, this.api, undefined, undefined, undefined, layout.pins, layout.pinLattice, layout.pinField)
-      : authorPachinkoField(this.world, this.api)
+  createPachinkoField(layout: TableLayout | null, playfield: TablePlayfield | null = null): void {
+    const field = authorPachinkoField(
+      this.world, this.api, undefined, undefined, undefined,
+      layout?.pins, layout?.pinLattice, layout?.pinField, playfield ? playfieldPins(playfield) : undefined,
+    )
     this.pinBodies.push(...field.pinBodies)
     if (field.placements.length > 0 && field.pinBodies[0]) this.bound.push(field.pinBodies[0])
     this.targets.add(field.catchBody)
     this.mutableBodies.push(...field.pinBodies, field.catchBody)
+  }
+
+  /** `PlayfieldBuilder.createWalls`. */
+  createPlayfieldWalls(playfield: TablePlayfield): void {
+    for (const wall of playfieldWalls(playfield)) {
+      const body = authorPlayfieldWall(this.world, this.api, wallPose(wall.from, wall.to))
+      this.bound.push(body)
+      this.mutableBodies.push(body)
+    }
   }
 
   createRailColliders(): void {
@@ -143,8 +154,8 @@ export class HeadlessTable implements TableObjectsSim {
     this.bound.push(...this.railBodies)
   }
 
-  /** `GameObjects.rebuildMutableToys`: drop the bumpers and pachinko field, build the layout's. */
-  rebuildMutableToys(layout: TableLayout | null): void {
+  /** `GameObjects.rebuildMutableToys`: drop the bumpers, pachinko field and playfield elements, build the layout's or the playfield's. */
+  rebuildMutableToys(layout: TableLayout | null, playfield: TablePlayfield | null = null): void {
     const dropped = new Set(this.mutableBodies)
     for (const body of this.mutableBodies) {
       if (this.world.getRigidBody(body.handle)) this.world.removeRigidBody(body)
@@ -155,8 +166,9 @@ export class HeadlessTable implements TableObjectsSim {
     this.bumperBodies = this.bumperBodies.filter((b) => !dropped.has(b))
     this.pinBodies = []
     this.targets.clear()
-    this.createBumpers(layout ? layout.bumpers : VANILLA_BUMPERS)
-    this.createPachinkoField(layout)
+    this.createBumpers(layout?.bumpers ?? (playfield ? playfieldBumpers(playfield) : VANILLA_BUMPERS))
+    this.createPachinkoField(layout, playfield)
+    if (playfield) this.createPlayfieldWalls(playfield)
   }
 
   // ---- TableObjectsSim ----

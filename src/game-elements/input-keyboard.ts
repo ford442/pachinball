@@ -31,6 +31,13 @@ export interface KeyboardInputHost {
   cancelPlungerCharge(): void
 }
 
+/** A focused button, select or field of the menu that has its own action: any but Start. */
+function isMenuControl(target: EventTarget | null): boolean {
+  if (typeof Element === 'undefined' || !(target instanceof Element)) return false
+  const control = target.closest('button, select, input, textarea, a[href]')
+  return control !== null && control.id !== 'start-btn'
+}
+
 export function handleKeyDown(host: KeyboardInputHost, event: KeyboardEvent): void {
   // console.log('Key down:', event.code, event.key, host.getState())
   if (!host.isReady()) return
@@ -47,6 +54,8 @@ export function handleKeyDown(host: KeyboardInputHost, event: KeyboardEvent): vo
   }
 
   if ((event.code === 'Space' || PLUNGER_KEYS.has(event.code)) && host.getState() === GameState.MENU) {
+    // Enter / Space on another menu control is that control's click (or opens its list), not a launch.
+    if (isMenuControl(event.target)) return
     event.preventDefault()
     host.armMenuPlungerHold()
     host.onStart()

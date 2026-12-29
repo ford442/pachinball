@@ -4,7 +4,7 @@
  * scene; `PachinkoBuilder` stamps visual instances from the same spec.
  */
 
-import { pinFieldOccupancyForPositions, type PinFieldSpec } from '../core/pin-field'
+import { pinFieldOccupancyForPositions, type PinFieldSpec, type PinKeepOut } from '../core/pin-field'
 import { KEEP_OUT_BOXES, type PinLattice, type SeededPinField } from '../cascade/daily-cascade-layout'
 import { COLLISION_GROUP_PRESETS } from '../game-elements/physics'
 
@@ -31,7 +31,8 @@ export function pinInKeepOut(x: number, z: number): boolean {
  * `width` × `height` from the field's lower-left corner.
  *
  *   vanilla  — every slot, minus `KEEP_OUT_BOXES` (catcher hole, plunger lane,
- *              flipper arcs, drain mouth), which C++ applies itself.
+ *              flipper arcs, drain mouth) and a machine playfield's own
+ *              (`clearances`, #658), which C++ applies itself.
  *   seeded   — the occupancy mask of the slots the layout kept. Its keep-out
  *              safety net runs here, on the generator's double-precision
  *              positions, and C++ gets no keep-outs: a seeded pin can sit
@@ -52,6 +53,7 @@ export function pachinkoPinFieldSpec(
   pinPositions?: readonly { x: number; z: number }[],
   pinLattice?: PinLattice,
   seededField?: SeededPinField,
+  clearances: readonly PinKeepOut[] = [],
 ): PinFieldSpec | null {
   const seeded = !!pinPositions && pinPositions.length > 0
   if (seeded && !pinLattice && !seededField) return null
@@ -79,7 +81,7 @@ export function pachinkoPinFieldSpec(
     }
   }
   if (!seeded) {
-    return { ...spec, keepOuts: KEEP_OUT_BOXES.map(({ minX, maxX, minZ, maxZ }) => ({ minX, maxX, minZ, maxZ })) }
+    return { ...spec, keepOuts: [...KEEP_OUT_BOXES, ...clearances].map(({ minX, maxX, minZ, maxZ }) => ({ minX, maxX, minZ, maxZ })) }
   }
   // Seeded layouts already respect the keep-outs; filtering again is the
   // safety net that keeps the plunger corridor clear.

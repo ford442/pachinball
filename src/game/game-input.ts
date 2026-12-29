@@ -18,6 +18,7 @@ export interface InputConfig {
   onTrackNext?: () => void
   onTrackPrev?: () => void
   onJackpotTrigger?: () => void
+  onMachines?: () => void
   onDebugHUD?: () => void
   /** Dev-only: force a slot machine spin (bound to `G` when debug HUD is available). */
   onForceSlotSpin?: () => void
@@ -76,6 +77,7 @@ export class GameInputManager {
         onTrackNext: () => this.config.onTrackNext?.(),
         onTrackPrev: () => this.config.onTrackPrev?.(),
         onJackpotTrigger: () => this.config.onJackpotTrigger?.(),
+        onMachines: () => this.config.onMachines?.(),
         getState: () => this.config.getState?.() ?? 0,
         getTiltActive: () => this.config.getTiltActive?.() ?? false,
         getAdventureActive: () => this.config.getAdventureActive?.() ?? false,

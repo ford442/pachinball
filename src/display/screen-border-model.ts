@@ -73,11 +73,11 @@ function hsvToRgb(h: number, s: number, v: number): Rgb {
 
 const mix = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
 
-/** Steady colour of each non-jackpot display state. */
+/** Idle without a machine: dim neutral. */
 const IDLE_BASE: Rgb = [0.15, 0.15, 0.18]
 
+/** Steady colour of each non-jackpot display state but IDLE, which is the machine's accent. */
 const STATE_BASE: Record<string, Rgb> = {
-  [DisplayState.IDLE]: IDLE_BASE,
   [DisplayState.REACH]: hexToRgb(PALETTE.ALERT, INTENSITY.ACTIVE),
   [DisplayState.FEVER]: hexToRgb(PALETTE.GOLD, INTENSITY.ACTIVE),
   [DisplayState.ADVENTURE]: hexToRgb(PALETTE.PURPLE, INTENSITY.ACTIVE),
@@ -105,8 +105,12 @@ export class ScreenBorderModel {
   private readonly shown: Rgb[] = Array.from({ length: BORDER_SEGMENT_COUNT }, () => [0, 0, 0] as Rgb)
   /** The first update snaps to the target instead of fading up from black. */
   private snap = true
+  private readonly idleColor: Rgb
 
-  constructor(private readonly getAccessibility: () => ScreenBorderAccessibility) {}
+  /** `accent`: the machine's border colour (`backbox.border`), worn at idle; the event states keep their own. */
+  constructor(private readonly getAccessibility: () => ScreenBorderAccessibility, accent?: string) {
+    this.idleColor = accent ? hexToRgb(accent, INTENSITY.ACTIVE) : IDLE_BASE
+  }
 
   setDisplayState(state: DisplayState): void {
     this.state = state
@@ -185,7 +189,7 @@ export class ScreenBorderModel {
   }
 
   private stateColor(animate: boolean): Rgb {
-    const base = STATE_BASE[this.state] ?? IDLE_BASE
+    const base = STATE_BASE[this.state] ?? this.idleColor
     if (!animate) return base
     if (this.state === DisplayState.FEVER) return this.pulsed(base, BORDER_NOMINAL_HZ.fever, true, 0.8)
     if (this.state === DisplayState.REACH) return this.pulsed(base, BORDER_NOMINAL_HZ.reach, true, 0.5)

@@ -149,13 +149,16 @@ describe.each([['owner' as const], ['rapier' as const]])('table toggle with a pi
 
   it('a Daily Cascade rebuild replaces the lattice, its bindings and its pin bodies', () => {
     const { world, objects } = table(path)
-    const first = objects.getBindings()[0]!.mesh as unknown as { isDisposed(): boolean }
+    const shared = objects.getBindings()
+    const first = shared[0]!.mesh as unknown as { isDisposed(): boolean }
     const layout = generateTableLayout({ seed: 20260925, seedId: 'toggle' })
 
     objects.rebuildMutableToys(layout)
 
     expect(first.isDisposed()).toBe(true)
     const bindings = objects.getBindings()
+    // The same array: `BallPresentation` keeps the one it was given and adds each new ball to it.
+    expect(bindings).toBe(shared)
     expect(bindings).toHaveLength(1)
     expect(bindings[0]!.mesh).not.toBe(first)
     const pins = pinBodiesIn(world)

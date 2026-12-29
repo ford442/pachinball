@@ -20,6 +20,7 @@ import type { StartMachine } from '../cascade/start-machine'
 import { applyRunRules, resetRunState, resolveRunRules, resolveRunStart, startSeed, type RunRulesTarget, type RunStartInput } from './run-start'
 import { VANILLA_RULES_HASH, vanillaRunRules } from '../rules'
 import type { MachineDescriptor } from '../schemas/machine'
+import type { TablePlayfield } from '../table/playfield'
 import { DisplayState } from '../display/display-types'
 import { initSessionRng, getSessionSeed } from '../core/seeded-rng'
 import { getChallengeSystem } from '../replay/challenge-system'
@@ -76,6 +77,8 @@ export interface LifecycleHost {
   readonly currentMapId?: string | null
   /** The machine the page booted on (`?machine=`): a live run plays its rules (#556). */
   readonly machine: MachineDescriptor | null
+  /** The machine's best-score key (#658). */
+  readonly machineMenu: { readonly bestKey: string }
   /** Where a run's rules program goes (`ScoringBridge.setRules`). */
   readonly physicsController: { readonly scoringBridge: NonNullable<RunRulesTarget['scoringBridge']> } | null
   qualityTier: QualityTier
@@ -102,8 +105,8 @@ export interface LifecycleHost {
   setGameState(state: GameState): void
   handleGameOverLeaderboard(): Promise<void>
   getBallPosition(out: import('@babylonjs/core/Maths/math.vector').Vector3): import('@babylonjs/core/Maths/math.vector').Vector3 | null
-  /** Rebuild pins/bumpers/feeders for Daily Cascade / free-play before PLAYING. */
-  applyDailyCascadeOnStart(machine: StartMachine): void
+  /** Rebuild pins/bumpers/feeders for Daily Cascade / free-play or a machine's playfield before PLAYING. */
+  applyDailyCascadeOnStart(machine: StartMachine, playfield: TablePlayfield | null): void
   /** Start mode "Campaign" is selected: a started game goes straight into the campaign. */
   readonly campaignStartSelected: boolean
   enterCampaignStage(): void
@@ -158,7 +161,7 @@ export class GameLifecycle {
           const isNewBest = ownGame && this.host.score > previousBest
           if (isNewBest) {
             this.host.bestScore = this.host.score
-            profileStore.setBest('vanilla', this.host.bestScore)
+            profileStore.setBest(this.host.machineMenu.bestKey, this.host.bestScore)
           }
           this.host.uiManager?.showScoringBreakdown(this.scoringBreakdown.getSnapshot(), {
             finalScore: this.host.score,
@@ -219,7 +222,7 @@ export class GameLifecycle {
     const isReplaying = this.host.replayRunner?.isPlaying() ?? false
     const replayPayload = isReplaying ? this.host.replayRunner?.getPayload() ?? null : null
     // The rules this run plays under (#556): the tape's on a replay, the machine's on a live run.
-    const runRules = await resolveRunRules({ replay: replayPayload, machineRules: this.host.machine?.rules ?? null })
+    const runRules = await resolveRunRules({ replay: replayPayload, machine: this.host.machine ?? null })
     if (this.host.signal.aborted) return
     if (!runRules.ok) this.host.replayRunner?.reject('rules-mismatch', runRules.reason)
     const { rules, hash: rulesHash } = runRules.ok ? runRules : { rules: vanillaRunRules(), hash: VANILLA_RULES_HASH }
@@ -228,6 +231,7 @@ export class GameLifecycle {
       replay: replayPayload ? { seed: replayPayload.seed, machine: replayPayload.machine, cascade: replayPayload.cascade ?? null } : null,
       challengeSeed: isReplaying ? null : getChallengeSystem().getActiveChallenge()?.seed ?? null,
       campaign: this.host.campaignStartSelected,
+      playfield: rules.playfield !== undefined,
     }
     const machine = resolveRunStart(runStart)
 
@@ -242,7 +246,9 @@ export class GameLifecycle {
     // After the session RNG: the weekly machine draws its layout through
     // getLayoutRng, and the table must be rebuilt before the first recorded
     // step so the frame-0 fingerprint (static hash, pin occupancy) includes it.
-    this.host.applyDailyCascadeOnStart(machine)
+    // A live run reads the machine's own copy of its playfield: the same table, with its colours.
+    const playfield = rules.playfield ? (isReplaying ? rules.playfield : this.host.machine?.playfield ?? null) : null
+    this.host.applyDailyCascadeOnStart(machine, playfield)
 
     if (!isReplaying && this.host.replayRecorder) {
       this.host.replayRecorder.start({

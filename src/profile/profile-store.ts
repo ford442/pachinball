@@ -62,7 +62,7 @@ const MetaSchema = v.object({ updatedAt: v.pipe(v.number(), v.finite()) })
 /** Before per-machine bests, the one best score was a bare number under this key. */
 const LEGACY_BEST_KEY = 'pachinball.best'
 /** The built-in table's id in `bests`. */
-const VANILLA_MACHINE_ID = 'vanilla'
+export const VANILLA_MACHINE_ID = 'vanilla'
 
 export interface ProfileStoreOptions {
   /** The durable copy; default is IndexedDB when the page has it, none otherwise. */

@@ -32,12 +32,17 @@
               "wide"
             ],
             "type": "string"
+          },
+          "poster": {
+            "type": "string",
+            "pattern": "^(?:[a-z0-9][a-z0-9_-]*\\/){0,3}[a-z0-9][a-z0-9._-]*\\.(?:png|webp|jpg)$"
           }
         },
         "required": [
           "id",
           "name",
-          "cabinet"
+          "cabinet",
+          "poster"
         ],
         "additionalProperties": false
       },

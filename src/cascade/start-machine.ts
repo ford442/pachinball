@@ -8,6 +8,8 @@
  *     spectator's weekly mode.
  *   - The Weekly start mode plays this ISO week's machine.
  *   - Daily Cascade and Free Play keep their pin-lattice layouts.
+ *   - A machine with its own playfield (#658) plays that table and no other: it
+ *     is part of the run's rules, so no seeded layout may replace it.
  *   - A vanilla start that arrives with a `?seed=` / `?challenge=` link plays
  *     the weekly machine for that seed — the seed picks the table, not only the
  *     RNG — unless the campaign is the start mode.
@@ -31,10 +33,13 @@ export interface StartMachineInput {
   challengeSeed: number | null
   /** The campaign rides on the vanilla table; a share link does not mutate it. */
   campaign: boolean
+  /** The run's rules carry a playfield (the machine's, or the replayed tape's). */
+  playfield?: boolean
 }
 
 export function resolveStartMachine(input: StartMachineInput): StartMachine {
   const { mode, replay } = input
+  if (input.playfield) return { kind: 'vanilla' }
   if (replay) {
     if (replay.machine === 'weekly') return { kind: 'weekly', seed: replay.seed >>> 0 }
     return mode === 'daily' || mode === 'free' ? { kind: 'cascade' } : { kind: 'vanilla' }

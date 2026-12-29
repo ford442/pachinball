@@ -12,6 +12,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import * as arcade from '../arcade/arcade-api'
 import type { ArcadeChallenge } from '../arcade/arcade-api'
 import { getDailyCascadeState } from '../cascade/daily-cascade-state'
+import { withPageMachine } from '../machine/machine-link'
 import { getChallengeSystem, type ChallengeConfig } from './challenge-system'
 import { GhostRace, type GhostLane } from './ghost-race'
 import type { FinishedRun, HUDHost } from '../game/game-hud'
@@ -137,7 +138,7 @@ export async function createRunChallenge(run: {
     replayId: run.replayId,
     cascadeSeed: run.cascadeSeed,
   })
-  return `${location.origin}${location.pathname}?challenge=${id}`
+  return withPageMachine(`${location.origin}${location.pathname}?challenge=${id}`, location)
 }
 
 /**

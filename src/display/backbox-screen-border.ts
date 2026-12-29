@@ -29,6 +29,8 @@ export interface BackboxScreenBorderOptions {
   qualityTier: QualityTier
   /** Read every frame, so toggling photosensitive mode or reduced motion applies at once. */
   getAccessibility: () => ScreenBorderAccessibility
+  /** The machine's `backbox.border`, `#rrggbb`: the strip's idle colour. */
+  accent?: string
 }
 
 /** Strip thickness and depth, in backbox-local units. */
@@ -50,7 +52,7 @@ export class BackboxScreenBorder {
     private readonly options: BackboxScreenBorderOptions,
   ) {
     this.enabled = options.qualityTier !== QualityTier.LOW
-    this.model = new ScreenBorderModel(options.getAccessibility)
+    this.model = new ScreenBorderModel(options.getAccessibility, options.accent)
   }
 
   /** Whether the strip is built and lit (false on LOW, before the backbox exists, after dispose). */

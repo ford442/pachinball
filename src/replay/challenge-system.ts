@@ -4,6 +4,7 @@
 
 import { randomU32Seed } from '../core/seeded-rng'
 import { DEFAULT_TABLE_MAP_ID } from '../config/table-maps'
+import { withPageMachine } from '../machine/machine-link'
 
 export interface ChallengeConfig {
   id?: string
@@ -98,7 +99,8 @@ export class ChallengeSystem {
     const baseUrl = (typeof window !== 'undefined' && window.location)
       ? `${window.location.origin}${window.location.pathname}`
       : 'https://pachinball.example/'
-    return `${baseUrl}?challenge=${seed}:${targetScore}&map=${encodeURIComponent(mapId)}`
+    const url = `${baseUrl}?challenge=${seed}:${targetScore}&map=${encodeURIComponent(mapId)}`
+    return typeof window !== 'undefined' && window.location ? withPageMachine(url, window.location) : url
   }
 
   /**

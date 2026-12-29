@@ -79,8 +79,10 @@ sends those tapes to Chromium; `verify:replay:node` reports them as skipped.
 | The backbox leaving IDLE | the slot machine (RNG, `slot:win` points) runs inside `DisplaySystem` | move `SlotMachine`'s spin plan out of the display |
 | A jackpot | the phase clock is owned by `EffectsSystem` | own the `JackpotPhaseClock` in the sim |
 
-The golden tapes today: vanilla-rally, free-cascade and multiball replay in Node; the three adventure
-tapes and magspin-capture are Chromium-only. The run's scoring is its rules program (#556,
+The golden tapes today: vanilla-rally, free-cascade, multiball and playfield-machine replay in Node; the
+three adventure tapes and magspin-capture are Chromium-only. The vanilla table arms every feeder, so a
+plain vanilla run is one of the unsupported ones; a machine's playfield can omit the nano loom and the
+prism core (docs/MACHINES.md). The run's scoring is its rules program (#556,
 docs/RULES.md): `HeadlessHost.playReplay` resolves the tape's rules with the game's own
 `resolveRunRules`, and a tape whose rules do not hash to its `rulesHash` comes back
 `{ ok: false, code: 'rejected', outcome: 'rules-mismatch' }`.
