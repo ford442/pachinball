@@ -335,11 +335,10 @@ test.describe('Scene Frame Graph on WebGPU (opt-in)', () => {
         expect(r.error, r.error ?? '').toBeNull()
         expect(r.graph?.backend).toBe('webgpu')
         const probe = await page.evaluate(() => (window as ProbeWindow).bootstrapGpuProbe)
-        // The tier the old pipeline would have picked on this adapter picks the nodes: below 17 uniform
-        // buffers per stage the image-processing node is left out of the graph, not toggled off.
-        const strict = (probe?.maxUniformBuffersPerShaderStage ?? 0) < 17
-        expect(probe?.postProcessTier).toBe(strict ? 'bloom-only' : 'full')
-        expect(r.graph?.nodes).toEqual(strict ? ['scene:render', 'scene:bloom'] : FULL_NODES)
+        // Whatever the adapter's uniform-buffer limit (12 on SwiftShader), WebGPU gets what WebGL2 gets
+        // (tests/webgpu-uniform-buffers.spec.ts measures that it fits).
+        expect(probe?.postProcessTier).toBe('full')
+        expect(r.graph?.nodes).toEqual(FULL_NODES)
         expect(r.graph!.executedFrames).toBeGreaterThan(0)
         // WebGPU render targets support 4x MSAA; the packed HDR format where the device can render it.
         expect(r.graph?.samples).toBe(4)

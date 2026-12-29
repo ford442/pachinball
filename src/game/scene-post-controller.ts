@@ -24,7 +24,8 @@ import type { BloomImageProcessingSurface, BloomPipelineController } from '../ef
  * The defaults are `ImageProcessingConfiguration`'s own (no tone mapping, contrast and exposure 1,
  * vignette off at weight 1.5): the look the game has always shipped. `DefaultRenderingPipeline`'s
  * setup meant to apply an ACES grade, but ran it before the pipeline had built its image-processing
- * stage, so none of it ever took effect (docs/FRAME_GRAPH.md, "The cabinet grade").
+ * stage, so none of it ever took effect (docs/FRAME_GRAPH.md, "The cabinet grade"). `?tonemap=`
+ * turns a tone-mapping operator on for review.
  */
 export class ScenePostImageProcessing implements BloomImageProcessingSurface {
   /** Bumped on every effective change. */
@@ -81,6 +82,23 @@ export class ScenePostImageProcessing implements BloomImageProcessingSurface {
   }
 }
 
+/**
+ * `?tonemap=aces|neutral|off`: the tone-mapping operator of the image-processing node, as Babylon's
+ * `ImageProcessingConfiguration.TONEMAPPING_*` value (inlined: this entry-chunk module imports no
+ * Babylon runtime code but `Color4`). Null is off, the default until a look is picked. Only the
+ * scene graph's image-processing node applies it, so it does nothing without that node.
+ */
+export function parseToneMapping(search: string): number | null {
+  switch (new URLSearchParams(search).get('tonemap')) {
+    case 'aces':
+      return 1 // TONEMAPPING_ACES
+    case 'neutral':
+      return 2 // TONEMAPPING_KHR_PBR_NEUTRAL
+    default:
+      return null
+  }
+}
+
 /** The graph, as the controller sees it. */
 export interface ScenePostOwner {
   /** A knob that is part of a built node changed (the bloom scale): build the graph again. */
@@ -111,7 +129,7 @@ export class ScenePostController implements BloomPipelineController {
     this.owner?.requestRebuild()
   }
 
-  /** The knobs of the image-processing node; null when the plan left that node out (strict adapter, bloom-only). */
+  /** The knobs of the image-processing node; null when the plan left that node out (`bloom-only` and below). */
   get imageProcessing(): ScenePostImageProcessing | null {
     return this.hasImageProcessing ? this._imageProcessing : null
   }

@@ -140,9 +140,9 @@ exists before the graph chunk loads.
 | `ssr` | `FrameGraphSSRRenderingPipelineTask` | same |
 | `motionBlur` | `FrameGraphMotionBlurTask` | same |
 | `bloom` | `FrameGraphBloomTask` | any tier but `none`; not reduced motion; effect intensity > 0 |
-| `imageProcessing` | `FrameGraphImageProcessingTask` | tier `full` only. **Left out, not toggled off**, on a strict adapter |
-| `sharpen` | `FrameGraphSharpenTask` | tier `full`, not reduced motion, not LOW |
-| `fxaa` | `FrameGraphFXAATask` | tier `full`, and the scene target is **not** multisampled (LOW, or no MSAA) |
+| `imageProcessing` | `FrameGraphImageProcessingTask` | tier `full` or `conservative`. Below that it is **left out, not toggled off** |
+| `sharpen` | `FrameGraphSharpenTask` | tier `full` or `conservative`, not reduced motion, not LOW |
+| `fxaa` | `FrameGraphFXAATask` | tier `full` or `conservative`, and the scene target is **not** multisampled (LOW, or no MSAA) |
 
 `?nopp=1` and tier `none` have no node at all: no graph exists and the camera renders straight to the canvas.
 The vignette is a setting of the image-processing node (off under reduced motion, flashes included), not a node.
@@ -161,8 +161,10 @@ Photosensitive mode needs nothing here; it still only decides the backbox's CRT 
 - **Anti-aliasing.** The canvas is not multisampled any more (`antialias: false`, `?antialias=1` restores it):
   the camera never renders to it while a graph exists. MEDIUM and HIGH render the scene target with
   `SCENE_MSAA_SAMPLES` (4) and have **no** FXAA node; LOW (and a context without MSAA) has FXAA and 1 sample.
-  The sample count is a setting of the one scene target (`plan.msaaSamples`), changed in place at the swap, so
-  the render-pass id survives a tier change. Babylon's post-process tasks force their own outputs to 1 sample,
+  The sample count is a setting of the one scene target (`plan.msaaSamples`); changing it reallocates that
+  target at the swap (`renderTargetOptions.samples` + `resize`), so the render-pass id survives a tier change.
+  Assigning `target.samples` in place is not enough on WebGPU: the depth texture kept its old format, and every
+  frame after HIGH or MEDIUM → LOW failed validation. Babylon's post-process tasks force their own outputs to 1 sample,
   so MSAA stops at the scene target. TAA is a later option once motion vectors exist.
 - **SSAO.** Half resolution (`SSAO_RATIO` 0.5, blurred at full size) and `SSAO_SAMPLES` 16 on desktop / 8 on
   mobile (was 32 at full resolution).
@@ -196,8 +198,8 @@ the canvas. A canvas size must hold for `RESIZE_SETTLE_FRAMES` frames before a r
 target renders with that target's render-pass id, and a material compiles one variant per pass id. The
 first version made a target per generation: every rebuild then gave the camera a pass its materials had
 never compiled for, the frozen active-mesh list never asked for them, and the scene went black and stayed
-black (the node list, the frame counter and the logs all looked healthy). Now a resize builds the next
-generation against a same-size staging texture and resizes the one target at the swap, re-pointing the
+black (the node list, the frame counter and the logs all looked healthy). Now a new size or sample count builds
+the next generation against a matching staging texture and reallocates the one target at the swap, re-pointing the
 graph's imported handle; and the first frame with a render pass id the camera has not used yet thaws
 `StaticSceneGate` (`onRenderPassChanged`). `tests/scene-frame-graph.spec.ts` asserts the render-pass id is
 unchanged across rebuilds **and reads pixels**: a graph that builds and reports the right nodes proves nothing
@@ -211,6 +213,8 @@ attachments because it also carried the PBR sub-surface buffers; the graph's geo
 prepass or legacy G-buffer is ever enabled (`render-hygiene.spec.ts` asserts that). The nodes run on linear HDR
 colour before bloom and image processing (they used to run after tone mapping). Tuning is the old values;
 SSR's automatic thickness needs a second, reverse-culled geometry pass, so SSR uses its fixed `thickness`.
+It draws opaque meshes only (`renderTransparentMeshes`, `renderParticles` and `renderSprites` are off): view
+depth is `r32float`, which WebGPU cannot blend into, so a single transparent draw invalidated every HIGH frame.
 The geometry pass compiles a variant of every material, so a HIGH generation can take minutes on a software
 rasteriser (`HEAVY_READY_TIMEOUT_MS`); the running generation draws meanwhile.
 
@@ -241,6 +245,25 @@ ip.vignetteWeight = 0.4; ip.colorCurvesEnabled = true  // plus colorCurves hue 5
 
 Expect the cabinet to look darker and more contrasty: the emissive palette was tuned by eye against the ungraded look.
 
+**Tone mapping is available behind a review flag:** `?tonemap=aces` or `?tonemap=neutral` (Khronos PBR Neutral);
+anything else, `off` included, is the shipped look. The flag turns on tone mapping alone (not the contrast,
+vignette or colour curves above) in the image-processing node, so it needs that node (tier `full` or
+`conservative`) and it applies to the backbox as well as the table. The default stays off until the owner picks.
+
+### Uniform buffers per pass
+
+WebGPU limits uniform buffers per shader stage; 12 is the spec default and what a D3D12 adapter reports. Measured
+on a device clamped to 12 (`tests/webgpu-uniform-buffers.spec.ts`), no node needs a tier of its own:
+
+| Pipelines | Uniform buffers, vertex / fragment |
+|---|---|
+| every full-screen pass: bloom (extract, blurs, merge), image processing, sharpen, FXAA, SSAO, SSR, motion blur | 2 / 2 |
+| the geometry pass of the HIGH-only nodes (it draws with each material's own light set) | up to 12 / 12 |
+| lit scene materials (Babylon sizes each material's light count to the limit) | 12 / 12 |
+
+So the geometry pass is at the limit, not over it, and has no gate of its own: should it ever overflow, the first
+step down (`conservative`) removes it.
+
 ### Debugging
 
 `game.renderer.getSceneGraphInfo()` returns the plan (nodes, and every node left out with its reason), whether a
@@ -251,8 +274,8 @@ count. `window.bootstrapGpuProbe.postProcessTier` is unchanged.
 
 | Limit / failure | Handled by | In the graph |
 |---|---|---|
-| `maxUniformBuffersPerShaderStage` < 17 (12 on many Windows adapters) | `webgpu-post-process-profile.ts` picks `full` / `bloom-only` / `none` (unchanged cut-off, so the same adapters get the same tier) | `planSceneGraph` leaves the image-processing node (and FXAA, sharpen, the HIGH-only nodes) **out** below `full`; the `bloom-only` graph is `scene:render → scene:bloom`. Nothing toggles flags on a monolithic pipeline |
-| Runtime WebGPU validation error (uniform-buffer overflow) | `isUniformBufferLimitError` → `downgradePostProcessTier` → `none` | The manager re-plans at the lower tier (`none` has no node: the graph is disposed and the camera renders to the canvas). Recorded by the same `recordPostProcessTierDegrade('postprocess-tier-runtime', …)`, with the same `[Bootstrap][gpu-degrade]` marker |
+| `maxUniformBuffersPerShaderStage` (12 on many adapters) | Nothing up front: every adapter boots at tier `full` | Every node fits (table above). The adapter's limit decides how many lights a lit material binds (Babylon), not which nodes exist |
+| Runtime WebGPU validation error (uniform-buffer overflow) | `isUniformBufferLimitError` (then `isInvalidPipelineError` while it persists) → `downgradePostProcessTier`, **one level at a time**: `full` → `conservative` (no SSAO / SSR / motion blur / geometry pass) → `bloom-only` (no image processing, sharpen, FXAA) → `none` | The manager re-plans at the lower tier and ignores further errors until the new graph has rendered `OVERFLOW_SETTLE_FRAMES` frames. A level that removes no node is passed straight through. `none` has no node: the graph is disposed and the camera renders to the canvas. Each level is one `postprocess-tier-runtime` entry, with the same `[Bootstrap][gpu-degrade]` marker |
 | The graph fails to build (chunk fetch, shader, device) | `PostProcessManager.onGraphFailed` | Treated as tier `none`, recorded as `postprocess-tier-runtime` with the error as the reason, `game.postProcessDegraded = true`. A *rebuild* that fails keeps the running generation |
 | WebGPU device creation | `create-engine.ts`: `core` + max limits → `compatibility` → WebGL2 (`ENGINE_BOOTSTRAP.md`) | Unchanged. Both graphs build on all three (spike above; `WEBGPU_CI=1` runs the scene graph spec on `core` and `compatibility`) |
 | Optional WebGPU features (`float32-filterable`, `timestamp-query`, …) | `requiredFeatures: []`; checked at the point of use | A node that wants one checks `adapter.features` when the graph is built and falls back. **Never** add it to `requiredFeatures` (no node needs one today) |
@@ -317,7 +340,12 @@ precached chunk name that is new is `frame-graph-runtime`. Shader chunks for fea
    **and** that the presented frame is not black.
 
 On a SwiftShader WebGPU adapter (`maxUniformBuffersPerShaderStage = 12`), both `core` and `compatibility` boot at
-tier `bloom-only` with the graph `scene:render → scene:bloom`, exactly the tier the old pipeline picked there.
+tier `full` with the same nodes as WebGL2. (Until the pre-emptive cut-off was removed they booted `bloom-only`: the
+cut-off, 17, had been estimated on the `DefaultRenderingPipeline` this graph replaced.)
+
+Because WebGPU now has the image-processing node, its materials output linear HDR into bloom as WebGL2's always
+have (below the node, each material clamped its own output to 1 first), so bright parts of the table bloom more
+on WebGPU than they did.
 
 Known and not ours: on WebGPU `compatibility`, Babylon 9.30 never sets `textureBindingViewDimension`, so
 every cube texture (the IBL environment) fails validation in `CreateBindGroup` (20 console warnings, then

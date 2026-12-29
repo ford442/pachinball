@@ -37,15 +37,16 @@ the next reader of `setMaximumLimits: true` doesn't re-file it.
 1. **`requiredLimits` are validation bounds, not allocations.** Requesting the adapter's advertised
    maximum reserves no memory and costs no performance — it raises the ceiling before a validation
    error fires. Clamping buys nothing at runtime.
-2. **It targets the wrong limit.** The limit that actually breaks this project is
-   `maxUniformBuffersPerShaderStage` (spec minimum 12 vs. `DefaultRenderingPipeline`'s estimated 17
-   — see [`webgpu-post-process-profile.ts`](../src/game/webgpu-post-process-profile.ts)). The
-   attachment/storage/texture-dimension limits usually named in the proposal are a different family
-   and were never the failure mode.
+2. **It targets the wrong limit.** The per-stage limit this project lives closest to is
+   `maxUniformBuffersPerShaderStage` (12 is both the spec default and what a D3D12 adapter reports),
+   and the lit scene materials fill it: Babylon sizes each material's light count to it. The
+   post-process nodes bind 2. The attachment/storage/texture-dimension limits usually named in the
+   proposal are a different family and were never the failure mode.
 3. **Clamping cannot fix that failure mode anyway.** You cannot raise an adapter's per-stage
-   uniform-buffer cap by asking for less. The only fix is to not build the pass, which
-   `resolveWebGPUPostProcessProfile()` / `bloomPipelineTogglesForTier()` already do, with a runtime
-   downgrade via `isUniformBufferLimitError()` + `downgradePostProcessTier()`.
+   uniform-buffer cap by asking for less. The only fix is to not build the pass, which the runtime
+   downgrade does, one tier at a time, when validation reports an overflow
+   (`isUniformBufferLimitError()` + `downgradePostProcessTier()`). Nothing is left out up front:
+   `tests/webgpu-uniform-buffers.spec.ts` measures what every pipeline binds on a 12-buffer device.
 4. **It would make `resolveEngineOptions()` async.** That function is synchronous
    ([`engine-options.ts`](../src/engine/engine-options.ts)); awaiting `requestAdapter()` inside it
    would contaminate every caller's init chain.
@@ -154,9 +155,9 @@ than `undefined`:
 
 ```js
 window.bootstrapGpuDegrades
-// [{ path: 'postprocess-tier-boot',
+// [{ path: 'postprocess-tier-runtime',
 //    featureLevel: 'core',
-//    detail: 'tier bloom-only: adapter maxUniformBuffersPerShaderStage=12 < … (17) — bloom-only graph, no image-processing node',
+//    detail: 'full → conservative: runtime validation: The number of uniform buffers (13) … exceeds the maximum per-stage limit (12).',
 //    timestamp: 1757… }]
 ```
 
@@ -164,8 +165,7 @@ window.bootstrapGpuDegrades
 |--------|-----------|---------|
 | `webgpu-featurelevel` | `createWebGPUEngineWithFallback()` | WebGPU booted at a lower feature level than requested |
 | `webgl2-fallback` | `createEngine()` | WebGPU failed at every level; the engine is WebGL2 |
-| `postprocess-tier-boot` | `PostProcessManager.setup()` | The adapter's uniform-buffer cap forced a reduced tier at startup |
-| `postprocess-tier-runtime` | the `uncapturederror` guard, or `PostProcessManager.onGraphFailed()` | A WebGPU validation error forced a further downgrade mid-play, or the scene graph could not be built (tier `none`) |
+| `postprocess-tier-runtime` | the `uncapturederror` guard, or `PostProcessManager.onGraphFailed()` | A WebGPU validation error forced a downgrade (one entry per tier stepped), or the scene graph could not be built (tier `none`) |
 | `context-lost` / `context-restored` | `attachGpuContextLogging()` | Runtime device loss and recovery |
 
 `featureLevel` is `'core' | 'compatibility' | 'webgl2' | null`. Compatibility is not theoretical —
@@ -188,12 +188,12 @@ this player actually on — is `window.bootstrapGpuProbe`, a single snapshot rat
 ```js
 window.bootstrapGpuProbe
 // { backend: 'webgpu', featureLevel: 'core',
-//   maxUniformBuffersPerShaderStage: 12, postProcessTier: 'bloom-only' }
+//   maxUniformBuffersPerShaderStage: 12, postProcessTier: 'full' }
 ```
 
 It is filled in two steps because the two halves are known at different times by different layers:
 `createEngine()` records `backend` and `featureLevel`, and `PostProcessManager.setup()` records
-`postProcessTier` and the adapter cap it was derived from. Until the pipeline is built the tier is
+`postProcessTier` and the device's uniform-buffer cap. Until the pipeline is built the tier is
 `null`, so anything polling for it (Playwright) must wait for the field, not just the object. Unlike
 the ring buffer the probe records the *undegraded* path too: `postProcessTier: 'full'` is an answer.
 
@@ -283,17 +283,24 @@ The debug HUD's **Frame** panel shows the same, with the frame scheduler's per-p
 ## Post-process degradation tiers
 
 The tier decides which nodes the scene post-process Frame Graph has (`planSceneGraph()`; see
-[`FRAME_GRAPH.md`](FRAME_GRAPH.md), "Slice B"). A node that is not in the plan is never built.
+[`FRAME_GRAPH.md`](FRAME_GRAPH.md), "Slice B"). A node that is not in the plan is never built. Every backend and
+adapter **boots at `full`**; only a failure lowers it, one level at a time.
 
-1. **Full** — `scene:render → [ssao → ssr → motionBlur →] bloom → imageProcessing → sharpen → fxaa`. The bracketed
-   HIGH-only nodes also need a context that can afford their geometry pass (not a software rasteriser, enough
-   draw buffers); without it `game.postProcessDegraded === true` and the rest stays.
-2. **Bloom-only** — `scene:render → bloom`. On WebGPU adapters capped at 12 uniform buffers per stage the game
-   proactively uses this tier: the image-processing node (and FXAA, sharpen, vignette, colour curves) is **left out
-   of the graph**, not toggled off on a pipeline whose pass binds its full layout regardless.
-   `game.postProcessDegraded === true`; debug HUD shows `pp degraded: true`. A runtime validation error downgrades
-   further to `none`, rebuilding the graph at that tier (no node: the graph is disposed).
-3. **Disabled** — `?nopp=1`, or tier `none`: no graph; the camera renders straight to the canvas.
+| Tier | Graph | Reached when |
+|------|-------|--------------|
+| `full` | `scene:render → [ssao → ssr → motionBlur →] bloom → imageProcessing → sharpen → fxaa` | boot |
+| `conservative` | `scene:render → bloom → imageProcessing → sharpen → fxaa` | first uniform-buffer overflow: the HIGH-only nodes and their geometry pass go |
+| `bloom-only` | `scene:render → bloom` | it persists: the image-processing node and the passes after it go (vignette, flashes, colour curves, sharpen, FXAA) |
+| `none` | no graph; the camera renders straight to the canvas | it still persists, or the graph cannot be built (also `?nopp=1`) |
+
+The bracketed HIGH-only nodes also need a context that can afford their geometry pass (not a software rasteriser,
+enough draw buffers); without it `game.postProcessDegraded === true` and the rest stays. So is it after any step
+down (debug HUD: `pp degraded: true`).
+
+A step is taken by the `uncapturederror` guard in `game-post-process.ts`. One overflow raises several errors, and a
+pipeline that stays broken raises `[Invalid RenderPipeline …]` every frame, so after a step it ignores errors until
+the new graph has rendered `OVERFLOW_SETTLE_FRAMES` frames. A level that would build the same graph (there is no
+HIGH-only node below HIGH) is recorded and passed straight through.
 
 Reduced motion drops bloom, sharpen, the vignette and the HIGH-only nodes. `game.renderer.getSceneGraphInfo()` reports
 the plan, every node left out and why, and the built node list.

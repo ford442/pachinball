@@ -2,11 +2,11 @@
  * Which nodes the scene post-process Frame Graph has (#461 Slice B). Pure, so it unit-tests without
  * Babylon, like `planBackboxGraph()`.
  *
- * The tier decision in `webgpu-post-process-profile.ts` (`full` / `bloom-only` / `none`) is the one
- * input to "which nodes exist". The image-processing node is **left out** on a strict adapter
- * (`maxUniformBuffersPerShaderStage` < 17): `DefaultRenderingPipeline`'s image-processing pass binds
- * its whole uniform layout whatever its toggles say, so toggling flags on a pipeline cannot shrink
- * the bind group. A node that is not in the plan is not built, so it binds nothing.
+ * The tier from `webgpu-post-process-profile.ts` and the player's settings decide which nodes exist.
+ * Every backend starts at tier `full`; the lower tiers are only reached by stepping down after a
+ * WebGPU validation error (`conservative` drops the HIGH-only passes, `bloom-only` also drops image
+ * processing and everything after it). A node that is not in the plan is not built, so it binds
+ * nothing.
  *
  *   [ssao] ─▶ [ssr] ─▶ [motionBlur] ─▶ [bloom] ─▶ [imageProcessing] ─▶ [sharpen] ─▶ [fxaa] ─▶ canvas
  *
@@ -48,7 +48,7 @@ export const HEAVY_POST_MIN_DRAW_BUFFERS = 4
 type SceneNodeOmitReason =
   /** `?nopp=1`. */
   | 'nopp'
-  /** The WebGPU tier is below what the node needs (adapter cap, or a runtime validation error). */
+  /** The WebGPU tier is below what the node needs (stepped down after a validation error). */
   | 'tier'
   | 'reduced-motion'
   /** Accessibility effect intensity is 0. */
@@ -119,8 +119,9 @@ export function planSceneGraph(flags: SceneGraphFlags): SceneGraphPlan {
     return { tier, nodes, omitted, vignette: false, msaaSamples: 1, ssaoSamples: 0 }
   }
 
-  // Only the full tier has the image-processing node; every other tier is bloom and nothing else.
-  const full = tier === 'full'
+  const heavy = tier === 'full'
+  // The image-processing node and the passes that follow it; `bloom-only` is bloom and nothing else.
+  const grade = tier === 'full' || tier === 'conservative'
   const msaaSamples =
     quality !== QualityTier.LOW && flags.maxMsaaSamples >= SCENE_MSAA_SAMPLES ? SCENE_MSAA_SAMPLES : 1
 
@@ -129,7 +130,7 @@ export function planSceneGraph(flags: SceneGraphFlags): SceneGraphPlan {
       case 'ssao':
       case 'ssr':
       case 'motionBlur':
-        if (!full) skip(node, 'tier')
+        if (!heavy) skip(node, 'tier')
         else if (quality !== QualityTier.HIGH) skip(node, 'quality-tier')
         else if (reducedMotion) skip(node, 'reduced-motion')
         else if (!flags.heavyAvailable) skip(node, 'heavy-unavailable')
@@ -141,16 +142,16 @@ export function planSceneGraph(flags: SceneGraphFlags): SceneGraphPlan {
         else nodes.push(node)
         break
       case 'imageProcessing':
-        if (full) nodes.push(node)
+        if (grade) nodes.push(node)
         else skip(node, 'tier')
         break
       case 'fxaa':
-        if (!full) skip(node, 'tier')
+        if (!grade) skip(node, 'tier')
         else if (msaaSamples > 1) skip(node, 'msaa')
         else nodes.push(node)
         break
       case 'sharpen':
-        if (!full) skip(node, 'tier')
+        if (!grade) skip(node, 'tier')
         else if (reducedMotion) skip(node, 'reduced-motion')
         else if (quality === QualityTier.LOW) skip(node, 'quality-tier')
         else nodes.push(node)

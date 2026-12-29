@@ -32,7 +32,7 @@ Safe-area insets and `touch-action: manipulation` are applied for lower touch la
 ### Mobile performance (#300)
 
 - Mobile UA: hardware scaling **2** (half resolution) + quality tier capped at **MEDIUM** (LOW when `deviceMemory ≤ 4` or Save-Data).
-- **SSAO / DoF / SSR / motion blur** run only on **HIGH** (desktop). Mid-tier phones stay bloom-only.
+- **SSAO / SSR / motion blur** run only on **HIGH** (desktop). Mid-tier phones get bloom, image processing and sharpen.
 - If average frame time stays **>22ms for 2 seconds**, quality auto-drops one step once per session (HUD toast).
 - **Reduced motion** still disables heavy PP, shake, and strobe — it wins over tier.
 - **Haptics**: Pause menu toggle; uses `navigator.vibrate` when available (silent no-op on iOS Safari). Fullscreen is requested on Start when the Fullscreen API exists (often unavailable on iOS).

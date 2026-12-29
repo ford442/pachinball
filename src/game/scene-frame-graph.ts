@@ -25,8 +25,8 @@
  * generation. A camera that renders into a target renders with that target's render-pass id, and a
  * material compiles one variant per pass id: a new target per rebuild recompiles the whole scene,
  * and a scene whose active-mesh list is frozen (`frozen-active-meshes.ts`) never asks for the new
- * variants, so it stays black. A resize builds the next generation against a same-size staging
- * texture and resizes the one target at the moment of the swap.
+ * variants, so it stays black. A resize (or a new MSAA sample count) builds the next generation
+ * against a staging texture and reallocates the one target at the moment of the swap.
  *
  * Knobs come from `ScenePostController` (which `EffectsSystem` writes to); only what changed since
  * the last frame is pushed to the nodes.
@@ -141,7 +141,7 @@ interface Generation {
   format: HdrFormat
   /** The handle of the imported scene colour; re-pointed at the real target when a staging one was used. */
   sceneHandle: FrameGraphTextureHandle
-  /** A same-size stand-in the graph was built against, while the real target has the old size. */
+  /** A stand-in the graph was built against, while the real target has the old size or sample count. */
   staging: RenderTargetWrapper | null
   graph: FrameGraph
   bloom: FrameGraphBloomTask | null
@@ -478,7 +478,7 @@ export class SceneFrameGraph implements ScenePostOwner {
     this.syncMaterialsByPostProcess(gen.imageProcessing !== null)
     if (gen.staging) {
       try {
-        this.adoptSize(gen)
+        this.adoptTarget(gen)
       } catch (err) {
         // The target may already be resized, so the running generation can no longer read it.
         this.disposeGeneration(gen)
@@ -487,10 +487,6 @@ export class SceneFrameGraph implements ScenePostOwner {
         throw err
       }
     }
-    // MSAA follows the tier (none on LOW). Same target object, so the same render-pass id; only its
-    // multisample buffer is recreated, and the resolved texture the graph reads stays put.
-    const target = this.target
-    if (target && target.samples !== request.plan.msaaSamples) target.samples = request.plan.msaaSamples
     this.failedSize = null
     this.current = gen
     this.generations++
@@ -500,14 +496,21 @@ export class SceneFrameGraph implements ScenePostOwner {
   }
 
   /**
-   * A generation built at a new size was compiled against a staging texture. Resize the one scene
-   * colour target (same object, so the same render-pass id) and point the graph at it. This runs
-   * between frames, in the same task as the swap, so no frame sees either graph half-way.
+   * A generation that needs a new size or sample count was compiled against a staging texture.
+   * Reallocate the one scene colour target (same object, so the same render-pass id) and point the
+   * graph at it. This runs between frames, in the same task as the swap, so no frame sees either
+   * graph half-way.
+   *
+   * MSAA follows the quality tier (none on LOW), and it must be applied by reallocating, not by
+   * setting `samples`: on WebGPU, Babylon 9.40 creates a multisampled target's depth texture as
+   * `r32float` (its resolve target) and an in-place sample-count change keeps that texture, after
+   * which every frame fails validation and nothing is drawn.
    */
-  private adoptSize(gen: Generation): void {
+  private adoptTarget(gen: Generation): void {
     const target = this.target
     const staging = gen.staging
     if (!target || !staging) return
+    target.renderTargetOptions.samples = gen.plan.msaaSamples
     target.resize({ width: gen.width, height: gen.height })
     const internal = target.getInternalTexture()
     if (!internal) throw new Error('[SceneFrameGraph] Scene colour texture was not recreated')
@@ -541,9 +544,12 @@ export class SceneFrameGraph implements ScenePostOwner {
       this.targetFormat = format
     }
     const target = this.target
-    const sizeChanged = target.getRenderWidth() !== request.width || target.getRenderHeight() !== request.height
-    // The target keeps its size until the swap; this generation is compiled against a stand-in.
-    const staging = sizeChanged
+    const stale =
+      target.getRenderWidth() !== request.width ||
+      target.getRenderHeight() !== request.height ||
+      target.samples !== samples
+    // The target is left alone until the swap; this generation is compiled against a stand-in.
+    const staging = stale
       ? engine.createRenderTargetTexture(
           { width: request.width, height: request.height },
           {
@@ -676,6 +682,14 @@ export class SceneFrameGraph implements ScenePostOwner {
     const config = this.scene.imageProcessingConfiguration
     if (config.applyByPostProcess === byPostProcess) return
     this.options.onMaterialsInvalidated?.()
+    // Materials grade their own output again: with the neutral settings, not whatever the node was
+    // last given (a flash's exposure or vignette, or `?tonemap=`), which nothing would now restore.
+    if (!byPostProcess) {
+      config.exposure = 1
+      config.contrast = 1
+      config.toneMappingEnabled = false
+      config.vignetteEnabled = false
+    }
     config.applyByPostProcess = byPostProcess
   }
 }

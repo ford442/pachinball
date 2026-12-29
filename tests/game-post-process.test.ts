@@ -1,14 +1,14 @@
 /**
  * PostProcessManager owns the scene post-process graph's plan (#461 Slice B): it resolves the tier,
- * plans the nodes, builds the graph lazily, re-plans on quality / accessibility, and degrades (with
- * the same telemetry as before) when WebGPU reports a uniform-buffer overflow or the graph cannot be
- * built. The graph itself is faked here (frame-graph-runtime is the lazy chunk); what the real one
+ * plans the nodes, builds the graph lazily, re-plans on quality / accessibility, and degrades one
+ * tier at a time when WebGPU reports a uniform-buffer overflow (all the way when the graph cannot be
+ * built). The graph itself is faked here (frame-graph-runtime is the lazy chunk); what the real one
  * does to pixels is asserted in tests/scene-frame-graph.spec.ts.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { QualityTier } from '../src/game-elements/visual-language'
-import { PostProcessManager } from '../src/game/game-post-process'
+import { OVERFLOW_SETTLE_FRAMES, PostProcessManager } from '../src/game/game-post-process'
 import type { SceneGraphPlan } from '../src/game/scene-graph-plan'
 import { ScenePostController } from '../src/game/scene-post-controller'
 import {
@@ -116,6 +116,30 @@ async function settle(manager: PostProcessManager): Promise<void> {
   })
 }
 
+const OVERFLOW =
+  'The number of uniform buffers (13) in the Fragment stage exceeds the maximum per-stage limit (12).'
+const INVALID_PIPELINE = '[Invalid RenderPipeline "scene"] is invalid due to a previous error.'
+
+type FakeHost = ReturnType<typeof makeHost>
+
+function report(fake: FakeHost, message: string): void {
+  fake.device.listeners[0]?.({ error: { message } })
+}
+
+/** Render `count` frames: run what the manager registered on `onBeforeRenderObservable`. */
+function frames(fake: FakeHost, count: number): void {
+  for (let i = 0; i < count; i++) {
+    for (const [tick] of fake.host.scene.onBeforeRenderObservable.add.mock.calls) (tick as () => void)()
+  }
+}
+
+/** The ring buffer's runtime entries, as `from → to`. */
+function steps(): string[] {
+  return getGpuDegrades()
+    .filter((d) => d.path === 'postprocess-tier-runtime')
+    .map((d) => d.detail!.split(':')[0]!)
+}
+
 function setQuery(search: string): void {
   ;(globalThis as { window?: unknown }).window = { location: { search } }
 }
@@ -155,22 +179,36 @@ describe('PostProcessManager', () => {
     expect(host.bloomPipeline!.imageProcessing).not.toBeNull()
   })
 
-  it('on a strict WebGPU adapter the plan has no image-processing node, and the boot degrade is recorded', async () => {
+  it('a 12-buffer WebGPU adapter boots at tier full, with the nodes WebGL2 gets', async () => {
     setActiveGpuFeatureLevel('core')
     const { host, config } = makeHost({ webgpuCap: 12 })
     const manager = new PostProcessManager(host as never)
     manager.setup()
     await settle(manager)
 
-    expect(runtime.created[0]!.plan.nodes).toEqual(['bloom'])
-    expect(runtime.created[0]!.plan.omitted).toContainEqual({ node: 'imageProcessing', reason: 'tier' })
-    expect(host.postProcessDegraded).toBe(true)
-    expect(host.bloomPipeline!.imageProcessing).toBeNull()
-    expect(config.applyByPostProcess).toBe(false)
-    const [entry] = getGpuDegrades()
-    expect(entry).toMatchObject({ path: 'postprocess-tier-boot', featureLevel: 'core' })
-    expect(entry!.detail).toContain('tier bloom-only')
-    expect(getGpuProbe()).toMatchObject({ postProcessTier: 'bloom-only', maxUniformBuffersPerShaderStage: 12 })
+    expect(runtime.created[0]!.plan.nodes).toEqual(['bloom', 'imageProcessing', 'sharpen', 'fxaa'])
+    expect(host.postProcessDegraded).toBe(false)
+    expect(config.applyByPostProcess).toBe(true)
+    expect(getGpuDegrades()).toEqual([])
+    expect(getGpuProbe()).toMatchObject({ postProcessTier: 'full', maxUniformBuffersPerShaderStage: 12 })
+  })
+
+  it('?tonemap= turns the grade\u2019s tone mapping on; without it there is none', async () => {
+    const off = makeHost()
+    const plain = new PostProcessManager(off.host as never)
+    plain.setup()
+    await settle(plain)
+    expect(off.host.bloomPipeline!.imageProcessingState.toneMappingEnabled).toBe(false)
+
+    setQuery('?tonemap=neutral')
+    const on = makeHost()
+    const flagged = new PostProcessManager(on.host as never)
+    flagged.setup()
+    await settle(flagged)
+    expect(on.host.bloomPipeline!.imageProcessingState).toMatchObject({
+      toneMappingEnabled: true,
+      toneMappingType: 2,
+    })
   })
 
   it('?nopp=1 builds nothing: no controller, no graph', async () => {
@@ -185,32 +223,98 @@ describe('PostProcessManager', () => {
     expect(manager.getGraphInfo()).toMatchObject({ plan: null, graph: null })
   })
 
-  it('a uniform-buffer overflow downgrades to none: graph disposed, controller gone, telemetry recorded', async () => {
+  it('a forced overflow steps down one level at a time, each step in the ring buffer', async () => {
     setActiveGpuFeatureLevel('compatibility')
-    const { host, device, config } = makeHost({ webgpuCap: 24 })
+    const fake = makeHost({ webgpuCap: 12 })
+    const { host, config } = fake
     const manager = new PostProcessManager(host as never)
     manager.setup()
     await settle(manager)
-    expect(runtime.created[0]!.plan.nodes).toContain('imageProcessing')
+    manager.applyQualityTier(QualityTier.HIGH)
+    await settle(manager)
+    const graph = runtime.created[0]!.graph
+    expect(graph.plans.at(-1)!.nodes).toContain('ssao')
 
-    expect(device.listeners).toHaveLength(1)
-    device.listeners[0]!({
-      error: { message: 'The number of uniform buffers (17) in the Vertex stage exceeds the maximum per-stage limit (12).' },
-    })
+    // full → conservative: the HIGH-only nodes go, the grade stays.
+    report(fake, OVERFLOW)
+    await settle(manager)
+    expect(graph.plans.at(-1)!.nodes).toEqual(['bloom', 'imageProcessing', 'sharpen', 'fxaa'])
+    expect(host.postProcessDegraded).toBe(true)
+    expect(steps()).toEqual(['full → conservative'])
+    expect(getGpuDegrades()[0]).toMatchObject({ featureLevel: 'compatibility' })
+    expect(getGpuDegrades()[0]!.detail).toContain('runtime validation: The number of uniform buffers (13)')
 
-    expect(runtime.created[0]!.graph.disposed).toBe(true)
+    // conservative → bloom-only: image processing goes.
+    frames(fake, OVERFLOW_SETTLE_FRAMES)
+    report(fake, OVERFLOW)
+    await settle(manager)
+    expect(graph.plans.at(-1)!.nodes).toEqual(['bloom'])
+    expect(host.bloomPipeline!.imageProcessing).toBeNull()
+    expect(steps()).toEqual(['full → conservative', 'conservative → bloom-only'])
+
+    // bloom-only → none: graph disposed, controller gone, materials grade for themselves again.
+    frames(fake, OVERFLOW_SETTLE_FRAMES)
+    report(fake, OVERFLOW)
+    await settle(manager)
+    expect(graph.disposed).toBe(true)
     expect(host.bloomPipeline).toBeNull()
     expect(host.effects.setPipeline).toHaveBeenCalledWith(null)
-    expect(host.postProcessDegraded).toBe(true)
     expect(config.applyByPostProcess).toBe(false)
-    const runtimeEntry = getGpuDegrades().find((d) => d.path === 'postprocess-tier-runtime')
-    expect(runtimeEntry).toMatchObject({ featureLevel: 'compatibility' })
-    expect(runtimeEntry!.detail).toContain('full → none')
     expect(manager.getGraphInfo().plan?.nodes).toEqual([])
+    expect(steps()).toEqual(['full → conservative', 'conservative → bloom-only', 'bloom-only → none'])
+    expect(getGpuProbe().postProcessTier).toBe('none')
 
-    // The same error repeats every frame: it must not record, or rebuild, again.
-    device.listeners[0]?.({ error: { message: 'uniform buffers exceeds the maximum' } })
-    expect(getGpuDegrades().filter((d) => d.path === 'postprocess-tier-runtime')).toHaveLength(1)
+    // Below none there is nothing to record or rebuild.
+    frames(fake, OVERFLOW_SETTLE_FRAMES)
+    report(fake, OVERFLOW)
+    expect(steps()).toHaveLength(3)
+  })
+
+  it('the errors one overflow raises are one step, until the new graph has had time to run', async () => {
+    const fake = makeHost({ webgpuCap: 12 })
+    const manager = new PostProcessManager(fake.host as never)
+    manager.setup()
+    await settle(manager)
+    manager.applyQualityTier(QualityTier.HIGH)
+    await settle(manager)
+
+    // Dawn reports the layout, then the pipeline layout, then every frame that draws with it.
+    report(fake, OVERFLOW)
+    report(fake, OVERFLOW)
+    report(fake, INVALID_PIPELINE)
+    await settle(manager)
+    frames(fake, OVERFLOW_SETTLE_FRAMES - 1)
+    report(fake, INVALID_PIPELINE)
+    expect(steps()).toEqual(['full → conservative'])
+
+    // Still broken after the hold: the step did not remove it, so go again.
+    frames(fake, 1)
+    report(fake, INVALID_PIPELINE)
+    await settle(manager)
+    expect(steps()).toEqual(['full → conservative', 'conservative → bloom-only'])
+  })
+
+  it('passes straight through a level that removes no node, and still records it', async () => {
+    const fake = makeHost({ webgpuCap: 12 })
+    const manager = new PostProcessManager(fake.host as never)
+    manager.setup()
+    await settle(manager)
+
+    // MEDIUM has no HIGH-only node, so `conservative` would build the graph that just failed.
+    report(fake, OVERFLOW)
+    await settle(manager)
+    expect(runtime.created[0]!.graph.plans.at(-1)!.nodes).toEqual(['bloom'])
+    expect(steps()).toEqual(['full → conservative', 'conservative → bloom-only'])
+  })
+
+  it('an invalid pipeline with no overflow behind it is not a reason to degrade', async () => {
+    const fake = makeHost({ webgpuCap: 12 })
+    const manager = new PostProcessManager(fake.host as never)
+    manager.setup()
+    await settle(manager)
+    report(fake, INVALID_PIPELINE)
+    expect(getGpuDegrades()).toEqual([])
+    expect(runtime.created[0]!.graph.plans).toHaveLength(1)
   })
 
   it('ignores WebGPU errors that are not uniform-buffer overflows', async () => {
@@ -258,6 +362,21 @@ describe('PostProcessManager', () => {
     expect(graph.plans.at(-1)!.nodes).toEqual(['bloom', 'imageProcessing', 'sharpen', 'fxaa'])
     expect(host.bloomPipeline).toMatchObject({ bloomKernel: 32, bloomScale: 0.35 })
     expect(runtime.created).toHaveLength(1) // one graph, rebuilt, not recreated
+  })
+
+  it('a second re-plan to the same graph does not lose the build still queued', async () => {
+    const { host } = makeHost()
+    const manager = new PostProcessManager(host as never)
+    manager.setup()
+    await settle(manager)
+    const graph = runtime.created[0]!.graph
+
+    // Both in one task, as a settings change does: the queued LOW build is for a plan the sync replaces.
+    manager.applyQualityTier(QualityTier.LOW)
+    manager.syncAccessibility()
+    await settle(manager)
+
+    expect(graph.plans.at(-1)!.nodes).toEqual(['bloom', 'imageProcessing', 'fxaa'])
   })
 
   it('applying the tier it already has does not rebuild', async () => {
