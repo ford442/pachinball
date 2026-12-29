@@ -16,6 +16,7 @@ import {
   createMicroLEDField,
   createUpperMaintenanceCluster
 } from './decoration/decoration-motifs'
+import { mergeByMaterial } from './decoration/merge-static'
 
 export { DecorationBuilder } from './decoration/decoration-builder'
 export { DecorationFactory } from './decoration/decoration-factory'
@@ -46,7 +47,9 @@ export { createNeonDecal } from './decoration/decoration-decal'
  *  - Thousands of micro status LEDs (incredible perceived density)
  *  - Upper maintenance / diagnostic cluster under the backbox
  *
- * Everything lives under a single `playfieldCyberDecor` TransformNode for cleanliness.
+ * Everything lives under a single `playfieldCyberDecor` TransformNode, and all of it is static: it is
+ * built from about 390 small meshes, then merged into one mesh per shared material (#657). To animate a
+ * piece, build it after the merge.
  * ZERO physics cost. Highly bloom-friendly. Uses shared materials aggressively.
  */
 
@@ -124,6 +127,8 @@ export function applyTableDecorations(
   // ========================================================================
   createWarningBarricadesAndHazards(scene, decorRoot)
   createUpperMaintenanceCluster(scene, decorRoot)
+
+  mergeByMaterial(decorRoot)
 
   console.log('[Decoration] Nexus Cascade premium cyber-neon decorations applied — table now feels like a high-end arcade cabinet')
 }

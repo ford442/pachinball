@@ -10,6 +10,7 @@
 
 import { describe, expect, it, vi } from 'vitest'
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder'
+import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { Animation } from '@babylonjs/core/Animations/animation'
 import { Scalar } from '@babylonjs/core/Maths/math.scalar'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
@@ -33,7 +34,7 @@ import { WASM_PHYSICS_API as api } from '../src/wasm/wasm-physics-api'
 import type { Scene } from '@babylonjs/core/scene'
 import { asSimEngine, makeFakeWasmEngine } from './helpers/fake-wasm-engine'
 
-// The shared Babylon mock has no tube builder or RandomRange, and the decoration animates a few meshes.
+// The shared Babylon mock has no tube builder, MergeMeshes or RandomRange, and the decoration animates a few meshes.
 function decorationMesh(name: string) {
   return {
     name,
@@ -54,6 +55,7 @@ Object.assign(MeshBuilder, {
   CreateTorus: vi.fn(decorationMesh),
   CreateTube: vi.fn(decorationMesh),
 })
+Object.assign(Mesh, { MergeMeshes: vi.fn(([first]: Array<{ name: string }>) => decorationMesh(`${first!.name}_merged`)) })
 Object.assign(Scalar, { RandomRange: (min: number) => min })
 vi.mocked(Animation).mockImplementation(function (this: Animation) {
   this.setKeys = vi.fn()

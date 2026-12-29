@@ -335,7 +335,7 @@ What this says:
 - **The dominant allocator is not materials.** The CDP sampling profile of an idle MEDIUM table is ≈ 2.1 MB / frame in
   `set shadowEnabled` plus ≈ 0.5 MB in `_markMeshesAsLightDirty`: Babylon's `Light.shadowEnabled` setter and the light-dirty
   marking it triggers over the scene's meshes. Nothing under `src/` writes `shadowEnabled` per frame (the one assignment is at
-  light creation in `effects-cabinet.ts`), so the per-frame caller is inside Babylon and was not traced here. The cost
+  light creation in `effects-cabinet.ts`), so the per-frame caller is inside Babylon (traced in #657, below: the backbox Frame Graph). The cost
   scales with the number of scene meshes, it is ~90 % of `allocKBPerFrame`, and it is the lead for the next zero-allocation
   pass; this change does not touch it.
 - **Not recorded: WebGPU.** `?renderer=webgpu` on the software (SwiftShader) adapter boots with no shader errors on this branch
@@ -375,6 +375,67 @@ the added passes are large next to the scene, not what a player's GPU will take.
 
 Bundle (`npm run check:bundle`): entry chunk 218.66 → 218.85 KB gzip (budget 225), initial JS 254.33 → 254.51 KB
 (budget 256).
+
+### #657 — one light rig, no light-dirty sweeps, merged decoration (2026-12-29)
+
+`PERF_TIERS=medium PERF_STATES=table PERF_FRAMES=40 PERF_WARMUP=10 PERF_ALLOC_FRAMES=150`; Chromium + SwiftShader,
+`?renderer=webgl2&debug=1&noopt=1`, 640×360, physics `rapier` (no `public/wasm` in this container), MEDIUM, 4-core
+container. Before = `7bec7f8`. Compare the rows with each other, not with the tables above.
+
+| medium/table | lights | draws | meshes | allocKB / frame | renderTimeMs (MAD) |
+|---|---:|---:|---:|---:|---:|
+| before | 28 | 675 | 695 | 2219 | 51.0 (3.0) |
+| no sweeps | 28 | 665 | 695 | 256 | 44.0 (4.3) |
+| light rig + merged decoration | 9 | **296** | 316 | **202** | **28.8** (0.1) |
+
+Allocation is down 91 %, draws 56 %, render time 44 %. "No sweeps" is 2 repeats, the others 3.
+
+**The sweeps.** Babylon's object-renderer task switches `shadowEnabled` on every light off and on around each pass when
+its shadows are disabled, and each write walks every scene mesh to mark its light defines dirty. The backbox Frame Graph has
+seven such layers, so an idle table did about 60 sweeps (38,000 mesh visits) per frame. Creating lights with
+`shadowEnabled = false`, as the issue proposed, skips most of it but not the shadow twins'. The layers and the HIGH tier's
+geometry pass now override `_setLightsForShadow` to do nothing: what they draw takes no shadows. `tests/render-hygiene.spec.ts`
+counts sweeps on an idle table and fails over 2 per frame.
+
+**The rig.** Of the 28 lights, only the first few in creation order ever reached a pixel: a WebGL2 material bound 10 (or 4, if
+it was created after the cabinet glTF loaded) and a WebGPU one at most 8, with a console warning. The LED strips, the
+feeders' and cabinet's point lights and the ball light came later and lit nothing. `planLights` (`src/game/light-plan.ts`) now has
+9 lights, at most 8 on any mesh, the same on both backends:
+
+| | shadow receivers | everything else |
+|---|---|---|
+| MEDIUM / HIGH | key (static twin, dynamic twin), hemi, rim, bounce, ball, edge, under-cabinet | key, hemi, rim, bounce, ball, edge, under-cabinet |
+| LOW | the same without under-cabinet | the same without under-cabinet |
+
+- The room's second hemisphere (`ambientGlow`) is folded into `hemiLight`.
+- Four edge lights with one colour and one intensity became one, at half the intensity.
+- Strips, feeders and cabinet trim keep the emissive geometry they already had.
+
+**Emissive or clustered?** Measured with 16 accent point lights in one `ClusteredLightContainer` (Babylon 9.40), created with the
+rig, and the under-cabinet light off to free the slot the container takes. Median frame time on the playing table, one page load
+per number, the two variants alternating:
+
+| | rig + emissive | rig + clustered |
+|---|---:|---:|
+| WebGL2 | 186 / 184 / 184 ms | 284 / 284 / 269 ms |
+| WebGPU | 811 / 792 ms | 1064 / 1070 ms |
+
+Emissive was chosen. The container adds about 50 % to the frame on WebGL2 and 33 % on WebGPU (software rasterisation, which
+exaggerates per-pixel work; a GPU measurement is still owed) for glows that were never visible before. On WebGL2 it also needs
+float blending, which not every device has, so it could not be the same light list everywhere. If it is ever wanted: its WGSL shaders are native (no translator request), and it
+has to exist before the first mesh. Added to a running table it raised uniform-buffer errors on both backends.
+
+**What looks different.** Same view, animation and light values pinned, before against after, on LOW, MEDIUM and HIGH (WebGL2)
+and MEDIUM (WebGPU):
+
+- At idle there is no visible lighting difference: each colour channel's mean moves by at most 0.5 of 255. What is left in the diff
+  is the scrolling playfield grid, and the micro LEDs and shards, which are placed or turned at random on every load.
+- The edge light now reaches every material instead of the few built early. With its state at intensity 1 it adds 0.5 of 255 on
+  average and at most 50, near the top target; the old four added 0.04 and at most 61 (MEDIUM).
+- The ball light, which never showed, now tints what is within 5 units of the main ball.
+
+**Draw calls.** `applyTableDecorations` built 392 small static meshes and drew each one. They are now merged by material into 37
+(`decoration/merge-static.ts`), as are the 25 chrome balls in the tray. The same spec fails over 400 draws per frame on MEDIUM.
 
 ## Bundle budget
 

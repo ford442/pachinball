@@ -425,6 +425,32 @@ test.describe('render hygiene (#443)', () => {
     }
   })
 
+  test('MEDIUM draws the idle table in at most 400 calls (#657)', async ({ page }) => {
+    test.setTimeout(600_000)
+    await boot(page)
+    await page.evaluate(() => (window as ProbeWindow).game!.performanceMonitor.setOnSustainedJank(null))
+    await page.evaluate(() => (window as ProbeWindow).game!.startGame())
+    await page.evaluate(() => (window as ProbeWindow).game!.renderer.applyQualityTier('medium' as QualityTier))
+    await renderFrames(page, 20)
+    const draws = await page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          const game = (window as ProbeWindow).game!
+          // Cumulative: nothing here resets it. 20 frames cover the backbox graph's own cadence.
+          const counter = (game.engine as unknown as { _drawCalls: { current: number } })._drawCalls
+          const start = counter.current
+          let left = 20
+          const observer = game.scene.onAfterRenderObservable.add(() => {
+            if (--left > 0) return
+            game.scene.onAfterRenderObservable.remove(observer)
+            resolve((counter.current - start) / 20)
+          })
+        }),
+    )
+    expect(draws).toBeGreaterThan(50)
+    expect(draws).toBeLessThanOrEqual(400)
+  })
+
   test('the static-scene gate sees spawns, collects, tier changes, cabinet loads and FEVER windows', async ({ page }) => {
     test.setTimeout(600_000)
     await boot(page)
