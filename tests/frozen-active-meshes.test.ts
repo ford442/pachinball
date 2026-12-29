@@ -175,6 +175,26 @@ describe('FrozenActiveMeshes', () => {
     expect(target.declined).toBe(false)
   })
 
+  it('records the freezing evaluation for Babylon\'s frozen render queues, and drops them when it declines', () => {
+    const recorded: boolean[] = []
+    let drops = 0
+    const manager = { _recordsEvaluation: false, _unfreezeQueues: () => { drops++; manager._recordsEvaluation = false } }
+    const rig = (counts?: { clipped: number; unclipped: number }) => {
+      const { scene } = makeActiveScene(counts, { _renderingManager: manager })
+      const evaluate = scene._evaluateActiveMeshes!
+      scene._evaluateActiveMeshes = () => { recorded.push(manager._recordsEvaluation); evaluate() }
+      return new FrozenActiveMeshes(scene)
+    }
+
+    rig().refreeze()
+    expect(recorded, 'the clipped probe is not recorded, the freezing evaluation is').toEqual([false, true])
+    expect(drops).toBe(0)
+
+    manager._recordsEvaluation = false
+    rig({ clipped: 10, unclipped: 100 }).refreeze()
+    expect(drops).toBe(1)
+  })
+
   it('restores a skipFrustumClipping the scene already had', () => {
     const { scene } = makeActiveScene(undefined, { skipFrustumClipping: true })
     new FrozenActiveMeshes(scene).refreeze()

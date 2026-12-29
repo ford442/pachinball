@@ -112,6 +112,7 @@ type LivePage = {
   game: {
     engine: { stopRenderLoop(): void; getDeltaTime: () => number }
     mapManager?: { update?: (dt: number) => void }
+    lives: number
     startGame(): Promise<void>
     stateManager: { isPlaying(): boolean }
     ballManager: { getBallBody(): { setTranslation(v: object, w: boolean): void; setLinvel(v: object, w: boolean): void } }
@@ -171,10 +172,14 @@ async function startPlayer(page: Page): Promise<void> {
       update() {},
       processBufferedInputs: () => {
         const s = steps++
-        const fire = s % 600 === 5
+        // The run must still be going when the player quits, however fast the table drains. So the
+        // last ball is never launched into play: a minimum-charge tap runs it up the shooter lane
+        // and back, which keeps it moving (and taped) without ever reaching the drain.
+        const last = g.lives === 1
+        const fire = s % (last ? 200 : 600) === 5
         return {
           flipperLeft: s % 40 < 6, flipperRight: s % 40 >= 20 && s % 40 < 26,
-          plungerCharge: fire ? 1 : null, plunger: fire, nudge: null, timestamp: 0,
+          plungerCharge: fire ? (last ? 0 : 1) : null, plunger: fire, nudge: null, timestamp: 0,
         }
       },
     }
@@ -283,6 +288,10 @@ test.describe('live spectate (#444 Slice E)', () => {
       expect(mid?.stats.matched).toBe(mid?.stats.checked)
 
       // The player quits: the next game's first step ends this run; the spectate ends with its tape.
+      expect(
+        await player.evaluate(() => (window as unknown as LivePage).game.stateManager.isPlaying()),
+        'the run must not have drained out before the scripted quit',
+      ).toBe(true)
       await player.evaluate(async () => {
         const w = window as unknown as LivePage
         await w.game.startGame()

@@ -2,7 +2,12 @@
 # run a deterministic subset; this one runs the whole suite on the shipped default (the C++ bundle
 # built from the pinned SDK), so a spec no PR runs still goes red within a day. Opt-in specs run
 # here with their switch on: webgpu-probe (WEBGPU_CI=1) and perf-baseline (PERF_BASELINE=1,
-# report-only).
+# report-only). The perf baseline renders thousands of frames, so it has a job of its own: inside a
+# shard it pushed the shard past the job's time limit.
+#
+# One worker per runner: two SwiftShader pages on 4 vCPUs stall each other's main thread for seconds.
+# The list reporter prints each test as it finishes, and Playwright's own time limit ends the run
+# before the job's, so an overrunning shard says which test it was on.
 #
 # The preview-only and degrade specs are not repeated here: ci.yml runs all of them on every PR.
 # Not blocking: a red nightly opens no gate, it says which spec to fix. Local equivalent:
@@ -25,13 +30,13 @@ concurrency:
 
 jobs:
   full:
-    name: playwright full (dev server, shard ${{ matrix.shard }}/3)
+    name: playwright full (dev server, shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
 
@@ -61,13 +66,55 @@ jobs:
         env:
           CI: 'true'
           WEBGPU_CI: '1'
-          PERF_BASELINE: '1'
-        run: npx playwright test --shard=${{ matrix.shard }}/3
+        run: npx playwright test --shard=${{ matrix.shard }}/4 --workers=1 --reporter=list --global-timeout=3600000
 
-      - name: Upload Playwright results on failure
-        if: failure()
+      - name: Upload Playwright results unless the shard passed
+        if: ${{ !success() }}
         uses: actions/upload-artifact@v7
         with:
           name: nightly-playwright-results-${{ matrix.shard }}
           path: test-results/
           retention-days: 7
+
+  perf:
+    name: playwright perf baseline (report-only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Set up the pinned Emscripten SDK
+        uses: ./.github/actions/setup-emsdk
+
+      - name: Build WASM module (Release)
+        env:
+          CI: 'true'
+        run: |
+          source emsdk/emsdk_env.sh
+          npm run build:wasm
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Render-perf baseline
+        env:
+          CI: 'true'
+          PERF_BASELINE: '1'
+        run: npx playwright test tests/perf-baseline.spec.ts --project=chromium --reporter=list --global-timeout=4500000
+
+      - name: Upload the perf report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: nightly-perf-baseline
+          path: test-results/perf/
+          if-no-files-found: ignore
+          retention-days: 30

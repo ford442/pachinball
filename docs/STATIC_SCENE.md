@@ -35,7 +35,8 @@ caster, or toggles meshes in bulk, call `invalidate` (or `hold` around async wor
   depend on where the camera aims) and thawed by `RenderStateWatcher` when a mesh is enabled / disabled / re-materialled, a
   material changes render group, a particle system starts or stops, `scene.particlesEnabled` flips, or the camera moves or is
   replaced. Off with `?freezeMeshes=0`. Not `scene.freezeActiveMeshes()`: that waits for every particle system and texture to be
-  ready, which never happens once the ball trail starts.
+  ready, which never happens once the ball trail starts. The freezing evaluation also sets up Babylon's frozen render queues, so a
+  geometry rebuild while frozen (the physics debug overlay) is drawn instead of throwing.
 - **Transient effects** are not frozen, and are not meshes-per-burst any more (#524): shards, ripple / impact rings and fever-trail
   quads are four thin-instance fields (`TransientField`, `src/effects/transient-field.ts`) on one shared unlit material
   (`getTransientUnlitMaterial`, built at boot; each field's mesh is built the first time it is shown, because every scene mesh

@@ -58,25 +58,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Ship only a commit both blocking workflows passed on: a red main is never deployed.
-      - name: CI and Native Physics are green on this commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SHA: ${{ github.sha }}
-        run: |
-          for wf in ci.yml native-physics.yml; do
-            conclusion="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${wf}/runs?head_sha=${SHA}&status=completed&per_page=1" --jq '.workflow_runs[0].conclusion // "none"')"
-            echo "${wf}: ${conclusion}"
-            if [ "${conclusion}" != "success" ]; then
-              echo "::error::${wf} is '${conclusion}' on ${SHA}; deploy only a green commit"
-              exit 1
-            fi
-          done
-
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
+
+      # Ship only a commit both blocking workflows ran in full and passed on: a red main is never
+      # deployed. Both run every job on every push to main (scripts/deploy-gate.mjs, docs/TESTING.md).
+      - name: CI and Native Physics are green on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: node scripts/deploy-gate.mjs
 
       - name: Install dependencies
         run: npm ci

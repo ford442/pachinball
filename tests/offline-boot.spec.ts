@@ -20,12 +20,15 @@ test('the PWA boots offline after one visit', async ({ page, context }) => {
   // clientsClaim takes the page on first install; make sure it controls it before going offline.
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 30_000 })
 
+  // Leave the online page before listening: a plain reload aborts whatever it was still importing
+  // (net::ERR_ABORTED on a lazy shader chunk), which says nothing about the precache.
+  await page.goto('about:blank')
   await context.setOffline(true)
   const failed: string[] = []
   page.on('requestfailed', (request) => {
     if (request.url().startsWith('http://localhost')) failed.push(request.url())
   })
-  await page.reload()
+  await page.goto('/')
   await page.waitForFunction(() => Boolean(window.game), null, { timeout: 120_000 })
 
   const jsFailures = failed.filter((url) => /\.(js|wasm)(\?|$)/.test(url))

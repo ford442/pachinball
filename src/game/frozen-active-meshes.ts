@@ -31,6 +31,9 @@
  * particle system never does, so in a playing game the call would never take effect. This does
  * what it does, minus that wait, using the same scene internals, and checks the ones it needs
  * exist (a Babylon change that removes them leaves the list thawed rather than throwing).
+ *
+ * That includes Babylon's frozen render queues (9.40): the evaluation that freezes must record
+ * itself, or a submesh released later (any geometry rebuild) throws out of `scene.render()`.
  */
 
 import type { StaticSceneInvalidation, StaticSceneTarget } from '../core/static-scene-gate'
@@ -91,6 +94,10 @@ interface ActiveMeshesInternals {
   _activeMeshesFrozen?: boolean
   _activeMeshesFrozenButKeepClipping?: boolean
   _skipEvaluateActiveMeshesCompletely?: boolean
+  _renderingManager?: {
+    _recordsEvaluation?: boolean
+    _unfreezeQueues?: () => void
+  }
 }
 
 /** What the target drives, including the Babylon internals it needs. */
@@ -225,9 +232,13 @@ export class FrozenActiveMeshes implements StaticSceneTarget {
     const clipped = active.length
     const previous = scene.skipFrustumClipping
     scene.skipFrustumClipping = true
+    // Makes this evaluation set up the frozen render queues (see the header).
+    const renderingManager = scene._renderingManager
+    if (renderingManager) renderingManager._recordsEvaluation = true
     scene._evaluateActiveMeshes!()
     scene.skipFrustumClipping = previous
     if (active.length > clipped * MAX_OFFSCREEN_RATIO) {
+      renderingManager?._unfreezeQueues?.()
       this._declined = true
       return
     }

@@ -108,14 +108,14 @@ Notes:
   (Emscripten), which isn't installed on the default runner. The C++ WASM bundle is intentionally
   out of the main `check` job; the localStorage physics-engine flag falls back to Rapier when
   the bundle is absent.
-- `.github/workflows/native-physics.yml` gates PRs touching `native/**` or `src/wasm/**` with
-  blocking native Catch2, ASan/UBSan (fatal UBSan), and WASM build + parity jobs (requires Emscripten
+- `.github/workflows/native-physics.yml` runs in full on every push to `main`; on PRs touching a covered
+  path (`native/**`, `src/wasm/**`, …) it runs native Catch2, ASan/UBSan (fatal UBSan), and WASM build + parity jobs (requires Emscripten
   on runner), plus a blocking golden-replay-tapes job (`npm run verify:replay`, `verify:replay:node`
   + the verifier self-test on both runners) that also covers `src/game/physics/**`, `src/replay/**`,
   `src/sim/**` and `src/table/**`.
 - `.github/workflows/arcade-db.yml` gates PRs touching `supabase/**` (migrations + pgTAP RLS tests).
-- Enabling branch protection on `main` (require the `check` job) is recommended so ungated
-  direct-to-`main` pushes can't regress the build.
+- A red check blocks a merge only if branch protection requires it, and `deploy.yml` ships only a commit
+  both workflows ran in full and passed: `docs/TESTING.md` "What blocks a merge, and a deploy".
 
 ---
 

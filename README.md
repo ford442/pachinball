@@ -42,13 +42,14 @@ Playwright: `npx playwright test --project=mobile-chrome` (Pixel 7 viewport smok
 
 ## Continuous Integration
 
-Every pull request and push to `main` is gated by GitHub Actions (`.github/workflows/ci.yml`; native C++ changes are additionally gated by `.github/workflows/native-physics.yml`, which runs the Catch2 suite, `npm run check:compile-db` and `npm run check:wasm-docs`):
+Every pull request and push to `main` is checked by GitHub Actions (`.github/workflows/ci.yml`; physics changes are additionally checked by `.github/workflows/native-physics.yml`, which runs the Catch2 suite, `npm run check:compile-db` and `npm run check:wasm-docs`):
 `npm run typecheck:compare` (TypeScript 7 + 6), `npm run lint`, `npx vitest run`, and `npx vite build`. **Keep PRs green.** A
 blocking Playwright smoke job (desktop + mobile, plus a no-WASM physics-degrade check) also
 runs against a live dev server — a red e2e blocks merges. CI builds the bundle
 with `vite build` (not `npm run build`) so the Emscripten/WASM step is skipped on the runner —
-the physics-engine flag falls back to Rapier when the C++ bundle is absent. Enabling branch
-protection on `main` (require the CI `check` job) is recommended.
+the physics-engine flag falls back to Rapier when the C++ bundle is absent. A red check only blocks
+a merge if branch protection requires it; [docs/TESTING.md](docs/TESTING.md#required-checks-repository-owners-setting)
+lists the checks to require, and the rule `deploy.yml` applies before it ships.
 
 ## C++ physics: editor setup (clangd)
 
