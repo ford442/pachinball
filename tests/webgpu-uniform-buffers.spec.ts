@@ -1,6 +1,7 @@
 import { chromium, expect, test, type Page } from '@playwright/test'
 import type { QualityTier } from '../src/game-elements/visual-palette'
 import type { BootedGameWindow } from './game-test-handle'
+import { DRAWN, presentedMean } from './helpers/presented-frame'
 
 /**
  * Opt-in: what every WebGPU pipeline binds, measured, on a device limited to 12 uniform buffers per
@@ -12,8 +13,9 @@ import type { BootedGameWindow } from './game-test-handle'
  * pipeline the scene Frame Graph replaced. Nothing is estimated now: WebGPU boots at `full` on any
  * adapter, and this spec is what holds that. It wraps the device's `createBindGroupLayout` /
  * `createPipelineLayout` / `create*Pipeline`, counts uniform buffers per stage for every pipeline the
- * MEDIUM, LOW and HIGH graphs create, and fails on a count over the limit, an uncaptured error or a
- * GLSL translator fetch. The second test forces a real overflow and follows the runtime step-down.
+ * MEDIUM, LOW and HIGH graphs create, and fails on a count over the limit, an uncaptured error, a GLSL
+ * translator fetch or a frame that presents nothing. The second test forces an overflow and follows the
+ * runtime step-down; the third makes a graph pass itself unbuildable and checks the scene survives it.
  */
 
 /** The WebGPU default for `maxUniformBuffersPerShaderStage`. */
@@ -23,10 +25,10 @@ const WEBGPU_ARGS = [
   '--no-sandbox',
   '--enable-unsafe-webgpu',
   '--enable-features=Vulkan',
-  // Without it the SwiftShader device is lost as soon as a canvas presents.
+  // Without it the SwiftShader device is lost as soon as a canvas presents. (And no
+  // `--disable-vulkan-surface`, as other WebGPU specs have: the presented frame reads back black with it.)
   '--use-vulkan=swiftshader',
   '--use-webgpu-adapter=swiftshader',
-  '--disable-vulkan-surface',
   '--use-angle=swiftshader',
 ]
 
@@ -46,6 +48,8 @@ interface UniformBufferRecord {
   /** Per pipeline layout. */
   layouts: StageCounts[]
   errors: string[]
+  /** Every uncaptured error, including those past the cap on `errors`. */
+  errorCount: number
 }
 
 /** `GameRenderer.postProcess` and its `_isSwiftShader` flag are private, plain properties at runtime. */
@@ -60,7 +64,7 @@ type ProbeWindow = BootedGameWindow & {
 
 /** Runs in the page before the game: records bindings and errors, and clamps the device to `limit`. */
 function instrument(limit: number): void {
-  const record: UniformBufferRecord = { deviceLimit: null, pipelines: [], layouts: [], errors: [] }
+  const record: UniformBufferRecord = { deviceLimit: null, pipelines: [], layouts: [], errors: [], errorCount: 0 }
   ;(window as ProbeWindow).__uniformBuffers = record
   if (typeof GPUDevice === 'undefined') return
 
@@ -112,10 +116,47 @@ function instrument(limit: number): void {
     const device = await requestDevice.call(this, { ...descriptor, requiredLimits })
     record.deviceLimit = device.limits.maxUniformBuffersPerShaderStage
     device.addEventListener('uncapturederror', (event) => {
+      record.errorCount++
       if (record.errors.length < 50) record.errors.push(event.error.message.slice(0, 500))
     })
     return device
   }
+}
+
+/**
+ * Runs in the page before the game: every full-screen pipeline whose fragment shader contains `marker`
+ * is given a layout with one uniform buffer more than `limit`, so it cannot be built. Unlike a stray
+ * bad layout, the graph then draws with the broken pipeline every frame.
+ */
+function breakPass({ marker, limit }: { marker: string; limit: number }): void {
+  if (typeof GPUDevice === 'undefined') return
+  const sources = new WeakMap<GPUShaderModule, string>()
+  const createShaderModule = GPUDevice.prototype.createShaderModule
+  GPUDevice.prototype.createShaderModule = function (descriptor) {
+    const module = createShaderModule.call(this, descriptor)
+    sources.set(module, descriptor.code)
+    return module
+  }
+  const createRenderPipeline = GPUDevice.prototype.createRenderPipeline
+  GPUDevice.prototype.createRenderPipeline = function (descriptor) {
+    const source = descriptor.fragment ? (sources.get(descriptor.fragment.module) ?? '') : ''
+    // Scene materials carry `vPositionW`; only the full-screen passes are meant.
+    if (!source.includes(marker) || source.includes('vPositionW')) return createRenderPipeline.call(this, descriptor)
+    const tooMany = this.createBindGroupLayout({
+      entries: Array.from({ length: limit + 1 }, (_, binding) => ({ binding, visibility: 2, buffer: {} })),
+    })
+    return createRenderPipeline.call(this, { ...descriptor, layout: this.createPipelineLayout({ bindGroupLayouts: [tooMany] }) })
+  }
+}
+
+/** The brightest colour texel of one of the scene's environment textures (face 0, mip 0). */
+function brightestTexel(page: Page, name: 'environmentBRDFTexture' | 'environmentTexture'): Promise<number> {
+  return page.evaluate(async (property) => {
+    const data = (await (window as ProbeWindow).game!.scene[property]!.readPixels(0, 0)) as Float32Array
+    let max = 0
+    for (let i = 0; i < data.length; i++) if (i % 4 !== 3) max = Math.max(max, data[i]!)
+    return max
+  }, name)
 }
 
 /** Resolve once no build is pending and the graph has a generation (or the plan has no node at all). */
@@ -245,6 +286,7 @@ test.describe(`WebGPU with ${LIMIT} uniform buffers per stage (opt-in)`, () => {
           expect(state.record.pipelines.length, 'HIGH built pipelines of its own').toBeGreaterThan(pipelines)
         }
         pipelines = state.record.pipelines.length
+        expect(await presentedMean(page), `${tier} frame`).toBeGreaterThan(DRAWN)
       }
 
       // The count is real: the lit materials use most of the limit.
@@ -295,10 +337,38 @@ test.describe(`WebGPU with ${LIMIT} uniform buffers per stage (opt-in)`, () => {
         // Only the forced errors: the graph left after the step is valid.
         expect(state.record.errors.filter((e) => !/uniform buffers/.test(e)), `${tier} WebGPU errors`).toEqual([])
         expect(state.record.errors).toHaveLength(i + 1)
+        expect(await presentedMean(page), `${tier} frame`).toBeGreaterThan(DRAWN)
       }
 
       const output = await page.evaluate(() => (window as ProbeWindow).game!.tableCam.outputRenderTarget)
       expect(output, 'tier none: the camera renders straight to the canvas').toBeNull()
+    })
+  })
+
+  test('a pass that cannot be built at boot costs the post-processing, not the scene', async ({ baseURL }) => {
+    await withPage(baseURL, async (page) => {
+      // The bloom merge is in every tier above `none`, so this walks the whole ladder from the first frame.
+      await page.addInitScript(breakPass, { marker: 'uniforms.bloomWeight', limit: LIMIT })
+      await bootAndStart(page)
+      await page.waitForFunction(() => (window as ProbeWindow).bootstrapGpuProbe?.postProcessTier === 'none', undefined, {
+        timeout: 240_000,
+      })
+      await settled(page)
+      await renderFrames(page, 35)
+      const state = await read(page)
+      expect(state.degrades.map((d) => d.split(':')[0])).toEqual([
+        'full \u2192 conservative',
+        'conservative \u2192 bloom-only',
+        'bloom-only \u2192 none',
+      ])
+      await renderFrames(page, 10)
+      expect((await read(page)).record.errorCount, 'no errors once the pass is gone').toBe(state.record.errorCount)
+
+      // Babylon decodes these once, on the GPU, during the frames the broken pass was spoiling. Black
+      // here means their command buffer was thrown away with the graph's, and the table stays unlit.
+      expect(await brightestTexel(page, 'environmentBRDFTexture')).toBeGreaterThan(0)
+      expect(await brightestTexel(page, 'environmentTexture')).toBeGreaterThan(0)
+      expect(await presentedMean(page)).toBeGreaterThan(DRAWN)
     })
   })
 })

@@ -1,6 +1,7 @@
 import { chromium, expect, test, type Page } from '@playwright/test'
 import type { QualityTier } from '../src/game-elements/visual-palette'
 import type { BootedGame, BootedGameWindow } from './game-test-handle'
+import { DRAWN, presentedMean } from './helpers/presented-frame'
 
 /**
  * #461 Slice B: scene post-processing is a Frame Graph, not a DefaultRenderingPipeline.
@@ -109,9 +110,6 @@ function canvasMean(page: Page): Promise<number> {
       }),
   )
 }
-
-/** The table from the gameplay view averages ~150 on 0..255; a black frame is ~0-5. */
-const DRAWN = 40
 
 test.describe('Scene Frame Graph', () => {
   test.describe.configure({ mode: 'serial' })
@@ -343,6 +341,11 @@ test.describe('Scene Frame Graph on WebGPU (opt-in)', () => {
         // WebGPU render targets support 4x MSAA; the packed HDR format where the device can render it.
         expect(r.graph?.samples).toBe(4)
         expect(['rg11b10ufloat', 'rgba16f']).toContain(r.graph?.format)
+        // Not asserted on `compatibility`: Babylon 9.40 binds cube textures there with a view the device
+        // rejects, so the scene render itself presents nothing, with or without the graph (`?nopp=1`).
+        if (label === 'core') {
+          expect(await presentedMean(page), 'the scene is drawn through the graph').toBeGreaterThan(DRAWN)
+        }
       } finally {
         await browser.close()
       }

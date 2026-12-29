@@ -369,6 +369,9 @@ the added passes are large next to the scene, not what a player's GPU will take.
   format when a target's MSAA sample count changes in place). The graph now allocates a new target instead. The
   sustained-jank handler makes that same switch, so a MEDIUM device that ran slow hit it.
 - LOW is cheaper than MEDIUM mostly because it has no 4× MSAA.
+- **The graph's own command buffer** (`FRAME_GRAPH.md`, "Limits we degrade") is two more `queue.submit` calls per frame
+  on WebGPU: 0.085 ms each on the main thread (median of 242; p95 0.34 ms), same software setup. Not in the table
+  above, which was taken before it. WebGL2 is unaffected.
 
 Bundle (`npm run check:bundle`): entry chunk 218.66 → 218.85 KB gzip (budget 225), initial JS 254.33 → 254.51 KB
 (budget 256).

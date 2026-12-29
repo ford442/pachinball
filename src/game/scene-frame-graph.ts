@@ -307,7 +307,14 @@ export class SceneFrameGraph implements ScenePostOwner {
     // camera render had it, for whatever reads it after this frame.
     const engine = this.scene.getEngine()
     const passId = engine.currentRenderPassId
+    // WebGPU discards a whole command buffer that uses one invalid pipeline, so the graph records into
+    // one of its own: submit what is recorded so far, then the graph alone. A pass this adapter cannot
+    // build then costs the post-processing until the manager steps down, and nothing else. Sharing the
+    // buffer, it also cost the GPU work Babylon does only once (decoding the environment map and the
+    // BRDF table), and the table stayed unlit for the rest of the session.
+    if (engine.isWebGPU) engine.flushFramebuffer()
     gen.graph.execute()
+    if (engine.isWebGPU) engine.flushFramebuffer()
     engine.currentRenderPassId = passId
     this.executedFrames++
   }
