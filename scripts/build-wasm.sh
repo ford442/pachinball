@@ -9,7 +9,7 @@
 #      .emsdk-version (CI installs exactly that one):
 #        ./emsdk install "$(cat .emsdk-version)" && ./emsdk activate "$(cat .emsdk-version)"
 #        source /path/to/emsdk/emsdk_env.sh
-#      A different emcc only warns locally; with CI=true it fails.
+#      Any other emcc fails the build (PACHINBALL_ALLOW_EMSDK_MISMATCH=1 for experiments).
 #   2. CMake ≥ 3.25 in PATH.
 #
 # Usage
@@ -131,7 +131,10 @@ if ! command -v emcmake &>/dev/null; then
   exit 0
 fi
 
-EMSCRIPTEN_VERSION=$(emcc --version 2>&1 | head -1)
+# First line taken in the shell, not with `| head -1`: head closes the pipe while emcc is still
+# printing, and under pipefail the build then dies (exit 120) whenever it loses that race.
+EMSCRIPTEN_VERSION="$(emcc --version)"
+EMSCRIPTEN_VERSION="${EMSCRIPTEN_VERSION%%$'\n'*}"
 echo "[build-wasm] Using: ${EMSCRIPTEN_VERSION}"
 
 PINNED_EMSDK="$(tr -d '[:space:]' < "${REPO_ROOT}/.emsdk-version" 2>/dev/null || true)"
