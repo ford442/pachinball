@@ -1,8 +1,8 @@
 /**
  * planSceneGraph() decides which nodes the scene post-process Frame Graph has (#461 Slice B).
- * The tier from webgpu-post-process-profile.ts is the one input to "which nodes exist": the
- * image-processing node is left OUT on a strict adapter (not toggled off on a monolithic pipeline),
- * `?nopp=1` and tier `none` have no graph at all, and reduced motion drops sharpen and vignette.
+ * The tier from webgpu-post-process-profile.ts and the player's settings decide: each step down the
+ * tiers leaves a group of nodes OUT (not toggled off), `?nopp=1` and tier `none` have no graph at
+ * all, and reduced motion drops sharpen and vignette.
  * Pure: no Babylon.
  */
 
@@ -19,8 +19,9 @@ import {
 } from '../src/game/scene-graph-plan'
 import { QualityTier } from '../src/game-elements/visual-language'
 import {
-  FULL_PIPELINE_UNIFORM_BUFFER_ESTIMATE,
+  downgradePostProcessTier,
   resolveWebGPUPostProcessProfile,
+  type WebGPUPostProcessTier,
 } from '../src/game/webgpu-post-process-profile'
 
 const FLAGS: SceneGraphFlags = {
@@ -52,14 +53,26 @@ describe('planSceneGraph', () => {
   })
 
   it('bloom-only tier is bloom and nothing else: no image-processing, FXAA or sharpen node', () => {
-    for (const tier of ['bloom-only', 'conservative'] as const) {
-      const plan = planSceneGraph({ ...FLAGS, tier })
-      expect(plan.nodes).toEqual(['bloom'])
-      expect(plan.vignette).toBe(false)
-      expect(plan.omitted).toContainEqual({ node: 'imageProcessing', reason: 'tier' })
-      expect(plan.omitted).toContainEqual({ node: 'fxaa', reason: 'tier' })
-      expect(plan.omitted).toContainEqual({ node: 'sharpen', reason: 'tier' })
+    const plan = planSceneGraph({ ...FLAGS, tier: 'bloom-only' })
+    expect(plan.nodes).toEqual(['bloom'])
+    expect(plan.vignette).toBe(false)
+    expect(plan.omitted).toContainEqual({ node: 'imageProcessing', reason: 'tier' })
+    expect(plan.omitted).toContainEqual({ node: 'fxaa', reason: 'tier' })
+    expect(plan.omitted).toContainEqual({ node: 'sharpen', reason: 'tier' })
+  })
+
+  it('each step down the tiers removes a group of nodes: HIGH-only, then the grade, then everything', () => {
+    const high: SceneGraphFlags = { ...FLAGS, quality: QualityTier.HIGH, heavyAvailable: true }
+    const steps: string[][] = []
+    for (let tier: WebGPUPostProcessTier | null = 'full'; tier; tier = downgradePostProcessTier(tier)) {
+      steps.push([...planSceneGraph({ ...high, tier }).nodes])
     }
+    expect(steps).toEqual([
+      ['ssao', 'ssr', 'motionBlur', 'bloom', 'imageProcessing', 'sharpen', 'fxaa'],
+      ['bloom', 'imageProcessing', 'sharpen', 'fxaa'],
+      ['bloom'],
+      [],
+    ])
   })
 
   it('tier none has no node at all', () => {
@@ -132,19 +145,12 @@ describe('planSceneGraph', () => {
     }
   })
 
-  it('takes its tier from resolveWebGPUPostProcessProfile, so the same adapters get the same nodes', () => {
-    const nodesAt = (cap: number) =>
-      planSceneGraph({ ...FLAGS, tier: resolveWebGPUPostProcessProfile(webgpuEngine(cap)).tier }).nodes
-    // The spec minimum (12) is below the estimate: no image-processing node.
-    expect(nodesAt(12)).toEqual(['bloom'])
-    expect(nodesAt(FULL_PIPELINE_UNIFORM_BUFFER_ESTIMATE - 1)).toEqual(['bloom'])
-    expect(nodesAt(FULL_PIPELINE_UNIFORM_BUFFER_ESTIMATE)).toContain('imageProcessing')
-    expect(nodesAt(24)).toContain('imageProcessing')
-  })
-
-  it('WebGL2 resolves to the full tier, so it gets the full node set', () => {
-    const profile = resolveWebGPUPostProcessProfile({ getClassName: () => 'Engine' } as never)
-    expect(planSceneGraph({ ...FLAGS, tier: profile.tier }).nodes).toContain('imageProcessing')
+  it('takes its tier from resolveWebGPUPostProcessProfile: a 12-buffer adapter gets what WebGL2 gets', () => {
+    const nodes = (engine: never) =>
+      planSceneGraph({ ...FLAGS, tier: resolveWebGPUPostProcessProfile(engine).tier }).nodes
+    const webgl2 = { getClassName: () => 'Engine' } as never
+    expect(nodes(webgl2)).toContain('imageProcessing')
+    expect(nodes(webgpuEngine(12))).toEqual(nodes(webgl2))
   })
 })
 

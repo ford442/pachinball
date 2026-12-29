@@ -81,7 +81,7 @@ describe('gpu degrade telemetry', () => {
   it('defaults featureLevel to the level the engine actually booted on', () => {
     // The post-process layer can see "this is WebGPU" but not "this is the compat retry".
     setActiveGpuFeatureLevel('compatibility')
-    recordGpuDegrade('postprocess-tier-boot', undefined, 'tier bloom-only: cap 12')
+    recordGpuDegrade('postprocess-tier-runtime', undefined, 'tier bloom-only: cap 12')
 
     expect(getGpuDegrades()[0].featureLevel).toBe('compatibility')
   })
@@ -172,7 +172,7 @@ describe('formatGpuProbeSummary', () => {
   it('carries backend, feature level, pp tier and degrade count', () => {
     recordGpuProbeEngine('webgpu', 'compatibility')
     recordGpuProbePostProcess('bloom-only', 12)
-    recordGpuDegrade('postprocess-tier-boot', 'compatibility')
+    recordGpuDegrade('postprocess-tier-runtime', 'compatibility')
     expect(formatGpuProbeSummary()).toBe(
       '[Bootstrap] GPU probe: backend=webgpu featureLevel=compatibility pp=bloom-only maxUBO/stage=12 degrades=1',
     )

@@ -25,9 +25,7 @@ export type GpuDegradePath =
   | 'webgpu-featurelevel'
   /** WebGPU failed at every feature level; the engine is WebGL2. */
   | 'webgl2-fallback'
-  /** The adapter's uniform-buffer cap forced a reduced post-process tier at startup. */
-  | 'postprocess-tier-boot'
-  /** A WebGPU validation error forced a further tier downgrade while playing. */
+  /** A WebGPU validation error (or a scene graph that cannot be built) forced a lower post-process tier. */
   | 'postprocess-tier-runtime'
   /** The GPU device went away at runtime. */
   | 'context-lost'

@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect, vi, type Mock } from 'vitest'
-import { ScenePostController, type ScenePostOwner } from '../src/game/scene-post-controller'
+import { parseToneMapping, ScenePostController, type ScenePostOwner } from '../src/game/scene-post-controller'
 
 function owner(): ScenePostOwner & { requestRebuild: Mock; dispose: Mock } {
   return { requestRebuild: vi.fn(), dispose: vi.fn() }
@@ -78,6 +78,14 @@ describe('ScenePostController', () => {
       vignetteWeight: 1.5,
       colorCurvesEnabled: false,
     })
+  })
+
+  it('reads the ?tonemap= review flag: aces or neutral, and nothing otherwise', () => {
+    expect(parseToneMapping('?tonemap=aces')).toBe(1)
+    expect(parseToneMapping('?renderer=webgpu&tonemap=neutral')).toBe(2)
+    for (const off of ['', '?tonemap=off', '?tonemap=', '?tonemap=ACES', '?nopp=1']) {
+      expect(parseToneMapping(off)).toBeNull()
+    }
   })
 
   it('dispose() disposes the attached graph once and detaches it', () => {

@@ -346,6 +346,33 @@ What this says:
 - `removeExtraBalls` used to leave the extra balls' `TrailMesh` (and its material) behind; it now disposes them and returns the
   material to the pool.
 
+### WebGPU boots at the full post-process tier (2026-12-29)
+
+A 12-uniform-buffer adapter (nearly every WebGPU one) booted `bloom-only`; it now boots `full`, so it gained the
+image-processing and sharpen passes (FXAA on LOW, and SSAO / SSR / motion blur with their geometry pass on HIGH).
+
+GPU frame time is the engine's timestamp-query counter, 30 frames per config, median; two runs each, on the gameplay
+view. **Chromium + SwiftShader on a 4-core container: this is software rasterisation, not a GPU.** It shows whether
+the added passes are large next to the scene, not what a player's GPU will take. A real-GPU measurement is still owed.
+
+| Quality | Before (`bloom-only`) | After (`full`) | What `full` adds |
+| --- | --- | --- | --- |
+| LOW | 258 / 261 ms (A/B, below) | 286 / 256 ms | image processing, FXAA |
+| MEDIUM | 569 / 533 ms | 542 / 559 ms | image processing, sharpen |
+| HIGH (one run each) | 566 ms | 774 ms | geometry pass, SSAO, SSR, motion blur, image processing, sharpen |
+
+- **LOW and MEDIUM** differ by less than the run-to-run spread (about 10 %).
+- **HIGH** costs about 200 ms more (+37 %): the geometry pass draws the scene a second time. Expect a real cost on a
+  GPU too. The sustained-jank handler still drops HIGH to MEDIUM, which removes these nodes.
+- **LOW "before" is an A/B on the new code** (`full` forced to `bloom-only` on the same page). The old code cannot be
+  timed there: switching MEDIUM → LOW at runtime on WebGPU drew a black screen (Babylon 9.40 keeps a mismatched depth
+  format when a target's MSAA sample count changes in place). The graph now allocates a new target instead. The
+  sustained-jank handler makes that same switch, so a MEDIUM device that ran slow hit it.
+- LOW is cheaper than MEDIUM mostly because it has no 4× MSAA.
+
+Bundle (`npm run check:bundle`): entry chunk 218.66 → 218.85 KB gzip (budget 225), initial JS 254.33 → 254.51 KB
+(budget 256).
+
 ## Bundle budget
 
 `node scripts/check-bundle-size.mjs --print` reports `entryGzipKb` (the module script `index.html` boots) and

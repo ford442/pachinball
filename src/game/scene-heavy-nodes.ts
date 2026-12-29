@@ -101,6 +101,12 @@ export function addGeometryPass(
   geometry.depthTest = true
   geometry.depthWrite = true
   geometry.disableShadows = true
+  // Nothing blended goes into the G-buffer: a see-through surface has no one depth or normal (the old
+  // prepass left them out too), and blending into the r32float view depth is a WebGPU validation
+  // error (float32 is only blendable with an optional feature), which left HIGH drawing nothing.
+  geometry.renderTransparentMeshes = false
+  geometry.renderParticles = false
+  geometry.renderSprites = false
   geometry.textureDescriptions = [
     { type: Constants.PREPASS_DEPTH_TEXTURE_TYPE, textureType: Constants.TEXTURETYPE_FLOAT, textureFormat: Constants.TEXTUREFORMAT_RED },
     ...(need.viewNormal

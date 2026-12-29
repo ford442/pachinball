@@ -1,6 +1,6 @@
 /**
- * Post-processing management — the quality-tier knobs, the WebGPU uniform-buffer overflow guard,
- * and the bloom-kick/camera-shake decay loop. The passes themselves are nodes of the scene
+ * Post-processing management — the quality-tier knobs, the WebGPU uniform-buffer overflow guard
+ * (one tier down at a time), and the bloom-kick/camera-shake decay loop. The passes themselves are nodes of the scene
  * Frame Graph (`scene-frame-graph.ts`, #461 Slice B); this class decides which nodes exist
  * (`planSceneGraph()`, from the tier in `webgpu-post-process-profile.ts`) and keeps the graph in step
  * with quality, accessibility and runtime degrades.
@@ -18,11 +18,13 @@ import '@babylonjs/core/Materials/Textures/multiRenderTarget'
 import '@babylonjs/core/Meshes/meshBlendingTag'
 import {
   downgradePostProcessTier,
+  isInvalidPipelineError,
   isUniformBufferLimitError,
   isWebGPUEngine,
   recordPostProcessTierDegrade,
   resolveWebGPUPostProcessProfile,
   type WebGPUPostProcessProfile,
+  type WebGPUPostProcessTier,
 } from './webgpu-post-process-profile'
 import {
   BLOOM_QUALITY_PROFILE,
@@ -32,7 +34,7 @@ import {
   type SceneGraphFlags,
   type SceneGraphPlan,
 } from './scene-graph-plan'
-import { ScenePostController } from './scene-post-controller'
+import { parseToneMapping, ScenePostController } from './scene-post-controller'
 import { isSoftwareRasterizer } from '../engine/software-rasterizer'
 import { resolveGpuCapabilities } from '../engine/gpu-capabilities'
 import { isMobileUserAgent } from '../engine/engine-options'
@@ -41,6 +43,12 @@ import { QualityTier, INTENSITY } from '../game-elements'
 import { getMaterialLibrary } from '../materials'
 import { GameConfig } from '../config'
 import type { RendererHost } from './game-renderer'
+
+/**
+ * Rendered frames after a tier step (counted once the new graph is in) during which further errors
+ * are the same failure still arriving: WebGPU reports them asynchronously, several per overflow.
+ */
+export const OVERFLOW_SETTLE_FRAMES = 30
 
 /** What `getGraphInfo()` reports: the plan always, the built graph once it exists. */
 export interface SceneGraphReport {
@@ -73,6 +81,10 @@ export class PostProcessManager {
   /** Software rasteriser: the HIGH-only nodes cost more than it can pay. */
   private _isSwiftShader = false
   private _webgpuErrorListener: ((event: Event) => void) | null = null
+  /** A uniform-buffer overflow has been reported: a pipeline that stays invalid now means "step again". */
+  private _overflowSeen = false
+  /** Frames left in which errors are not acted on (see `OVERFLOW_SETTLE_FRAMES`). */
+  private _overflowHoldFrames = 0
 
   /** The knobs `EffectsSystem` and the tiers write; it outlives any one graph. */
   private controller: ScenePostController | null = null
@@ -112,21 +124,8 @@ export class PostProcessManager {
     const effectIntensity = accessibility?.effectIntensity ?? 1.0
 
     this._postProcessProfile = resolveWebGPUPostProcessProfile(this.host.engine)
-    // Any tier below `full` is a silent visual downgrade; make it countable.
-    recordPostProcessTierDegrade('postprocess-tier-boot', this._postProcessProfile)
-    if (this._postProcessProfile.tier === 'none') {
-      console.warn(
-        `[GameRenderer] WebGPU post-process disabled (${this._postProcessProfile.reason})`,
-      )
-      this.host.postProcessDegraded = true
-      return
-    }
-    if (this._postProcessProfile.tier !== 'full') {
-      this.host.postProcessDegraded = true
-      console.warn(
-        `[GameRenderer] WebGPU post-process tier: ${this._postProcessProfile.tier} (${this._postProcessProfile.reason})`,
-      )
-    }
+    // The GPU probe's answer to "what did this session get" (always `full` at boot).
+    recordPostProcessTierDegrade(this._postProcessProfile)
 
     const controller = new ScenePostController()
     this.controller = controller
@@ -136,6 +135,13 @@ export class PostProcessManager {
     const bloomSafe = !reducedMotion && effectIntensity > 0
     controller.bloomThreshold = 0.75
     this.applyBloomKnobs(qualityTier, effectIntensity)
+
+    // Review flag: off by default, see docs/FRAME_GRAPH.md "The cabinet grade".
+    const toneMapping = parseToneMapping(window.location.search)
+    if (toneMapping !== null) {
+      controller.imageProcessingState.toneMappingType = toneMapping
+      controller.imageProcessingState.toneMappingEnabled = true
+    }
 
     this._isSwiftShader = isSoftwareRasterizer(this.host.engine)
     this.replan()
@@ -163,6 +169,9 @@ export class PostProcessManager {
     // Per-frame decay for bloom kick and camera shake
     scene.onBeforeRenderObservable.add(() => {
       const dt = scene.getEngine().getDeltaTime() * 0.001
+
+      // The hold after a tier step starts once the new graph is the one running.
+      if (this._overflowHoldFrames > 0 && !this.getGraphInfo().pending) this._overflowHoldFrames--
 
       // Global bloom spike decay
       if (this._bloomKickTimer > 0 && this.host.bloomPipeline) {
@@ -268,10 +277,10 @@ export class PostProcessManager {
     controller.bloomWeight = Math.min(baseWeight, profile.maxWeight)
   }
 
-  private planFlags(): SceneGraphFlags {
+  private planFlags(tier: WebGPUPostProcessTier = this._postProcessProfile?.tier ?? 'full'): SceneGraphFlags {
     const { accessibility, qualityTier } = this.host
     return {
-      tier: this._postProcessProfile?.tier ?? 'full',
+      tier,
       quality: qualityTier,
       reducedMotion: accessibility?.reducedMotion ?? GameConfig.camera.reducedMotion,
       effectIntensity: accessibility?.effectIntensity ?? 1.0,
@@ -313,16 +322,19 @@ export class PostProcessManager {
     const previous = this.plan
     this.plan = plan
     controller.setImageProcessingPresent(plan.nodes.includes('imageProcessing'), plan.vignette)
-    // Materials leave image processing to the post-process while that node exists. Set up front, so
-    // they compile once rather than again when the graph arrives; the graph keeps it in step after.
+    // Materials leave image processing to the post-process while that node exists. With no graph yet,
+    // set it up front so they compile once. A running graph changes it when it swaps generations, so
+    // the old passes and the materials never both grade (or neither), and frozen materials are thawed.
     const config = this.host.scene?.imageProcessingConfiguration
-    if (config) config.applyByPostProcess = plan.nodes.includes('imageProcessing')
+    if (config && !this.graph) config.applyByPostProcess = plan.nodes.includes('imageProcessing')
 
     if (plan.nodes.length === 0) {
       if (previous && previous.nodes.length > 0) this.dropGraph()
       return
     }
-    if (this.graph && previous && sameSceneGraph(previous, plan)) return
+    // The same graph needs no rebuild, unless one is still queued: a queued build is for the plan object
+    // it was given and skips itself once there is a newer one, so the newer one has to be queued too.
+    if (this.graph && previous && sameSceneGraph(previous, plan) && this.pendingBuilds === 0) return
     this.enqueueGraph(plan)
   }
 
@@ -388,7 +400,7 @@ export class PostProcessManager {
         tier: 'none',
         reason: `scene graph build failed: ${message}`,
       }
-      recordPostProcessTierDegrade('postprocess-tier-runtime', this._postProcessProfile, from)
+      recordPostProcessTierDegrade(this._postProcessProfile, from)
     }
     this.host.postProcessDegraded = true
     this.dropGraph()
@@ -413,37 +425,49 @@ export class PostProcessManager {
     this._webgpuErrorListener = (event: Event) => {
       const gpuEvent = event as GPUUncapturedErrorEvent
       const message = gpuEvent.error?.message ?? 'unknown WebGPU error'
-      if (!isUniformBufferLimitError(message)) return
+      if (isUniformBufferLimitError(message)) this._overflowSeen = true
+      else if (!this._overflowSeen || !isInvalidPipelineError(message)) return
 
-      const currentTier = this._postProcessProfile?.tier ?? 'full'
-      const nextTier = downgradePostProcessTier(currentTier)
-      if (!nextTier) return
-
-      console.warn(
-        `[GameRenderer] WebGPU uniform-buffer overflow — downgrading post-process ${currentTier} → ${nextTier}`,
-      )
-      this._postProcessProfile = {
-        ...(this._postProcessProfile ?? resolveWebGPUPostProcessProfile(this.host.engine)),
-        tier: nextTier,
-        reason: `runtime validation: ${message}`,
-      }
-      recordPostProcessTierDegrade(
-        'postprocess-tier-runtime',
-        this._postProcessProfile,
-        currentTier,
-      )
-      this.host.postProcessDegraded = true
-
-      // Rebuild the graph at the lower tier; `none` has no nodes, so that drops it and the camera
-      // renders straight to the canvas.
-      this.replan()
-      if (nextTier === 'none') {
-        this.dropGraph()
-        this.disposeBloomPipeline()
-      }
+      // Errors still arriving for the step already taken: a rebuild in flight, or just swapped in.
+      if (this._overflowHoldFrames > 0 || this.getGraphInfo().pending) return
+      this.stepDownTier(message)
     }
 
     device.addEventListener('uncapturederror', this._webgpuErrorListener)
+  }
+
+  /**
+   * One level down: rebuild the graph without the next group of nodes. `none` has no node, so that
+   * drops the graph and the camera renders straight to the canvas.
+   *
+   * A level that would build the very same graph (there is no HIGH-only node below HIGH, say) removes
+   * nothing, and the broken pipeline would stay: it is recorded like any other step and passed
+   * straight through, so the ring buffer always shows one level per entry.
+   */
+  private stepDownTier(message: string): void {
+    let profile = this._postProcessProfile
+    if (!profile || !this.plan) return
+    let steps = 0
+    for (let next = downgradePostProcessTier(profile.tier); next; next = downgradePostProcessTier(next)) {
+      const from = profile.tier
+      const removesNothing = sameSceneGraph(this.plan, planSceneGraph(this.planFlags(next)))
+      profile = { ...profile, tier: next, reason: `runtime validation: ${message}` }
+      console.warn(`[GameRenderer] WebGPU uniform-buffer overflow — downgrading post-process ${from} → ${next}`)
+      recordPostProcessTierDegrade(profile, from)
+      steps++
+      if (!removesNothing) break
+    }
+    if (steps === 0) return
+
+    this._postProcessProfile = profile
+    this.host.postProcessDegraded = true
+    this._overflowHoldFrames = OVERFLOW_SETTLE_FRAMES
+
+    this.replan()
+    if (profile.tier === 'none') {
+      this.dropGraph()
+      this.disposeBloomPipeline()
+    }
   }
 
   private disposeBloomPipeline(): void {

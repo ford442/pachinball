@@ -1,9 +1,18 @@
 /**
- * WebGPU post-process compatibility — the image-processing pass of the old monolithic
- * DefaultRenderingPipeline could exceed maxUniformBuffersPerShaderStage (12 on many Windows
- * adapters). This module picks the tier (`full` / `bloom-only` / `none`); `planSceneGraph()`
- * (scene-graph-plan.ts) turns it into the scene Frame Graph's node set, leaving the
- * image-processing node out below `full`. See ENGINE_BOOTSTRAP.md post-process degradation tiers.
+ * WebGPU post-process tiers, and the runtime step-down between them.
+ *
+ * WebGPU boots at tier `full`, like WebGL2: no tier is picked from the adapter's limits. The one
+ * limit that ever mattered here is `maxUniformBuffersPerShaderStage`, and every adapter has at
+ * least 12 (the WebGPU default, in core and compatibility alike). The scene Frame Graph binds far
+ * less: each fullscreen pass and the HIGH-only geometry pass stay within that, which
+ * `tests/webgpu-uniform-buffers.spec.ts` measures on every pipeline it creates. (The old cut-off of
+ * 17 was an estimate for Babylon's `DefaultRenderingPipeline`, which no longer exists, and it left
+ * nearly every WebGPU player on bloom alone: 12 is also the most a D3D12 adapter reports.)
+ *
+ * What remains is the safety net. An overflow that does happen (a browser counting differently, a
+ * node added later) arrives as an `uncapturederror`, and `PostProcessManager` steps down one level
+ * at a time: `full` → `conservative` → `bloom-only` → `none`. `planSceneGraph()`
+ * (scene-graph-plan.ts) turns a tier into the graph's node set.
  */
 
 import type { Engine } from '@babylonjs/core/Engines/engine'
@@ -15,15 +24,15 @@ import { recordGpuDegrade, recordGpuProbePostProcess } from '../engine/gpu-degra
 export const WEBGPU_DEFAULT_MAX_UNIFORM_BUFFERS_PER_STAGE = 12
 
 /**
- * Estimated uniform buffers for DefaultRenderingPipeline's vertex stage (bloom +
- * image-processing stack). Babylon still bound the full layout even when toggles
- * disabled FXAA/sharpen/vignette — adapters below this cap get the `bloom-only` tier, whose
- * graph has no image-processing node at all. The cut-off is unchanged, so the same adapters
- * land on the same tiers they always did.
+ * - `full`: every node the quality tier and accessibility settings allow.
+ * - `conservative`: no HIGH-only node (SSAO, SSR, motion blur), so no geometry pass.
+ * - `bloom-only`: bloom alone; materials grade their own output.
+ * - `none`: no graph; the camera renders straight to the canvas.
  */
-export const FULL_PIPELINE_UNIFORM_BUFFER_ESTIMATE = 17
-
 export type WebGPUPostProcessTier = 'full' | 'conservative' | 'bloom-only' | 'none'
+
+/** Highest first: a downgrade moves one place to the right. */
+const TIER_ORDER: readonly WebGPUPostProcessTier[] = ['full', 'conservative', 'bloom-only', 'none']
 
 export interface WebGPUPostProcessProfile {
   readonly isWebGPU: boolean
@@ -50,11 +59,8 @@ export function readMaxUniformBuffersPerStage(engine: Engine | WebGPUEngine): nu
   return WEBGPU_DEFAULT_MAX_UNIFORM_BUFFERS_PER_STAGE
 }
 
-/** Pick a post-process tier from the adapter uniform-buffer cap. */
-export function resolveWebGPUPostProcessProfile(
-  engine: Engine | WebGPUEngine,
-  forcedTier?: WebGPUPostProcessTier,
-): WebGPUPostProcessProfile {
+/** The tier a session starts on: `full`, with the adapter cap recorded for the GPU probe. */
+export function resolveWebGPUPostProcessProfile(engine: Engine | WebGPUEngine): WebGPUPostProcessProfile {
   if (!isWebGPUEngine(engine)) {
     return {
       isWebGPU: false,
@@ -64,57 +70,29 @@ export function resolveWebGPUPostProcessProfile(
     }
   }
 
-  const maxUniformBuffersPerStage = readMaxUniformBuffersPerStage(engine)
-
-  if (forcedTier) {
-    return {
-      isWebGPU: true,
-      maxUniformBuffersPerStage,
-      tier: forcedTier,
-      reason: `forced ${forcedTier} profile`,
-    }
-  }
-
-  if (
-    maxUniformBuffersPerStage !== null &&
-    maxUniformBuffersPerStage < FULL_PIPELINE_UNIFORM_BUFFER_ESTIMATE
-  ) {
-    return {
-      isWebGPU: true,
-      maxUniformBuffersPerStage,
-      tier: 'bloom-only',
-      reason: `adapter maxUniformBuffersPerShaderStage=${maxUniformBuffersPerStage} < estimated DefaultRenderingPipeline minimum (${FULL_PIPELINE_UNIFORM_BUFFER_ESTIMATE}) — bloom-only graph, no image-processing node`,
-    }
-  }
-
   return {
     isWebGPU: true,
-    maxUniformBuffersPerStage,
+    maxUniformBuffersPerStage: readMaxUniformBuffersPerStage(engine),
     tier: 'full',
-    reason: 'adapter supports the full image-processing stack',
+    reason: 'the scene graph nodes fit every WebGPU adapter',
   }
 }
 
 /**
- * Push a tier degrade into the shared ring buffer.
+ * Record the tier in play, and push a downgrade into the shared degrade ring buffer.
  *
- * Tier downgrades were the one degrade path with no observable surface at all — they are
- * also the one most likely to be silently costing players visual fidelity, so the `reason`
- * string the profile already computes is routed straight into `detail`.
- *
- * A no-op at tier `full`: that is the undegraded path and must not fill the ring buffer.
+ * A tier downgrade is otherwise silent while costing the player visual fidelity, so the profile's
+ * `reason` is routed straight into `detail`. Tier `full` is the undegraded path and only reaches
+ * the probe: it must not fill the ring buffer.
  */
 export function recordPostProcessTierDegrade(
-  path: 'postprocess-tier-boot' | 'postprocess-tier-runtime',
   profile: WebGPUPostProcessProfile,
   fromTier?: WebGPUPostProcessTier,
 ): void {
-  // The probe records the tier in play whether or not it is a degrade — `full` is the
-  // answer to "what did this session get" just as much as `bloom-only` is.
   recordGpuProbePostProcess(profile.tier, profile.maxUniformBuffersPerStage)
   if (profile.tier === 'full') return
   const transition = fromTier ? `${fromTier} \u2192 ${profile.tier}` : `tier ${profile.tier}`
-  recordGpuDegrade(path, undefined, `${transition}: ${profile.reason}`)
+  recordGpuDegrade('postprocess-tier-runtime', undefined, `${transition}: ${profile.reason}`)
 }
 
 /** True when a WebGPU validation error indicates uniform-buffer overflow. */
@@ -123,15 +101,16 @@ export function isUniformBufferLimitError(message: string): boolean {
   return lower.includes('uniform buffers') && lower.includes('exceeds the maximum')
 }
 
-/** Downgrade tier after a runtime WebGPU validation failure. */
-export function downgradePostProcessTier(current: WebGPUPostProcessTier): WebGPUPostProcessTier | null {
-  if (current === 'full' || current === 'conservative' || current === 'bloom-only') return 'none'
-  return null
+/**
+ * True when a validation error says something is still being built or drawn with a broken pipeline.
+ * Babylon caches pipelines, so an overflowing one reports its overflow once and then only this, on
+ * every frame that draws with it.
+ */
+export function isInvalidPipelineError(message: string): boolean {
+  return /\[Invalid (RenderPipeline|PipelineLayout|BindGroupLayout)\b/.test(message)
 }
 
-/** True when the active WebGPU adapter is below the cap the `full` tier needs. */
-export function isWebGPUAdapterStrictForPostProcess(engine: Engine | WebGPUEngine): boolean {
-  if (!isWebGPUEngine(engine)) return false
-  const cap = readMaxUniformBuffersPerStage(engine)
-  return cap !== null && cap < FULL_PIPELINE_UNIFORM_BUFFER_ESTIMATE
+/** The next tier down after a runtime WebGPU validation failure; null below `none`. */
+export function downgradePostProcessTier(current: WebGPUPostProcessTier): WebGPUPostProcessTier | null {
+  return TIER_ORDER[TIER_ORDER.indexOf(current) + 1] ?? null
 }
