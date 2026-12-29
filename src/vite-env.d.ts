@@ -49,3 +49,8 @@ interface Window {
   getReelsTelemetry?: () => import('./display/display-reels').ReelsRenderTelemetrySnapshot
   resetReelsTelemetry?: () => void
 }
+
+/** The Keyboard API's layout map (Chromium); absent elsewhere. Labels keys in `controls/key-labels`. */
+interface Navigator {
+  readonly keyboard?: { getLayoutMap(): Promise<ReadonlyMap<string, string>> }
+}

@@ -6,7 +6,7 @@ This document is the canonical mental model for campaign progression.
 
 - **Campaign progression truth:** `AdventureTrackProgression` + `AdventureProgressionSupervisor` (`src/adventure/`)
 - **Legacy free-form progression:** `AdventureState` (persisted free-form progress + ball-trail/skin rewards; `@deprecated`). Its level-select flow and `ADVENTURE_LEVELS` are retired — the Levels button opens the campaign stage map.
-- **Free-map scenario overlay:** `dynamic-scenarios.ts` is debug-only. Gate with `?scenarios=1` (D/S keys). It shares `gameMode` with campaign portal fallback and is **mutually exclusive with campaign**. Do not fold `DYNAMIC_SCENARIOS` into `TrackManifest`.
+- **Free-map scenario overlay:** `dynamic-scenarios.ts` is debug-only. Gate with `?scenarios=1` (N/S keys). It shares `gameMode` with campaign portal fallback and is **mutually exclusive with campaign**. Do not fold `DYNAMIC_SCENARIOS` into `TrackManifest`.
 
 These systems are intentionally separated to avoid silent dual-state bugs.
 

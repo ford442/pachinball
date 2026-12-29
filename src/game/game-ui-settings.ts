@@ -39,6 +39,7 @@ export function showPauseMenu(
       <button type="button" data-testid="pause-resume-btn" data-action="resume" style="margin:0;flex:1;border-color:${PALETTE.CYAN};color:${PALETTE.CYAN};">Resume</button>
       <button type="button" data-action="restart" style="margin:0;flex:1;border-color:${PALETTE.GOLD};color:${PALETTE.GOLD};">Restart Run</button>
     </div>
+    <button type="button" data-open-controls style="margin:0 0 8px;width:100%;">Controls</button>
     <label style="display:flex;flex-direction:column;gap:4px;margin:8px 0;">
       <span>Master Volume</span>
       <input data-testid="pause-master-volume" type="range" min="0" max="1" step="0.05" value="${settings.masterVolume.toFixed(2)}" />
@@ -71,7 +72,7 @@ export function showPauseMenu(
       <input type="checkbox" data-setting="hapticsEnabled" ${settings.hapticsEnabled ? 'checked' : ''} />
       <span>Haptics (vibration)</span>
     </label>
-    <p style="margin:10px 0 0;color:${PALETTE.AMBIENT};font-size:0.74rem;">ESC resumes • A/Space select • B/Escape back</p>
+    <p style="margin:10px 0 0;color:${PALETTE.AMBIENT};font-size:0.74rem;">ESC resumes • Gamepad: d-pad moves, A selects, B or Start resumes</p>
   `
 
   overlay.innerHTML = ''

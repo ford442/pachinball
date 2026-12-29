@@ -42,6 +42,7 @@ import { bootError, bootWarn } from './boot-log'
 import { engineDrawCallCount } from './engine/create-engine'
 import type { MachineDescriptor } from './schemas/machine'
 import { MachineMenu } from './machine/machine-menu'
+import { ControlsMenu } from './controls/controls-menu'
 import { runPlayfieldOf } from './table/playfield'
 import { resolveGameScreens } from './game/game-screens'
 import { profileStore } from './profile/profile-store'
@@ -75,6 +76,8 @@ export class Game
   readonly frameScheduler: FrameScheduler
   /** The start screen's machine row and picker, and this machine's best-score key (#658). */
   readonly machineMenu: MachineMenu
+  /** The controls screen's buttons, the key hints and gamepad menu navigation (#659). */
+  readonly controlsMenu: ControlsMenu
 
   constructor(engine: Engine | WebGPUEngine, physics: PhysicsSystem = new PhysicsSystem(), options: GameOptions = {}) {
     super(engine)
@@ -90,6 +93,14 @@ export class Game
       frames: this.frameScheduler,
       machine: this.machine,
       location: window.location,
+      onError: (message) => this.uiManager?.showMessage(message, 3000),
+    })
+    this.controlsMenu = new ControlsMenu({
+      signal: this.signal,
+      frames: this.frameScheduler,
+      isPaused: () => this.stateManager?.isPaused() ?? false,
+      isPlaying: () => this.stateManager?.isPlaying() ?? false,
+      isOtherDialogOpen: () => this.machineMenu.isOpen(),
       onError: (message) => this.uiManager?.showMessage(message, 3000),
     })
   }
@@ -207,6 +218,7 @@ export class Game
       })
 
       this.machineMenu.bind()
+      this.controlsMenu.bind()
       this.bestScore = profileStore.getBest(this.machineMenu.bestKey)
 
       const settings = SettingsManager.load()
@@ -323,6 +335,7 @@ export class Game
         onReset: () => this.resetBall(),
         onStart: () => { if (!this.machineMenu.isOpen()) void this.lifecycle?.startGame() },
         onMachines: () => { if (!this.machineMenu.isOpen()) void this.machineMenu.open() },
+        isSuspended: () => this.controlsMenu.isBlocking(),
         onAdventureToggle: () => runMidRunSwitch(this, () => this.toggleAdventure()),
         onTrackNext: () => this.cycleTrackCheat(1),
         onTrackPrev: () => this.cycleTrackCheat(-1),

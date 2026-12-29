@@ -14,6 +14,10 @@
 }
 
 .settings-panel {
+  /* Taller than the screen on anything smaller than a monitor: it scrolls inside itself. */
+  max-height: calc(100% - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: rgba(0, 20, 30, 0.95);
   padding: 2rem;
   border-radius: 8px;
