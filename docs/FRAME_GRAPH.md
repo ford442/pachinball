@@ -275,7 +275,7 @@ count. `window.bootstrapGpuProbe.postProcessTier` is unchanged.
 | Limit / failure | Handled by | In the graph |
 |---|---|---|
 | `maxUniformBuffersPerShaderStage` (12 on many adapters) | Nothing up front: every adapter boots at tier `full` | Every node fits (table above). The adapter's limit decides how many lights a lit material binds (Babylon), not which nodes exist |
-| Runtime WebGPU validation error (uniform-buffer overflow) | `isUniformBufferLimitError` (then `isInvalidPipelineError` while it persists) → `downgradePostProcessTier`, **one level at a time**: `full` → `conservative` (no SSAO / SSR / motion blur / geometry pass) → `bloom-only` (no image processing, sharpen, FXAA) → `none` | The manager re-plans at the lower tier and ignores further errors until the new graph has rendered `OVERFLOW_SETTLE_FRAMES` frames. A level that removes no node is passed straight through. `none` has no node: the graph is disposed and the camera renders to the canvas. Each level is one `postprocess-tier-runtime` entry, with the same `[Bootstrap][gpu-degrade]` marker |
+| Runtime WebGPU validation error (uniform-buffer overflow) | `isUniformBufferLimitError` (then `isInvalidPipelineError` while it persists) → `downgradePostProcessTier`, **one level at a time**: `full` → `conservative` (no SSAO / SSR / motion blur / geometry pass) → `bloom-only` (no image processing, sharpen, FXAA) → `none` | The manager re-plans at the lower tier and ignores further errors until the new graph has rendered `OVERFLOW_SETTLE_FRAMES` frames. A level that removes no node is passed straight through. `none` has no node: the graph is disposed and the camera renders to the canvas. Each level is one `postprocess-tier-runtime` entry, with the same `[Bootstrap][gpu-degrade]` marker. On WebGPU the graph records into a command buffer of its own (see below the table) |
 | The graph fails to build (chunk fetch, shader, device) | `PostProcessManager.onGraphFailed` | Treated as tier `none`, recorded as `postprocess-tier-runtime` with the error as the reason, `game.postProcessDegraded = true`. A *rebuild* that fails keeps the running generation |
 | WebGPU device creation | `create-engine.ts`: `core` + max limits → `compatibility` → WebGL2 (`ENGINE_BOOTSTRAP.md`) | Unchanged. Both graphs build on all three (spike above; `WEBGPU_CI=1` runs the scene graph spec on `core` and `compatibility`) |
 | Optional WebGPU features (`float32-filterable`, `timestamp-query`, …) | `requiredFeatures: []`; checked at the point of use | A node that wants one checks `adapter.features` when the graph is built and falls back. **Never** add it to `requiredFeatures` (no node needs one today) |
@@ -284,6 +284,14 @@ count. `window.bootstrapGpuProbe.postProcessTier` is unchanged.
 | `?nopp=1` | `PostProcessManager.setup()` returns before any state exists | No graph, no controller; the backbox graph is the composite only |
 | Reduced motion / photosensitive (`detectAccessibility()`) | `syncAccessibility()` re-plans (settings screen) and `applyQualityTier` re-plans (pause menu) | Reduced motion drops bloom, sharpen, the vignette and the HIGH-only nodes; photosensitive leaves the backbox CRT / jackpot nodes out, as in Slice A |
 | `scene.postProcessesEnabled = false` (SceneOptimizer under load) | `Scene.postProcessesEnabled` | The camera renders to the canvas that frame and the graph does not run, as the camera post-processes did |
+
+**The graph has its own command buffer on WebGPU.** WebGPU discards a whole command buffer that uses one invalid
+pipeline. `SceneFrameGraph` calls `engine.flushFramebuffer()` before and after `execute()`, so a pass the adapter cannot
+build loses the post-processing until the step down, and nothing else. In the shared buffer it also lost whatever else
+that frame recorded. At boot that included the work Babylon does once, on the GPU (the environment map and BRDF table
+decode): the ladder completed, the errors stopped, and the table stayed unlit for the session. The price is two more
+queue submits per frame (`RENDER_BUDGET.md`). `tests/webgpu-uniform-buffers.spec.ts` breaks the bloom pass at boot and
+reads both textures back.
 
 We do **not** probe and clamp limits (see `ENGINE_BOOTSTRAP.md`, "Why we don't probe-and-clamp"),
 and the graph must not reintroduce that.

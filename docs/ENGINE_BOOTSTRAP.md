@@ -302,6 +302,10 @@ pipeline that stays broken raises `[Invalid RenderPipeline …]` every frame, so
 the new graph has rendered `OVERFLOW_SETTLE_FRAMES` frames. A level that would build the same graph (there is no
 HIGH-only node below HIGH) is recorded and passed straight through.
 
+On WebGPU the graph records into a command buffer of its own, so a pass that cannot be built never takes the scene
+render, or one-time GPU work such as the environment map decode, down with it ([`FRAME_GRAPH.md`](FRAME_GRAPH.md),
+"Limits we degrade").
+
 Reduced motion drops bloom, sharpen, the vignette and the HIGH-only nodes. `game.renderer.getSceneGraphInfo()` reports
 the plan, every node left out and why, and the built node list.
 
