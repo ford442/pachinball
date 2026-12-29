@@ -60,6 +60,16 @@ function neededBuffers(nodes: readonly SceneGraphNodeId[]) {
 }
 
 /**
+ * The geometry pass without Babylon's per-pass `light.shadowEnabled` switch, which marks every mesh in
+ * the scene light-dirty twice per shadow light and frame (#657; see `BackboxLayerTask`). The two
+ * shadow receivers keep their shadow terms in this pass; depth, normals, reflectivity and velocity do
+ * not read them.
+ */
+class SceneGeometryTask extends FrameGraphGeometryRendererTask {
+  protected override _setLightsForShadow(): void {}
+}
+
+/**
  * Add the depth clear and the geometry pass for the planned heavy nodes. Depth is cleared by its
  * own task because the geometry renderer clears only its colour attachments.
  */
@@ -90,7 +100,7 @@ export function addGeometryPass(
   clear.depthTexture = depth
   graph.addTask(clear)
 
-  const geometry = new FrameGraphGeometryRendererTask('scene:geometry', graph, scene)
+  const geometry = new SceneGeometryTask('scene:geometry', graph, scene)
   geometry.camera = camera
   // null lists: everything the camera's layer mask shows, which leaves out the backbox layer meshes.
   geometry.objectList = { meshes: null, particleSystems: null }
@@ -100,7 +110,6 @@ export function addGeometryPass(
   geometry.depthTexture = clear.outputDepthTexture
   geometry.depthTest = true
   geometry.depthWrite = true
-  geometry.disableShadows = true
   // Nothing blended goes into the G-buffer: a see-through surface has no one depth or normal (the old
   // prepass left them out too), and blending into the r32float view depth is a WebGPU validation
   // error (float32 is only blendable with an optional feature), which left HIGH drawing nothing.

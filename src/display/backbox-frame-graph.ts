@@ -114,13 +114,25 @@ export interface BackboxGraphInfo {
 
 interface LayerTask {
   source: BackboxLayerSource
-  task: FrameGraphObjectRendererTask
+  task: BackboxLayerTask
 }
 
 interface EffectTask {
   node: BackboxEffectNode
   pass: BackboxEffectPass
   task: FrameGraphCustomPostProcessTask
+}
+
+/**
+ * A layer pass that leaves `light.shadowEnabled` alone.
+ *
+ * Babylon's task switches it off on every light before the pass and back on after it, and each write
+ * that changes the value marks every mesh in the scene light-dirty (`Light._markMeshesAsLightDirty`).
+ * With one task per layer that was about 60 scene-wide sweeps and 2-4 MB of garbage per frame (#657).
+ * No layer mesh sets `receiveShadows`, so its shader has no shadow term whatever the lights say.
+ */
+class BackboxLayerTask extends FrameGraphObjectRendererTask {
+  protected override _setLightsForShadow(): void {}
 }
 
 export class BackboxFrameGraph {
@@ -356,13 +368,12 @@ export class BackboxFrameGraph {
     for (const id of plan.layers) {
       const source = this.options.layers.find((l) => l.id === id)
       if (!source) continue
-      const task = new FrameGraphObjectRendererTask(`backbox:${id}`, fg, this.scene)
+      const task = new BackboxLayerTask(`backbox:${id}`, fg, this.scene)
       task.targetTexture = previous
       task.camera = this.camera
       task.objectList = { meshes: [], particleSystems: [] }
       // Colours go into the composite as authored; the scene pipeline grades the plane once.
       task.disableImageProcessing = true
-      task.disableShadows = true
       if (id === 'physical') {
         // The only 3-D layer (rotating drums): it needs depth within itself. Every later layer is a
         // flat plane drawn over what is already there, so it neither tests nor writes depth.

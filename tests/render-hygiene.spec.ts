@@ -322,6 +322,63 @@ test.describe('render hygiene (#443)', () => {
     expect(compileErrors, 'no shader compile errors with the twin lights').toEqual([])
   })
 
+  test('an idle table marks lights dirty at most twice per frame, on every tier (#657)', async ({ page }) => {
+    test.setTimeout(900_000)
+    await boot(page)
+    await page.evaluate(() => {
+      const game = (window as ProbeWindow).game!
+      game.performanceMonitor.setOnSustainedJank(null)
+      // HIGH's geometry pass is a second renderer that used to switch the shadow lights; let it run here.
+      ;(game.renderer as unknown as SwiftShaderProbe).postProcess._isSwiftShader = false
+    })
+    await page.evaluate(() => (window as ProbeWindow).game!.startGame())
+
+    for (const tier of ['medium', 'high'] as const) {
+      await page.evaluate((t) => (window as ProbeWindow).game!.renderer.applyQualityTier(t as QualityTier), tier)
+      await page.waitForFunction(() => !(window as ProbeWindow).game!.renderer.getSceneGraphInfo().pending, undefined, { timeout: 600_000 })
+      for (let i = 0; i < 40 && (await page.evaluate(() => (window as ProbeWindow).game!.staticSceneGate!.getStats().state)) !== 'frozen'; i++) {
+        await renderFrames(page, 2)
+      }
+
+      // `Light._markMeshesAsLightDirty` walks every scene mesh. The backbox graph used to trigger it
+      // about 60 times per frame by switching `shadowEnabled` on every light around each layer.
+      const sample = await page.evaluate(
+        (count) =>
+          new Promise<{ backboxFrames: number; heavy: boolean; perFrame: number; byLight: Record<string, number> }>((resolve) => {
+            const game = (window as ProbeWindow).game!
+            type Sweeper = { name: string; _markMeshesAsLightDirty(): void }
+            // Every light inherits the one method from Babylon's `Light`.
+            let proto = game.scene.lights[0] as unknown as Sweeper
+            while (!Object.prototype.hasOwnProperty.call(proto, '_markMeshesAsLightDirty')) proto = Object.getPrototypeOf(proto)
+            const original = proto._markMeshesAsLightDirty
+            const byLight: Record<string, number> = {}
+            proto._markMeshesAsLightDirty = function (this: Sweeper) {
+              byLight[this.name] = (byLight[this.name] ?? 0) + 1
+              original.call(this)
+            }
+            const executed = () => game.display.getBackboxGraphInfo().graph?.executedFrames ?? 0
+            const start = executed()
+            let left = count
+            const observer = game.scene.onAfterRenderObservable.add(() => {
+              if (--left > 0) return
+              game.scene.onAfterRenderObservable.remove(observer)
+              proto._markMeshesAsLightDirty = original
+              resolve({
+                backboxFrames: executed() - start,
+                heavy: game.renderer.getSceneGraphInfo().graph?.nodes.includes('scene:geometry') ?? false,
+                perFrame: Object.values(byLight).reduce((a, b) => a + b, 0) / count,
+                byLight,
+              })
+            })
+          }),
+        30,
+      )
+      expect(sample.backboxFrames, `${tier}: the backbox graph ran while counting`).toBeGreaterThan(0)
+      expect(sample.heavy, `${tier}: geometry pass`).toBe(tier === 'high')
+      expect(sample.perFrame, `${tier}: scene-wide light-dirty sweeps per frame ${JSON.stringify(sample.byLight)}`).toBeLessThanOrEqual(2)
+    }
+  })
+
   test('the static-scene gate sees spawns, collects, tier changes, cabinet loads and FEVER windows', async ({ page }) => {
     test.setTimeout(600_000)
     await boot(page)
