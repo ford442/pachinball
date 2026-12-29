@@ -32,8 +32,8 @@ export interface StaticSceneInstallInputs {
   skyboxSize: number
   /** The materials the renderer allowlisted for freezing, each with the reason it is safe. */
   frozenMaterials: ReadonlyArray<readonly [FreezableMaterial, string]>
-  /** WebGL2: re-clamp `maxSimultaneousLights` on these before they are frozen. */
-  clampLights?: (materials: FreezableMaterial[]) => void
+  /** Set the light budget (`maxSimultaneousLights`) on these before they are frozen. */
+  applyLightBudget?: (materials: FreezableMaterial[]) => void
   /** The static shadow map: renders every frame until the first refreeze, then once per refreeze. */
   staticShadows?: StaticSceneTarget | null
 }
@@ -50,7 +50,7 @@ export function installStaticScene(inputs: StaticSceneInstallInputs): StaticScen
   const { scene } = inputs
   const gate = new StaticSceneGate(scene, { eventBus: inputs.eventBus })
 
-  const materials = new FrozenMaterialSet({ clampLights: inputs.clampLights })
+  const materials = new FrozenMaterialSet({ applyLightBudget: inputs.applyLightBudget })
   for (const [material, why] of inputs.frozenMaterials) materials.add(material, why)
   const unregister: Array<() => void> = [gate.registerTarget(materials)]
   if (inputs.staticShadows) unregister.push(gate.registerTarget(inputs.staticShadows))

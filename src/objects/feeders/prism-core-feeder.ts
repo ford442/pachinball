@@ -1,5 +1,4 @@
 import type { AssetContainer } from '@babylonjs/core/assetContainer'
-import { PointLight } from '@babylonjs/core/Lights/pointLight'
 import { createStandardMaterial } from '../../materials/material-basic'
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
@@ -35,7 +34,6 @@ export class PrismCoreFeeder {
   private position: Vector3
   private outerMesh: Mesh | null = null
   private innerMesh: Mesh | null = null
-  private light: PointLight | null = null
 
   private state: PrismCoreState = PrismCoreState.IDLE
   private caughtBalls: PhysicsBody[] = []
@@ -122,7 +120,6 @@ export class PrismCoreFeeder {
       }
     }
     this.energyBloom?.setEnabled(enabled)
-    if (this.light) this.light.setEnabled(enabled)
   }
 
   private createVisuals(): void {
@@ -155,11 +152,6 @@ export class PrismCoreFeeder {
     outerMat.wireframe = true
     this.outerMesh.material = outerMat
 
-    // 3. Light Source
-    this.light = new PointLight("prismLight", this.position.add(new Vector3(0, 2, 0)), this.scene)
-    this.light.diffuse = Color3.Green()
-    this.light.intensity = 1.0
-    this.light.range = 10
   }
 
   private createPhysics(): void {
@@ -287,22 +279,18 @@ export class PrismCoreFeeder {
 
       switch (newState) {
           case PrismCoreState.IDLE:
-              if (this.light) this.light.diffuse = Color3.Green()
               if (innerMat) innerMat.emissiveColor = Color3.Green()
               break
 
           case PrismCoreState.LOCKED_1:
-              if (this.light) this.light.diffuse = Color3.Yellow()
               if (innerMat) innerMat.emissiveColor = Color3.Yellow()
               break
 
           case PrismCoreState.LOCKED_2:
-              if (this.light) this.light.diffuse = Color3.Red()
               if (innerMat) innerMat.emissiveColor = Color3.Red()
               break
 
           case PrismCoreState.OVERLOAD:
-              if (this.light) this.light.diffuse = Color3.White()
               if (innerMat) innerMat.emissiveColor = Color3.White()
 
               // Trigger energy bloom shockwave effect

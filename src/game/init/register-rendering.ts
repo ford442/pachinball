@@ -44,9 +44,8 @@ export function registerRendering(game: Game, { scene }: InitContext, debugTools
   skybox.material = skyboxMaterial
 
   game.effects = new EffectsSystem(scene, game.bloomPipeline, game.accessibility)
-  if (game.keyLight && game.rimLight && game.bounceLight) {
-    game.effects.registerSceneLights(game.keyLight, game.rimLight, game.bounceLight)
-  }
+  const lights = game.lightRig
+  if (lights) game.effects.registerSceneLights(lights.key, lights.rim, lights.bounce)
   const displayConfig: DisplayConfig = adaptLegacyConfig(machineBackboxConfig(GameConfig.backbox, game.machine))
   game.display = new DisplaySystem(scene, game.engine, displayConfig, game.qualityTier, game.accessibility, {
     noPostProcess: new URLSearchParams(window.location.search).has('nopp'),
@@ -60,8 +59,8 @@ export function registerRendering(game: Game, { scene }: InitContext, debugTools
   game.display.setScanlineIntensityMultiplier(initialSettings.scanlineIntensityMultiplier)
 
   game.cabinetLighting = new CabinetLighting(scene, {
-    enableEdgeLighting: true,
-    enableUnderCabinetGlow: true,
+    edgeLight: lights?.edge,
+    underCabinetLight: lights?.underCabinet,
     enableScreenBorder: true,
     // Read live: toggling photosensitive mode or reduced motion applies to the strip at once.
     screenBorder: {

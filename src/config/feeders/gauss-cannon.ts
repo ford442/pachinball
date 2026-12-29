@@ -27,11 +27,6 @@ export interface GaussCannonTunables {
     readonly fireVibrationIntensity: number
     readonly vibrationDecay: number
     readonly idleSweepScale: number
-    readonly stateLightLoad: number
-    readonly stateLightAim: number
-    readonly stateLightCooldown: number
-    readonly fireLightFlashIntensity: number
-    readonly fireLightFadeIntensity: number
   }
 }
 
@@ -60,10 +55,5 @@ export const GAUSS_CANNON_TUNABLES = Object.freeze({
     fireVibrationIntensity: 0.3,
     vibrationDecay: 0.95,
     idleSweepScale: 10,
-    stateLightLoad: 0.5,
-    stateLightAim: 1.0,
-    stateLightCooldown: 0.2,
-    fireLightFlashIntensity: 5.0,
-    fireLightFadeIntensity: 0.2,
   }),
 } as const satisfies GaussCannonTunables)

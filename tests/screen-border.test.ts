@@ -425,8 +425,6 @@ describe('CabinetLighting enableScreenBorder', () => {
     const scene = { getTransformNodeByName: () => ({}) }
     const bus = new EventBus()
     const cabinet = new CabinetLighting(scene as never, {
-      enableEdgeLighting: false,
-      enableUnderCabinetGlow: false,
       enableScreenBorder,
       screenBorder: { width: 16, height: 9, getAccessibility: () => accessibility },
       qualityTier: QualityTier.HIGH,
@@ -501,8 +499,6 @@ describe('CabinetLighting enableScreenBorder', () => {
     const scene = { getTransformNodeByName: () => ({}) }
     const bus = new EventBus()
     const cabinet = new CabinetLighting(scene as never, {
-      enableEdgeLighting: false,
-      enableUnderCabinetGlow: false,
       enableScreenBorder: true,
       screenBorder: { width: 16, height: 9, getAccessibility: () => ({ ...DEFAULT_ACCESSIBILITY, photosensitiveMode: true }) },
       qualityTier: QualityTier.HIGH,
@@ -518,8 +514,6 @@ describe('CabinetLighting enableScreenBorder', () => {
   it('builds nothing when disposed before its chunk loads, or on the LOW tier', async () => {
     const make = (qualityTier: QualityTier) =>
       new CabinetLighting({ getTransformNodeByName: () => ({}) } as never, {
-        enableEdgeLighting: false,
-        enableUnderCabinetGlow: false,
         enableScreenBorder: true,
         screenBorder: { width: 16, height: 9, getAccessibility: () => DEFAULT_ACCESSIBILITY },
         qualityTier,

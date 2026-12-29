@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight'
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator'
 import { QualityTier } from '../src/game-elements/visual-language'
+import { LIGHT_PRIORITY } from '../src/game/light-plan'
 import { ShadowRig } from '../src/game/shadow-rig'
 import { DYNAMIC_LIGHT_SHARE } from '../src/game/shadow-config'
 
@@ -30,6 +31,7 @@ interface FakeLight {
   specular: Rgb
   includedOnlyMeshes: unknown[]
   excludedMeshes: unknown[]
+  renderPriority: number
   setEnabled(v: boolean): void
   dispose: ReturnType<typeof vi.fn>
 }
@@ -39,7 +41,7 @@ function fakeLight(name: string): FakeLight {
     name, intensity: 1, enabled: true,
     direction: vec(-0.6, -0.8, 0.2), position: vec(-15, 25, -15),
     diffuse: rgb(), specular: rgb(),
-    includedOnlyMeshes: [], excludedMeshes: [],
+    includedOnlyMeshes: [], excludedMeshes: [], renderPriority: 0,
     setEnabled(v) { this.enabled = v },
     dispose: vi.fn(),
   }
@@ -65,10 +67,10 @@ function makeScene() {
   }
 }
 
-function makeMesh(name: string, material: object | null = null) {
+function makeMesh(name: string) {
   const dispose: Array<() => void> = []
   return {
-    name, receiveShadows: false, material,
+    name, receiveShadows: false, lightSources: [] as Array<{ name: string; renderPriority: number }>,
     onDisposeObservable: { addOnce: (cb: () => void) => { dispose.push(cb) } },
     runDispose: () => dispose.forEach((cb) => cb()),
   }
@@ -146,13 +148,15 @@ describe('ShadowRig', () => {
       expect(dynamicLight.enabled).toBe(true)
     })
 
-    it('lifts a receiver material\'s light cap once per material, for the extra twin', () => {
-      const { rig } = build()
-      const shared = { maxSimultaneousLights: 4 }
-      rig.addReceiver(makeMesh('a', shared) as never)
-      rig.addReceiver(makeMesh('b', shared) as never)
-      rig.addReceiver(makeMesh('c', {}) as never)
-      expect(shared.maxSimultaneousLights).toBe(5)
+    it('puts the twins first in a receiver\'s light list, however Babylon appended them', () => {
+      const { rig, staticLight, dynamicLight } = build()
+      const ground = makeMesh('lcdGround')
+      const hemi = { name: 'hemiLight', renderPriority: LIGHT_PRIORITY.hemi }
+      const ball = { name: 'ballLight', renderPriority: LIGHT_PRIORITY.ball }
+      // Enabling a light, or adding a mesh to its include list, pushes it onto the end of the mesh's list.
+      ground.lightSources.push(hemi, ball, dynamicLight, staticLight)
+      rig.addReceiver(ground as never)
+      expect(ground.lightSources).toEqual([staticLight, dynamicLight, hemi, ball])
     })
 
     it('ignores a receiver added twice', () => {

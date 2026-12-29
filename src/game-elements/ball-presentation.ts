@@ -7,7 +7,6 @@
  * Babylon import. Nothing here may move a body or change what the sim reads.
  */
 
-import { PointLight } from '@babylonjs/core/Lights/pointLight'
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import { Texture } from '@babylonjs/core/Materials/Textures/texture'
@@ -29,6 +28,15 @@ import { TrailMaterialPool } from '../materials/material-trail'
 import type { BallView, BallVisualSpec } from './ball-manager-context'
 import type { PhysicsBinding } from './types'
 import { QualityTier, color, emissive, INTENSITY, PALETTE, pulse } from './visual-language'
+
+/** The rig's ball light (`LightRig.ball`): it lives for the whole game, and this only aims it. */
+export interface BallLight {
+  position: Vector3
+  diffuse: Color3
+  intensity: number
+}
+
+const BALL_LIGHT_INTENSITY = 0.3
 
 export interface BallTrailData {
   mesh: TrailMesh
@@ -111,6 +119,7 @@ export class BallPresentation implements BallView, TrailEffectsHost {
     readonly bindings: PhysicsBinding[],
     /** Snaps a teleported body's interpolated pose (`GamePhysicsController.requestPoseSnap`). */
     private readonly requestPoseSnap: ((body: PhysicsBody) => void) | null = null,
+    private readonly ballLight: BallLight | null = null,
   ) {
     this.matLib = getMaterialLibrary(scene)
     this.trailMaterialPool = new TrailMaterialPool(scene)
@@ -258,8 +267,19 @@ export class BallPresentation implements BallView, TrailEffectsHost {
 
   // ---- Per-frame and cosmetic API (BallManager forwards these) ----------
 
+  /** Per frame: the ribbon trails, and the ball light on the main ball. */
   updateTrailEffects(): void {
     updateTrailEffects(this)
+    this.aimBallLight()
+  }
+
+  /** Dark without a main ball, and in reduced motion. */
+  private aimBallLight(): void {
+    const light = this.ballLight
+    if (!light) return
+    const mesh = this.sim?.ballBody ? this.meshForBody(this.sim.ballBody) : null
+    light.intensity = mesh && !GameConfig.camera.reducedMotion ? BALL_LIGHT_INTENSITY : 0
+    if (mesh) light.position.copyFrom(mesh.position)
   }
 
   /**
@@ -300,13 +320,9 @@ export class BallPresentation implements BallView, TrailEffectsHost {
           coreMat.subSurface.tintColor = Color3.FromHexString(mapColorHex)
         }
       }
-
-      // Update ball point light color
-      const ballLight = ballMesh.getChildren().find((c) => c.name === 'ballLight') as PointLight | undefined
-      if (ballLight) {
-        ballLight.diffuse = Color3.FromHexString(mapColorHex)
-      }
     }
+
+    if (this.ballLight) this.ballLight.diffuse = Color3.FromHexString(mapColorHex)
 
     // Also update trail color. Each material gets its own copy: updateTrailEffects lerps into
     // `emissiveColor` in place, so a shared instance would make every trail follow the last one.
@@ -552,15 +568,6 @@ export class BallPresentation implements BallView, TrailEffectsHost {
     ball.position.set(spawn.x, spawn.y, spawn.z)
 
     this.bind(ball, ballBody)
-
-    // Add subtle point light for ball visibility (disabled in reduced motion mode)
-    if (!GameConfig.camera.reducedMotion) {
-      const ballLight = new PointLight('ballLight', Vector3.Zero(), this.scene)
-      ballLight.parent = ball
-      ballLight.diffuse = Color3.FromHexString('#00ffff')
-      ballLight.intensity = 0.3
-      ballLight.range = 5
-    }
 
     const trailWidth = GameConfig.ball.radius * 0.6
     const trail = new TrailMesh('ballTrail', ball, this.scene, trailWidth, 20, true)

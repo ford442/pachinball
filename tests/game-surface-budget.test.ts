@@ -13,7 +13,7 @@ import ts from 'typescript'
  */
 
 /** Public, mutable, instance property declarations across the three classes that make up `Game`. */
-const PUBLIC_MUTABLE_FIELD_BUDGET = 115
+const PUBLIC_MUTABLE_FIELD_BUDGET = 111
 /** The `*Host` interfaces `Game` implements. A new feature takes a context object, not a new `Host` here. */
 const HOST_INTERFACE_BUDGET = 12
 

@@ -88,7 +88,7 @@ describe('installStaticScene', () => {
     const { scene, frames } = makeScene()
     const order: string[] = []
     const a = { ...makeMaterial('a'), freeze() { order.push('freeze') } }
-    installStaticScene(inputs(scene, { frozenMaterials: [[a, 'x']], clampLights: () => { order.push('clamp') } }))
+    installStaticScene(inputs(scene, { frozenMaterials: [[a, 'x']], applyLightBudget: () => { order.push('clamp') } }))
     frames(FRAMES_BEFORE_REFREEZE)
     expect(order).toEqual(['clamp', 'freeze'])
   })

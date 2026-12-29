@@ -102,7 +102,6 @@ export function disposeGame(game: Game): void {
   game.launcherBuilder = null
   game.movingGateBuilder?.dispose()
   game.movingGateBuilder = null
-  game.gaussCannon?.dispose()
   game.gaussCannon = null
   game.spinnerVisuals = []
   game.trapStates = []

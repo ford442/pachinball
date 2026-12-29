@@ -11,11 +11,8 @@
  */
 
 import type { AssetContainer } from '@babylonjs/core/assetContainer'
-import { PointLight } from '@babylonjs/core/Lights/pointLight'
-import { SpotLight } from '@babylonjs/core/Lights/spotLight'
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
-import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
@@ -101,8 +98,6 @@ export class CabinetBuilder {
   private readonly displayMount: TransformNode
   private neonMeshes: Mesh[] = []
   private decorationMeshes: Mesh[] = []
-  private interiorLights: (PointLight | SpotLight)[] = []
-  private marqueeAccentLights: PointLight[] = []
   private currentNeonColor: string = PALETTE.CYAN
   private currentPreset: CabinetPreset = CLASSIC_CONFIG
   private gltfContainer: AssetContainer | null = null
@@ -177,7 +172,7 @@ export class CabinetBuilder {
 
       this.currentPreset = preset
       setPlayfieldPanWidth(preset.playfieldWidth)
-      this.disposeMeshesAndLights()
+      this.disposeMeshes()
 
       if (preset.gltf) {
         try {
@@ -269,7 +264,6 @@ export class CabinetBuilder {
     this.cabinetMeshes = meshes
     this.partitionMeshes(meshes)
     assertCabinetAlignment(result.meshes, preset)
-    this.buildInteriorLighting(preset)
 
     console.log(
       `[Cabinet] Built ${preset.name} from glTF (${result.lod}: ${result.url}, ${meshes.length} meshes)`,
@@ -286,7 +280,6 @@ export class CabinetBuilder {
     const newMeshes = builder(this.scene, matLib)
     this.cabinetMeshes = newMeshes
     this.partitionMeshes(newMeshes)
-    this.buildInteriorLighting(preset)
 
     console.log(`[Cabinet] Built ${preset.name} cabinet (procedural)`)
   }
@@ -349,53 +342,7 @@ export class CabinetBuilder {
   }
 
   /**
-   * Build interior lighting for the cabinet
-   */
-  private buildInteriorLighting(preset: CabinetPreset): void {
-    const points = preset.lightPoints
-    const glowColor = color(this.currentNeonColor)
-
-    const interiorGlow = new PointLight('cabinetInteriorGlow', points.interior, this.scene)
-    interiorGlow.intensity = 0.6
-    interiorGlow.diffuse = glowColor
-    interiorGlow.range = 25
-    this.interiorLights.push(interiorGlow)
-
-    const marqueeSpot = new SpotLight(
-      'cabinetMarqueeSpot',
-      points.marqueeSpot.pos,
-      points.marqueeSpot.target,
-      Math.PI / 3,
-      2,
-      this.scene,
-    )
-    marqueeSpot.intensity = 0.8
-    marqueeSpot.diffuse = new Color3(1, 1, 0.95)
-    this.interiorLights.push(marqueeSpot)
-
-    const leftAccent = new PointLight('cabinetLeftAccent', points.leftAccent, this.scene)
-    leftAccent.intensity = 0.4
-    leftAccent.diffuse = glowColor
-    leftAccent.range = 12
-    this.interiorLights.push(leftAccent)
-
-    const rightAccent = new PointLight('cabinetRightAccent', points.rightAccent, this.scene)
-    rightAccent.intensity = 0.4
-    rightAccent.diffuse = glowColor
-    rightAccent.range = 12
-    this.interiorLights.push(rightAccent)
-
-    if (points.underGlow) {
-      const underGlow = new PointLight('cabinetUnderGlow', points.underGlow, this.scene)
-      underGlow.intensity = 0.5
-      underGlow.diffuse = glowColor
-      underGlow.range = 15
-      this.interiorLights.push(underGlow)
-    }
-  }
-
-  /**
-   * Update neon trim and interior lights from explicit theme colors (adventure tracks).
+   * Update the neon trim from explicit theme colors (adventure tracks).
    */
   setThemeFromColors(primaryHex: string, accentHex?: string): void {
     const accent = accentHex ?? primaryHex
@@ -424,15 +371,10 @@ export class CabinetBuilder {
         }
       }
     }
-
-    for (const light of this.interiorLights) {
-      if (light.name === 'cabinetMarqueeSpot') continue
-      light.diffuse = light.name.includes('Accent') ? accentColor : primaryColor
-    }
   }
 
   /**
-   * Update the neon trim and interior lights to match a new LCD table map.
+   * Update the neon trim to match a new LCD table map.
    */
   setThemeFromMap(mapName: TableMapType): void {
     const map = TABLE_MAPS[mapName]
@@ -468,11 +410,6 @@ export class CabinetBuilder {
       }
     }
 
-    for (const light of this.interiorLights) {
-      if (light.name === 'cabinetMarqueeSpot') continue
-      light.diffuse = glowColor
-    }
-
     console.log(`[Cabinet] Theme updated for ${this.currentPreset.name}: ${mapName}`)
   }
 
@@ -484,7 +421,7 @@ export class CabinetBuilder {
     }
   }
 
-  private disposeMeshesAndLights(): void {
+  private disposeMeshes(): void {
     const hadGltf = this.gltfContainer !== null
     this.disposeGltfContainer()
 
@@ -505,24 +442,14 @@ export class CabinetBuilder {
     this.cabinetMeshes = []
     this.neonMeshes = []
     this.decorationMeshes = []
-
-    for (const light of this.interiorLights) {
-      light.dispose()
-    }
-    this.interiorLights = []
-
-    for (const light of this.marqueeAccentLights) {
-      light.dispose()
-    }
-    this.marqueeAccentLights = []
   }
 
   /**
-   * Clean up all cabinet meshes and lights.
+   * Clean up all cabinet meshes.
    */
   dispose(): void {
     this.disposed = true
-    this.disposeMeshesAndLights()
+    this.disposeMeshes()
     // Not recursive: the display disposes its own nodes.
     this.displayMount.dispose(true)
   }

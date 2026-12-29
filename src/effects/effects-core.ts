@@ -400,7 +400,6 @@ export class EffectsSystem {
     this.floatingEffects?.dispose()
     this.cabinetLights.forEach((l) => {
       l.mesh.dispose()
-      l.pointLight.dispose()
     })
     this.cabinetLights = []
 

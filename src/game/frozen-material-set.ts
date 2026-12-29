@@ -34,19 +34,19 @@ export interface FreezableMaterial {
 }
 
 export interface FrozenMaterialSetOptions {
-  /** WebGL2: re-clamp `maxSimultaneousLights` on these before they are frozen. Undefined on WebGPU. */
-  clampLights?: (materials: FreezableMaterial[]) => void
+  /** Set the light budget (`maxSimultaneousLights`) on these before they are frozen. */
+  applyLightBudget?: (materials: FreezableMaterial[]) => void
 }
 
 export class FrozenMaterialSet implements StaticSceneTarget {
   readonly name = 'materials'
 
   private readonly members = new Map<FreezableMaterial, string>()
-  private readonly clampLights: ((materials: FreezableMaterial[]) => void) | undefined
+  private readonly applyLightBudget: ((materials: FreezableMaterial[]) => void) | undefined
   private frozen = false
 
   constructor(options: FrozenMaterialSetOptions = {}) {
-    this.clampLights = options.clampLights
+    this.applyLightBudget = options.applyLightBudget
   }
 
   /**
@@ -57,7 +57,7 @@ export class FrozenMaterialSet implements StaticSceneTarget {
     if (this.members.has(material)) return
     this.members.set(material, why)
     if (this.frozen) {
-      this.clampLights?.([material])
+      this.applyLightBudget?.([material])
       material.freeze()
     }
   }
@@ -85,7 +85,7 @@ export class FrozenMaterialSet implements StaticSceneTarget {
     if (this.frozen) return
     const materials = [...this.members.keys()]
     // Clamp first: freezing bakes in whatever light count the shaders are compiled for.
-    this.clampLights?.(materials)
+    this.applyLightBudget?.(materials)
     for (const material of materials) material.freeze()
     this.frozen = true
   }

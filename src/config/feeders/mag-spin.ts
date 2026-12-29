@@ -44,17 +44,9 @@ export interface MagSpinTunables {
     readonly ringLerpDefault: number
     readonly shakeDecay: number
     readonly idlePulseFrequency: number
-    readonly idleLightBase: number
-    readonly idleLightPulseAmplitude: number
     readonly idleEmissiveBase: number
     readonly idleEmissivePulseAmplitude: number
-    readonly spinChargeLightBase: number
-    readonly spinChargeLightScale: number
     readonly releaseShakeInitial: number
-    readonly stateLightIdle: number
-    readonly stateLightCatch: number
-    readonly stateLightSpin: number
-    readonly stateLightCooldown: number
   }
   readonly physicsExtras: {
     readonly releaseSpinVarianceXZ: number
@@ -92,17 +84,9 @@ export const MAG_SPIN_TUNABLES = Object.freeze({
     ringLerpDefault: 0.5,
     shakeDecay: 0.88,
     idlePulseFrequency: 1.8,
-    idleLightBase: 0.35,
-    idleLightPulseAmplitude: 0.35,
     idleEmissiveBase: 0.6,
     idleEmissivePulseAmplitude: 0.4,
-    spinChargeLightBase: 1.2,
-    spinChargeLightScale: 1.5,
     releaseShakeInitial: 0.6,
-    stateLightIdle: 0.5,
-    stateLightCatch: 1.0,
-    stateLightSpin: 1.5,
-    stateLightCooldown: 0.2,
   }),
   physicsExtras: Object.freeze({
     releaseSpinVarianceXZ: 8,

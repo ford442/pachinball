@@ -95,13 +95,4 @@ describe('disposeGame', () => {
     expect(abort).toHaveBeenCalledTimes(1)
     expect(timersDispose).toHaveBeenCalledTimes(1)
   })
-
-  it('disposes the Gauss cannon (its flash timer) and drops the reference', () => {
-    const dispose = vi.fn()
-    const game = makeGame({ gaussCannon: { dispose } })
-    disposeGame(game)
-
-    expect(dispose).toHaveBeenCalledTimes(1)
-    expect((game as unknown as { gaussCannon: unknown }).gaussCannon).toBeNull()
-  })
 })

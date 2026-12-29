@@ -60,7 +60,7 @@ Menu shows a progress overlay during the boot (classic) load; **Start** stays di
 1. Unit scale: **1 Blender unit = 1 game unit**; apply scale/rotation (`Ctrl+A`).
 2. Export **glTF 2.0 Binary (`.glb`)**.
 3. Y-up, −Z forward (Babylon default glTF orientation).
-4. Do **not** rely on embedded cameras/lights for gameplay lighting (code still builds interior lights from `lightPoints`).
+4. Do **not** embed cameras or lights: the light rig (`src/game/light-plan.ts`) is every light the table has. A cabinet that should glow does it with an emissive material.
 5. Keep exterior extents within ~4 units of `CabinetPreset` dims.
 6. **Node names** (substring contracts used by theme code):
 

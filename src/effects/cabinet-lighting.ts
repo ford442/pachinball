@@ -5,9 +5,7 @@
  * Supports edge lighting, under-cabinet glow, and screen border effects.
  */
 
-import { PointLight } from '@babylonjs/core/Lights/pointLight'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
-import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { Scene } from '@babylonjs/core/scene'
 import type { EventBus } from '../core/event-bus'
 import { DisplayState } from '../display/display-types'
@@ -15,9 +13,15 @@ import type { BackboxScreenBorder } from '../display/backbox-screen-border'
 import type { ScreenBorderAccessibility } from '../display/screen-border-model'
 import { PALETTE, color, QualityTier } from '../game-elements/visual-language'
 
+/** A light this system animates. `LightRig` owns it and decides whether the tier shows it. */
+export interface CabinetGlow {
+  diffuse: Color3
+  intensity: number
+}
+
 export interface CabinetLightingConfig {
-  enableEdgeLighting: boolean
-  enableUnderCabinetGlow: boolean
+  edgeLight?: CabinetGlow
+  underCabinetLight?: CabinetGlow
   /** Light the emissive strip around the backbox glass (needs `screenBorder`). */
   enableScreenBorder: boolean
   /** What the strip frames and the accessibility settings it honours (read live). */
@@ -30,6 +34,12 @@ export interface CabinetLightingConfig {
   accent?: string
   qualityTier: QualityTier
 }
+
+/**
+ * The states below were tuned for four corner lights that most materials never bound. The rig's one
+ * edge light reaches all of them, so it runs at half; matched by image (docs/RENDER_BUDGET.md).
+ */
+const EDGE_GAIN = 0.5
 
 interface LightingState {
   currentColor: Color3
@@ -44,8 +54,8 @@ export class CabinetLighting {
   private config: CabinetLightingConfig
   private enabled = true
 
-  // Edge lighting (4 corner/edge lights)
-  private edgeLights: PointLight[] = []
+  // Edge lighting
+  private readonly edgeLight: CabinetGlow | null
   private edgeLightingState: LightingState = {
     currentColor: new Color3(0.2, 0.3, 0.8),
     targetColor: new Color3(0.2, 0.3, 0.8),
@@ -55,7 +65,7 @@ export class CabinetLighting {
   }
 
   // Under-cabinet glow
-  private underCabinetLight: PointLight | null = null
+  private readonly underCabinetLight: CabinetGlow | null
   private underCabinetState: LightingState = {
     currentColor: new Color3(0.8, 0.2, 0.8),
     targetColor: new Color3(0.8, 0.2, 0.8),
@@ -84,33 +94,18 @@ export class CabinetLighting {
   constructor(scene: Scene, config: CabinetLightingConfig) {
     this.scene = scene
     this.config = config
+    this.edgeLight = config.edgeLight ?? null
+    this.underCabinetLight = config.underCabinetLight ?? null
     this.initializeLights()
   }
 
-  /**
-   * Initialize all cabinet lights
-   */
   private initializeLights(): void {
     if (this.config.enableScreenBorder && this.config.screenBorder && this.config.qualityTier !== QualityTier.LOW) {
       this.loadScreenBorder(this.config.screenBorder)
     }
 
-    if (!this.config.enableEdgeLighting && !this.config.enableUnderCabinetGlow) {
-      return
-    }
-
-    // Without an accent the lights keep their constructed colours until the first display state.
+    // Without an accent the lights keep the states' first colours until the first display state.
     if (this.config.accent) this.updateLightingForState()
-
-    // Edge lights: positioned at cabinet corners/edges
-    if (this.config.enableEdgeLighting) {
-      this.createEdgeLights()
-    }
-
-    // Under-cabinet glow
-    if (this.config.enableUnderCabinetGlow && this.config.qualityTier !== QualityTier.LOW) {
-      this.createUnderCabinetLight()
-    }
   }
 
   /**
@@ -135,42 +130,6 @@ export class CabinetLighting {
       .catch((err: unknown) => {
         console.warn('[CabinetLighting] Screen border chunk failed to load:', err)
       })
-  }
-
-  /**
-   * Create RGB edge lighting strips
-   */
-  private createEdgeLights(): void {
-    const positions = [
-      new Vector3(-12, 8, 15),  // Left edge
-      new Vector3(12, 8, 15),   // Right edge
-      new Vector3(0, 12, 15),   // Top edge
-      new Vector3(0, 2, 15),    // Front edge (low)
-    ]
-
-    for (const pos of positions) {
-      const light = new PointLight(`edgeLight_${this.edgeLights.length}`, pos, this.scene)
-      light.intensity = 0.8
-      light.range = 25
-      light.diffuse = new Color3(0.2, 0.3, 0.8)
-
-      // High quality: additional specular influence
-      if (this.config.qualityTier === QualityTier.HIGH) {
-        light.specular = new Color3(1, 1, 1)
-      }
-
-      this.edgeLights.push(light)
-    }
-  }
-
-  /**
-   * Create under-cabinet glow light
-   */
-  private createUnderCabinetLight(): void {
-    this.underCabinetLight = new PointLight('underCabinetGlow', new Vector3(0, -2, 8), this.scene)
-    this.underCabinetLight.intensity = 0.4
-    this.underCabinetLight.range = 30
-    this.underCabinetLight.diffuse = new Color3(0.8, 0.2, 0.8)
   }
 
   /**
@@ -299,13 +258,8 @@ export class CabinetLighting {
 
     this.screenBorder?.update(dt)
 
-    // Update edge lighting
-    this.updateLightingState(this.edgeLightingState, this.edgeLights, dt)
-
-    // Update under-cabinet light
-    if (this.underCabinetLight) {
-      this.updateLightingState(this.underCabinetState, [this.underCabinetLight], dt)
-    }
+    this.updateLightingState(this.edgeLightingState, this.edgeLight, EDGE_GAIN, dt)
+    this.updateLightingState(this.underCabinetState, this.underCabinetLight, 1, dt)
 
     if (this.activeRewardBurst) {
       const b = this.activeRewardBurst
@@ -324,12 +278,12 @@ export class CabinetLighting {
 
         const currentIntensity = intensityFactor * peakIntensity
 
-        for (const light of this.edgeLights) {
-          light.diffuse = b.color
-          light.intensity = currentIntensity
+        if (this.edgeLight) {
+          this.edgeLight.diffuse.copyFrom(b.color)
+          this.edgeLight.intensity = currentIntensity * EDGE_GAIN
         }
         if (this.underCabinetLight) {
-          this.underCabinetLight.diffuse = b.color
+          this.underCabinetLight.diffuse.copyFrom(b.color)
           this.underCabinetLight.intensity = currentIntensity * 0.8
         }
         return // Bypass standard transitions/decay while active
@@ -342,8 +296,8 @@ export class CabinetLighting {
       const burstAlpha = 1 - this.eventBurstTime / this.eventBurstDuration
       const burstIntensity = burstAlpha * 0.3 // Decay intensity
 
-      for (const light of this.edgeLights) {
-        light.intensity = Math.max(light.intensity - burstIntensity * dt, 0)
+      if (this.edgeLight) {
+        this.edgeLight.intensity = Math.max(this.edgeLight.intensity - burstIntensity * EDGE_GAIN * dt, 0)
       }
     }
   }
@@ -353,7 +307,8 @@ export class CabinetLighting {
    */
   private updateLightingState(
     state: LightingState,
-    lights: PointLight[],
+    light: CabinetGlow | null,
+    gain: number,
     dt: number
   ): void {
     // Smooth color transition
@@ -370,11 +325,9 @@ export class CabinetLighting {
     state.pulsePhase += dt * 2 // Adjust speed
     const pulseFactor = Math.sin(state.pulsePhase) * 0.3 + 0.7 // 0.4 to 1.0 range
 
-    // Apply to lights
-    for (const light of lights) {
-      light.diffuse = state.currentColor.clone()
-      light.intensity = state.intensity * pulseFactor
-    }
+    if (!light) return
+    light.diffuse.copyFrom(state.currentColor)
+    light.intensity = state.intensity * pulseFactor * gain
   }
 
   /**
@@ -411,9 +364,7 @@ export class CabinetLighting {
   setEnabled(enabled: boolean): void {
     this.enabled = enabled
     this.screenBorder?.setEnabled(enabled)
-    for (const light of this.edgeLights) {
-      light.intensity = enabled ? 0.8 : 0
-    }
+    if (this.edgeLight) this.edgeLight.intensity = enabled ? 0.8 * EDGE_GAIN : 0
     if (this.underCabinetLight) {
       this.underCabinetLight.intensity = enabled ? 0.4 : 0
     }
@@ -428,15 +379,5 @@ export class CabinetLighting {
     this.eventUnsubscribers = []
     this.screenBorder?.dispose()
     this.screenBorder = null
-
-    for (const light of this.edgeLights) {
-      light.dispose()
-    }
-    this.edgeLights = []
-
-    if (this.underCabinetLight) {
-      this.underCabinetLight.dispose()
-      this.underCabinetLight = null
-    }
   }
 }

@@ -17,7 +17,6 @@
  */
 
 import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera'
-import { PointLight } from '@babylonjs/core/Lights/pointLight'
 import { createStandardMaterial } from '../materials/material-basic'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
@@ -85,7 +84,6 @@ export class DynamicWorld {
   private ballProgress = 0
   private cameraTargetZ = 0
   private activeMechanics: Mesh[] = []
-  private zoneLights: PointLight[] = []
 
   // Visual feedback
   private zoneTransitionActive = false
@@ -259,13 +257,6 @@ export class DynamicWorld {
     mat.emissiveColor = color('#ff6600')
     bumper.material = mat
 
-    // Add glow light
-    const light = new PointLight('bumperLight', pos.add(new Vector3(0, 2, 0)), this.scene)
-    light.diffuse = Color3.FromHexString('#ff6600')
-    light.intensity = 0.5
-    light.range = 5
-    this.zoneLights.push(light)
-
     return bumper
   }
 
@@ -348,11 +339,6 @@ export class DynamicWorld {
       mesh.dispose()
     }
     this.activeMechanics = []
-
-    for (const light of this.zoneLights) {
-      light.dispose()
-    }
-    this.zoneLights = []
   }
 
   /**

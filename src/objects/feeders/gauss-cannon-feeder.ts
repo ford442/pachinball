@@ -1,4 +1,3 @@
-import { PointLight } from '@babylonjs/core/Lights/pointLight'
 import { gaussCannonCaptureCandidate } from './feeder-triggers'
 import { createStandardMaterial } from '../../materials/material-basic'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
@@ -13,7 +12,6 @@ import type { PhysicsApi, PhysicsBody, PhysicsWorldSink } from '../../core/physi
 import { CapturedBall } from '../../core/captured-ball'
 import { distance3 } from '../../core/vec3-scalar'
 import type { GameConfigType } from '../../config'
-import { createTimerScope } from '../../core/timers'
 
 export enum GaussCannonState {
   IDLE,
@@ -32,9 +30,6 @@ export class GaussCannonFeeder {
   private position: Vector3
   private rootNode: TransformNode | null = null
   private barrelMesh: Mesh | null = null
-  private light: PointLight | null = null
-  /** Muzzle-flash fade; cancelled by dispose() so it cannot write to a disposed light. */
-  private readonly timers = createTimerScope()
 
   private state: GaussCannonState = GaussCannonState.IDLE
   private timer: number = 0
@@ -97,7 +92,6 @@ export class GaussCannonFeeder {
     if (this.physicsBody && this.world.getRigidBody(this.physicsBody.handle)) {
       this.physicsBody.setEnabled(enabled)
     }
-    if (this.light) this.light.setEnabled(enabled)
   }
 
   private createMesh(): void {
@@ -162,12 +156,6 @@ export class GaussCannonFeeder {
         coilMat.emissiveColor = Color3.FromHexString("#000000") // Off initially
         coil.material = coilMat
     }
-
-    // Light
-    this.light = new PointLight("gaussLight", new Vector3(0, 4, 0), this.scene)
-    this.light.parent = this.barrelMesh
-    this.light.diffuse = Color3.FromHexString("#FFA500") // Orange
-    this.light.intensity = 0
   }
 
   private createPhysics(): void {
@@ -355,25 +343,16 @@ export class GaussCannonFeeder {
     switch (newState) {
       case GaussCannonState.IDLE:
         this.setCoilColor(Color3.Black())
-        if (this.light) this.light.intensity = 0
         break
 
       case GaussCannonState.LOAD:
         this.setCoilColor(Color3.Blue())
-        if (this.light) {
-            this.light.diffuse = Color3.Blue()
-            this.light.intensity = this.config.animation.stateLightLoad
-        }
         break
 
       case GaussCannonState.AIM:
         this.timer = this.config.aimDuration
         this.vibrationIntensity = this.config.animation.aimVibrationIntensity
         this.setCoilColor(Color3.FromHexString("#FFA500"))
-        if (this.light) {
-            this.light.diffuse = Color3.FromHexString("#FFA500")
-            this.light.intensity = this.config.animation.stateLightAim
-        }
         break
 
       case GaussCannonState.FIRE:
@@ -384,9 +363,6 @@ export class GaussCannonFeeder {
       case GaussCannonState.COOLDOWN:
         this.timer = this.config.cooldown
         this.setCoilColor(Color3.Red())
-        if (this.light) {
-            this.light.intensity = this.config.animation.stateLightCooldown
-        }
         break
     }
   }
@@ -426,17 +402,5 @@ export class GaussCannonFeeder {
     // Follow-through: Barrel recoil kickback and vibration
     this.barrelRecoilVelocity = this.config.animation.fireRecoilImpulse
     this.vibrationIntensity = this.config.animation.fireVibrationIntensity
-
-    // Flash effect
-    if (this.light) {
-        this.light.intensity = this.config.animation.fireLightFlashIntensity
-        this.timers.setTimeout(() => { if (this.light) this.light.intensity = this.config.animation.fireLightFadeIntensity }, 100)
-    }
-  }
-
-  /** Cancels pending timers and drops the light reference; the scene owns the meshes and light. */
-  dispose(): void {
-    this.timers.dispose()
-    this.light = null
   }
 }

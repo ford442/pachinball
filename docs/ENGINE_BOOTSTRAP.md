@@ -39,7 +39,7 @@ the next reader of `setMaximumLimits: true` doesn't re-file it.
    error fires. Clamping buys nothing at runtime.
 2. **It targets the wrong limit.** The per-stage limit this project lives closest to is
    `maxUniformBuffersPerShaderStage` (12 is both the spec default and what a D3D12 adapter reports),
-   and the lit scene materials fill it: Babylon sizes each material's light count to it. The
+   and the lit scene materials fill it: 8 lights and Babylon's own 4 buffers (`materials/light-budget.ts`). The
    post-process nodes bind 2. The attachment/storage/texture-dimension limits usually named in the
    proposal are a different family and were never the failure mode.
 3. **Clamping cannot fix that failure mode anyway.** You cannot raise an adapter's per-stage
