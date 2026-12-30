@@ -75,8 +75,8 @@ export class QuantumTunnelFeeder {
     this.rapier = rapier
     this.capture = new CapturedBall(rapier)
     this.config = config
-    this.inputSpinSpeed = config.portalSpinIdle
-    this.outputSpinSpeed = -config.portalSpinIdle
+    this.inputSpinSpeed = config.animation.portalSpinIdle
+    this.outputSpinSpeed = -config.animation.portalSpinIdle
 
     // Create Visuals
     const inputPos = new Vector3(config.inputPosition.x, config.inputPosition.y, config.inputPosition.z)
@@ -132,9 +132,9 @@ export class QuantumTunnelFeeder {
 
     // Portal Animation (Spinning visuals) - Follow-through: Smooth spin acceleration
     const anim = this.config.animation
-    const targetSpeed = this.state === QuantumTunnelState.IDLE ? this.config.portalSpinIdle :
-                        this.state === QuantumTunnelState.CAPTURE ? this.config.portalSpinCapture :
-                        this.state === QuantumTunnelState.TRANSPORT ? this.config.portalSpinTransport : this.config.portalSpinEject
+    const targetSpeed = this.state === QuantumTunnelState.IDLE ? this.config.animation.portalSpinIdle :
+                        this.state === QuantumTunnelState.CAPTURE ? this.config.animation.portalSpinCapture :
+                        this.state === QuantumTunnelState.TRANSPORT ? this.config.animation.portalSpinTransport : this.config.animation.portalSpinEject
     this.inputSpinSpeed = Scalar.Lerp(this.inputSpinSpeed, targetSpeed, dt * anim.portalSpinLerpRate)
     this.outputSpinSpeed = Scalar.Lerp(this.outputSpinSpeed, -targetSpeed * anim.outputSpinRatio, dt * anim.portalSpinLerpRate)
     this.inputMesh.rotation.z += dt * this.inputSpinSpeed
@@ -288,14 +288,14 @@ export class QuantumTunnelFeeder {
     this.setPortalEmissive(this.outputMesh, 1, 1, 1)
 
     // 6. Trigger eject recoil
-    this.ejectRecoil = this.config.ejectRecoilDistance
+    this.ejectRecoil = this.config.animation.ejectRecoilDistance
 
     this.transitionTo(QuantumTunnelState.COOLDOWN)
   }
 
   private updateCooldown(): void {
     // Fade output
-    const fade = 1.0 - Math.min(this.stateTimer / this.config.cooldownFadeDuration, 1.0)
+    const fade = 1.0 - Math.min(this.stateTimer / this.config.animation.cooldownFadeDuration, 1.0)
     this.setPortalEmissive(this.outputMesh, 0 * fade, 1.0 * fade, 1.0 * fade)
 
     if (this.stateTimer >= this.config.cooldown) {

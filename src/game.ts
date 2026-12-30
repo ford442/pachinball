@@ -37,7 +37,7 @@ import { installSimClock } from './core/sim-clock'
 import { FrameScheduler, type FrameFault } from './core/frame-scheduler'
 import type { SimFaultReport } from './core/fault-window'
 import { SimFaultPolicy } from './game/sim-fault-policy'
-import { runDevCheat, runMidRunSwitch } from './game/run-assists'
+import { runBallReset, runDevCheat, runMidRunSwitch } from './game/run-assists'
 import { bootError, bootWarn } from './boot-log'
 import { engineDrawCallCount } from './engine/create-engine'
 import type { MachineDescriptor } from './schemas/machine'
@@ -332,7 +332,7 @@ export class Game
         },
         onNudge: (direction) => this.physicsController?.applyNudge(direction),
         onPause: () => this.lifecycle?.togglePause(),
-        onReset: () => this.resetBall(),
+        onReset: () => runBallReset(this, () => this.resetBall()),
         onStart: () => { if (!this.machineMenu.isOpen()) void this.lifecycle?.startGame() },
         onMachines: () => { if (!this.machineMenu.isOpen()) void this.machineMenu.open() },
         isSuspended: () => this.controlsMenu.isBlocking(),

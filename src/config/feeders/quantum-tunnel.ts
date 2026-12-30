@@ -16,17 +16,17 @@ export interface QuantumTunnelTunables {
   readonly capturePullDuration: number
   readonly capturePullLerpSpeed: number
   readonly ejectImpulseVarianceZ: number
-  readonly ejectRecoilDistance: number
   /** Off-table Y used to hide the ball during TRANSPORT. */
   readonly transportHideY: number
-  readonly cooldownFadeDuration: number
-  readonly portalSpinIdle: number
-  readonly portalSpinCapture: number
-  readonly portalSpinTransport: number
-  readonly portalSpinEject: number
   readonly inputPosition: { readonly x: number; readonly y: number; readonly z: number }
   readonly outputPosition: { readonly x: number; readonly y: number; readonly z: number }
   readonly animation: {
+    readonly ejectRecoilDistance: number
+    readonly cooldownFadeDuration: number
+    readonly portalSpinIdle: number
+    readonly portalSpinCapture: number
+    readonly portalSpinTransport: number
+    readonly portalSpinEject: number
     readonly portalSpinLerpRate: number
     readonly outputSpinRatio: number
     readonly portalStretchAmplitude: number
@@ -53,14 +53,14 @@ export const QUANTUM_TUNNEL_TUNABLES = Object.freeze({
   capturePullDuration: 0.5,
   capturePullLerpSpeed: 10,
   ejectImpulseVarianceZ: 5.0,
-  ejectRecoilDistance: 0.5,
   transportHideY: -100,
-  cooldownFadeDuration: 1.0,
-  portalSpinIdle: 1.0,
-  portalSpinCapture: 5.0,
-  portalSpinTransport: 8.0,
-  portalSpinEject: 10.0,
   animation: Object.freeze({
+    ejectRecoilDistance: 0.5,
+    cooldownFadeDuration: 1.0,
+    portalSpinIdle: 1.0,
+    portalSpinCapture: 5.0,
+    portalSpinTransport: 8.0,
+    portalSpinEject: 10.0,
     portalSpinLerpRate: 5.0,
     outputSpinRatio: 0.8,
     portalStretchAmplitude: 0.3,

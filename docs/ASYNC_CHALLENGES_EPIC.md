@@ -219,7 +219,7 @@ A replay now carries the world it was played on, not just the tape:
 | `snapshotVersion` | `WASM_SNAPSHOT_VERSION` (1) when a snapshot was taken; 0 when the engine could not snapshot (Rapier / mirror) |
 | `staticHash` | FNV-1a 64 of the C++ static table (`getStaticContentHash()`), 16 hex |
 | `pinFieldOccupancy` | FNV-1a of every resolved pin (index + position) of every pin field; null without one |
-| `feederTunablesHash` | FNV-1a of `FEEDER_TUNABLES` |
+| `feederTunablesHash` | FNV-1a of `FEEDER_TUNABLES` without the `animation` blocks (visual only) |
 | `initialSnapshot` | Base64 `serializeSnapshot()` taken right before the physics step of frame 0 |
 
 Capture happens in `PhysicsController.stepPhysics` on the step that records

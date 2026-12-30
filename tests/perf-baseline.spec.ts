@@ -86,6 +86,8 @@ test.describe('perf baseline (opt-in)', () => {
             const list = results.get(keyOf(tier, state)) ?? []
             list.push(toRepeatResult(raw, counts, env, settleFrames, alloc))
             results.set(keyOf(tier, state), list)
+            // After every phase, so a run that is cut off still leaves the repeats it finished.
+            writeRunFile(cfg, buildRunFile(cfg, tier, state, list))
           }
         } finally {
           await context.close()

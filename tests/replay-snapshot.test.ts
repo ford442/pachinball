@@ -4,6 +4,7 @@
  * The compiled-bundle round trip lives in tests/replay-snapshot-wasm.test.ts.
  */
 
+import { FEEDER_TUNABLES } from '../src/config/feeders'
 import { describe, expect, it, vi } from 'vitest'
 import { ReplayRecorder } from '../src/replay/replay-recorder'
 import { ReplayRunner } from '../src/replay/replay-runner'
@@ -90,6 +91,34 @@ describe('applyReplaySnapshot', () => {
     const e = engine(HASH)
     expect(applyReplaySnapshot(e, [0, 1, 7], fingerprint()).outcome).toBe('id-layout')
     expect(e.restoreSnapshot).not.toHaveBeenCalled()
+  })
+
+  it('hashes the feeder tuning that moves a ball, not how a feeder looks (#670)', () => {
+    const now = feederTunablesHash()
+    const magSpin = FEEDER_TUNABLES['mag-spin']
+    const loom = FEEDER_TUNABLES['nano-loom']
+    const withAnimation = { ...magSpin, animation: { ...magSpin.animation, ringSpeedSpin: 99 } }
+    expect(feederTunablesHash({ ...FEEDER_TUNABLES, 'mag-spin': withAnimation })).toBe(now)
+    expect(feederTunablesHash({ ...FEEDER_TUNABLES, 'mag-spin': { ...magSpin, animation: undefined } })).toBe(now)
+    expect(feederTunablesHash(Object.fromEntries(Object.entries(FEEDER_TUNABLES).reverse()))).toBe(now)
+
+    expect(feederTunablesHash({ ...FEEDER_TUNABLES, 'mag-spin': { ...magSpin, releaseForce: 26 } })).not.toBe(now)
+    const moved = { ...loom, loomPosition: { ...loom.loomPosition, x: -12.9 } }
+    expect(feederTunablesHash({ ...FEEDER_TUNABLES, 'nano-loom': moved })).not.toBe(now)
+  })
+
+  it('keeps every feeder number that moves a ball out of `animation`', () => {
+    for (const tunables of Object.values(FEEDER_TUNABLES)) {
+      for (const sim of ['idleSweepScale', 'liftTopYOffset', 'weaveExitMarginY']) {
+        expect(tunables.animation).not.toHaveProperty(sim)
+      }
+    }
+  })
+
+  // When the tuning changes on purpose, tapes from before #670 stop matching: delete this test and
+  // LEGACY_TUNABLES_HASHES together.
+  it.each(['98bf211f', 'd73bbf60'])('still plays a tape stamped %s, from before the hash was split', (old) => {
+    expect(applyReplaySnapshot(engine(HASH), [0, 1, 3], fingerprint({ feederTunablesHash: old })).outcome).toBe('restored')
   })
 
   it('flags changed feeder tuning, unsupported engines and corrupt blobs', () => {

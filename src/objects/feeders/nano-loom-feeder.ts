@@ -275,7 +275,7 @@ export class NanoLoomFeeder {
         case NanoLoomState.LIFT:
             if (this.caughtBall) {
                 const anim = this.config.animation
-                const topY = this.position.y + (this.config.height / 2) - anim.liftTopYOffset
+                const topY = this.position.y + (this.config.height / 2) - this.config.liftTopYOffset
                 const targetPos = this.position // x/z alignment target; the lift drives y to topY
                 const currentPos = this.caughtBall.translation()
 
@@ -329,7 +329,7 @@ export class NanoLoomFeeder {
                 const pos = this.caughtBall.translation()
                 const bottomY = this.position.y - (this.config.height / 2)
 
-                if (pos.y < bottomY + this.config.animation.weaveExitMarginY) {
+                if (pos.y < bottomY + this.config.weaveExitMarginY) {
                     this.setState(NanoLoomState.EJECT)
                 }
             }

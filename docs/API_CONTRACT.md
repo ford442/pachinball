@@ -92,11 +92,13 @@ A request without the header (older clients) just writes.
 
 ### Unranked runs (#503 A3)
 
-A run whose physics / sim phase threw (a frame system or a contact handler)
-may have diverged from what its replay rebuilds. The client submits it with
-`ranked: false`, and the player is told at game over. The row is stored as
-already decided (`verify_reason = 'unranked'`): never handed to the verifier,
-never on a board, in a rank or in tournament standings.
+A run whose physics / sim phase threw (a frame system or a contact handler) may have
+diverged from what its replay rebuilds, and so may a run in which the player used a key
+no tape records (`src/game/run-assists.ts`: `R` reset ball, `H` and the stage map
+mid-run, the developer keys). The client submits both with `ranked: false`, and the
+player is told at game over. The row is stored as already decided (`verify_reason =
+'unranked'`): never handed to the verifier, never on a board, in a rank or in tournament
+standings.
 
 ## Rules the database enforces
 
