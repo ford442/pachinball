@@ -108,6 +108,7 @@ describe('labels and hints', () => {
     expect(hint.flip).toBe('Z / — to Flip')
     expect(hint.bar).toContain('Z/—: Flippers')
     expect(hint.bar).toContain('Space/Enter: Launch')
+    expect(hint.bar).toContain('W, Z, /: Nudge')
   })
 })
 

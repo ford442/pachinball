@@ -17,7 +17,8 @@ export function buildControlsHint(keys: ActionMap, layout: LayoutMap | null): Co
   const right = labels('flipperRight')
   const pairs = Array.from({ length: Math.max(left.length, right.length) }, (_, i) => [left[i] ?? '—', right[i] ?? '—'] as const)
   const flippers = (join: string): string => pairs.map(([l, r]) => `${l}${join}${r}`).join(', ') || '—'
-  const nudge = [...labels('nudgeUp'), ...labels('nudgeLeft'), ...labels('nudgeRight')].join('/') || '—'
+  // Commas: one of the default nudge keys is "/" itself.
+  const nudge = [...labels('nudgeUp'), ...labels('nudgeLeft'), ...labels('nudgeRight')].join(', ') || '—'
   const bar = [
     `${flippers('/')}: Flippers`,
     `${list('plunge')}: Launch`,
