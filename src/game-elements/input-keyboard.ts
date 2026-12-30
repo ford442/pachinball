@@ -34,10 +34,12 @@ export interface KeyboardInputHost {
 }
 
 /** A focused button, select or field of the menu that has its own action: any but Start. */
-function isMenuControl(target: EventTarget | null): boolean {
+function isMenuControl(target: EventTarget | null, code: string): boolean {
   if (typeof Element === 'undefined' || !(target instanceof Element)) return false
   const control = target.closest('button, select, input, textarea, a[href]')
-  return control !== null && control.id !== 'start-btn'
+  if (control === null || control.id === 'start-btn') return false
+  // A button or link only takes Enter / Space: another key bound to the plunger still launches.
+  return !control.matches('button, a[href]') || code === 'Enter' || code === 'NumpadEnter' || code === 'Space'
 }
 
 export function handleKeyDown(host: KeyboardInputHost, event: KeyboardEvent): void {
@@ -58,7 +60,7 @@ export function handleKeyDown(host: KeyboardInputHost, event: KeyboardEvent): vo
 
   if (actions.includes('plunge') && host.getState() === GameState.MENU) {
     // Enter / Space on another menu control is that control's click (or opens its list), not a launch.
-    if (isMenuControl(event.target)) return
+    if (isMenuControl(event.target, event.code)) return
     event.preventDefault()
     host.armMenuPlungerHold()
     host.onStart()

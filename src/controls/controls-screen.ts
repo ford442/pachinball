@@ -136,7 +136,7 @@ export class ControlsScreen {
       for (const code of bindings[device][action]) {
         const others = ACTIONS.filter((other) => other !== action && bindings[device][other].includes(code))
         if (others.length > 0) out.push(`${this.label(device, code)} is also ${others.map((o) => ACTION_LABELS[o]).join(', ')}.`)
-        const shortcut = device === 'keys' && action !== 'pause' ? SHORTCUTS[code] : undefined
+        const shortcut = device === 'keys' ? SHORTCUTS[code] : undefined
         if (shortcut) out.push(`${this.label(device, code)} no longer opens ${shortcut}.`)
       }
       if (bindings[device][action].length === 0 && action !== 'reset' && action !== 'campaign') {
@@ -189,8 +189,10 @@ export class ControlsScreen {
     if (focusedId) {
       const stops = focusStops(this.container!)
       const [, device, action] = focusedId.split(':')
-      // A removed chip is gone: fall back to that group's Add button.
-      const next = stops.find((el) => el.dataset.id === focusedId) ?? stops.find((el) => el.dataset.id === `add:${device}:${action}`)
+      // A removed chip is gone: fall back to that group's Add button, or, when that is disabled
+      // (the group is full), to its last chip.
+      const next = stops.find((el) => el.dataset.id === focusedId) ?? stops.find((el) => el.dataset.id === `add:${device}:${action}`) ??
+        stops.filter((el) => el.dataset.id?.startsWith(`remove:${device}:${action}:`)).at(-1)
       next?.focus({ preventScroll: true })
     }
   }

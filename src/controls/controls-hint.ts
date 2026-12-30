@@ -26,8 +26,9 @@ export function buildControlsHint(keys: ActionMap, layout: LayoutMap | null): Co
     `${labels('pause')[0] ?? 'Esc'}: Pause`,
     `${list('reset')}: Reset`,
     `${list('campaign')}: Campaign`,
-    'L: Stage Map',
   ]
+  // A key bound to an action is no longer the stage map's shortcut.
+  if (!Object.values(keys).some((codes) => codes.includes('KeyL'))) bar.push('L: Stage Map')
   return {
     flip: `${flippers(' / ')} to Flip`,
     launch: `${labels('plunge').join(' or ') || '—'} to Launch`,

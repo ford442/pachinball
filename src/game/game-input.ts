@@ -127,8 +127,10 @@ export class GameInputManager {
       return
     }
 
-    // A key the player bound to a gameplay action is not also a shortcut (P keeps the monitor).
-    if (this.keyActions(e.code).some((action) => action !== 'pause')) return
+    // A key the player bound to a gameplay action is not also a shortcut. The one exception: P is
+    // a pause key by default and still toggles the performance monitor.
+    const bound = this.keyActions(e.code)
+    if (bound.some((action) => action !== 'pause' || e.code !== 'KeyP')) return
 
     // Get state from config for state-dependent shortcuts
     const gameState = this.config.getState?.()

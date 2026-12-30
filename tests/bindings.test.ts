@@ -109,6 +109,8 @@ describe('labels and hints', () => {
     expect(hint.bar).toContain('Z/—: Flippers')
     expect(hint.bar).toContain('Space/Enter: Launch')
     expect(hint.bar).toContain('W, Z, /: Nudge')
+    expect(hint.bar).toContain('L: Stage Map')
+    expect(buildControlsHint(resolveBindings({ flipperLeft: ['KeyL'] }).keys, layout).bar).not.toContain('Stage Map')
   })
 })
 
@@ -233,5 +235,70 @@ describe('gamepad', () => {
     poll()
     suspended = false
     expect(poll().flipperLeft).toBeNull()
+  })
+})
+
+describe('a pause under held inputs', () => {
+  function play() {
+    const buttons = Array.from({ length: 17 }, () => ({ pressed: false }))
+    const pad = { index: 0, id: 'pad', buttons, axes: [0, 0], connected: true }
+    vi.stubGlobal('navigator', { getGamepads: () => [pad] })
+    const game = { state: GameState.PLAYING }
+    const handler = new InputHandler({
+      onFlipperLeft() {}, onFlipperRight() {}, onPlunger() {}, onNudge() {}, onReset() {},
+      onPause: () => { game.state = GameState.PAUSED },
+      onStart() {}, onAdventureToggle() {},
+      getState: () => game.state,
+      getTiltActive: () => false,
+    }, true)
+    handler.setupGamepad()
+    window.dispatchEvent(Object.assign(new Event('gamepadconnected'), { gamepad: pad }))
+    const poll = () => {
+      handler.pollGamepad()
+      return handler.processBufferedInputs()
+    }
+    const set = (index: number, down: boolean) => { buttons[index]!.pressed = down }
+    poll()
+    return { handler, game, poll, set }
+  }
+
+  it('lets go of the pad\'s flipper and plunger, without launching', () => {
+    const { handler, game, poll, set } = play()
+    set(4, true) // LB: left flipper
+    set(2, true) // X: plunger
+    expect(poll().flipperLeft).toBe(true)
+    expect(handler.isPlungerHeld()).toBe(true)
+
+    set(9, true) // Start
+    expect(poll().flipperLeft).toBe(false)
+    expect(handler.isPlungerHeld()).toBe(false)
+
+    for (const button of [4, 2, 9]) set(button, false)
+    poll()
+    game.state = GameState.PLAYING
+    expect(poll().plungerCharge).toBeNull()
+  })
+
+  it('ignores a button the pause menu used until it is released', () => {
+    const { game, poll, set } = play()
+    game.state = GameState.PAUSED
+    poll()
+    // B resumes from the menu before the game reads the pad in that frame.
+    set(1, true)
+    game.state = GameState.PLAYING
+    expect(poll().flipperRight).toBeNull()
+    expect(poll().flipperRight).toBeNull()
+    set(1, false)
+    poll()
+    set(1, true)
+    expect(poll().flipperRight).toBe(true)
+  })
+
+  it('cancels a charge whose key can no longer be released', () => {
+    const { handler } = play()
+    handler.handleKeyDown(keyEvent('Space'))
+    expect(handler.isPlungerHeld()).toBe(true)
+    handler.releaseAllKeys()
+    expect(handler.isPlungerHeld()).toBe(false)
   })
 })
