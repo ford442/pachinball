@@ -36,4 +36,8 @@ test('developer keys do nothing in the production bundle', async ({ page }) => {
 
   const run = await page.evaluate(() => ({ score: window.game!.score, unranked: window.game!.runUnranked }))
   expect(run).toEqual({ score: 0, unranked: false })
+
+  // `R` stays a player key, but no tape records it: the run goes off the boards (#670).
+  await page.keyboard.press('KeyR')
+  await expect.poll(() => page.evaluate(() => window.game!.runUnranked)).toBe(true)
 })

@@ -61,9 +61,35 @@ export function decodeSnapshotBase64(encoded: string): Uint8Array | null {
   }
 }
 
-/** FNV-1a of the feeder tunables: a tuning change must not replay against old recordings silently. */
-export function feederTunablesHash(): string {
-  return hex32(hashStringToSeed(JSON.stringify(FEEDER_TUNABLES)))
+/** Feeder tunables as the simulation reads them: no `animation` block, keys sorted. */
+function simTunablesJson(tunables: object): string {
+  return JSON.stringify(tunables, (key, value: unknown) => {
+    if (key === 'animation') return undefined
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) return value
+    return Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+  })
+}
+
+/**
+ * FNV-1a of the feeder tunables that can move a ball: a tuning change must not replay against old
+ * recordings silently, and a change to how a feeder looks must not refuse them (#670).
+ */
+export function feederTunablesHash(tunables: object = FEEDER_TUNABLES): string {
+  return hex32(hashStringToSeed(simTunablesJson(tunables)))
+}
+
+/**
+ * Hashes written before #670, which covered the `animation` blocks too, and the hash of the same sim
+ * tuning today. Fixed values, not `feederTunablesHash()`: once the tuning changes, these tapes
+ * mismatch like any other.
+ */
+const LEGACY_TUNABLES_HASHES: Readonly<Record<string, string>> = {
+  '98bf211f': '26e4d9a8', // up to #664
+  d73bbf60: '26e4d9a8', // from #665, which only dropped light settings
+}
+
+function sameFeederTunables(recorded: string): boolean {
+  return (LEGACY_TUNABLES_HASHES[recorded] ?? recorded) === feederTunablesHash()
 }
 
 /**
@@ -282,7 +308,7 @@ export function applyReplaySnapshot(
   onRemap?: (remap: ReplayIdRemap) => void,
 ): ReplaySnapshotResult {
   const layout: LiveIdLayout = isLiveIdLayout(live) ? live : { bodyIds: live, hinges: [] }
-  if (fingerprint.feederTunablesHash && fingerprint.feederTunablesHash !== feederTunablesHash()) {
+  if (fingerprint.feederTunablesHash && !sameFeederTunables(fingerprint.feederTunablesHash)) {
     return result('tunables-mismatch')
   }
   // Null when the engine cannot hash, or (worker client) has not been told

@@ -20,6 +20,10 @@ export type FeederTunable =
 
 /**
  * Behavioral tunables for all five table feeders.
+ *
+ * `animation` holds what only the renderer reads; everything outside it can move a ball. A new field
+ * has to pick a side: `feederTunablesHash()` hashes everything but `animation`, and a tape recorded
+ * under another hash is refused. When in doubt, keep it out of `animation`.
  * Single source of truth — GameConfig aliases these for backward compatibility.
  * Algorithmic constants (2π, deg↔rad) stay inline in feeder implementations.
  *

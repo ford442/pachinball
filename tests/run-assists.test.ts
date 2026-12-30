@@ -1,9 +1,9 @@
 /**
  * Keys no replay records: `J`, `G`, `[`, `]` are developer keys (nothing in a production build),
- * `H` and the stage map stay player features; on a live run all of them unrank it.
+ * `R`, `H` and the stage map stay player features; on a live run all of them unrank it.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { DEV_KEY_NOTICE, MID_RUN_SWITCH_NOTICE, runDevCheat, runMidRunSwitch } from '../src/game/run-assists'
+import { DEV_KEY_NOTICE, MID_RUN_SWITCH_NOTICE, RESET_BALL_NOTICE, runBallReset, runDevCheat, runMidRunSwitch } from '../src/game/run-assists'
 import { SIM_FAULT_NOTICE, SimFaultPolicy, type SimFaultHost } from '../src/game/sim-fault-policy'
 
 function host({ debug = false, playing = true } = {}) {
@@ -53,6 +53,23 @@ describe('runMidRunSwitch', () => {
     const change = vi.fn()
     runMidRunSwitch(h, change)
     expect(change).toHaveBeenCalledTimes(1)
+    expect(h.disqualifyRun).not.toHaveBeenCalled()
+  })
+})
+
+describe('runBallReset', () => {
+  it('unranks a live run before the ball moves, with or without debug', () => {
+    const h = host()
+    const reset = vi.fn(() => expect(h.disqualifyRun).toHaveBeenCalledWith(RESET_BALL_NOTICE))
+    runBallReset(h, reset)
+    expect(reset).toHaveBeenCalledTimes(1)
+  })
+
+  it('resets without unranking outside a run', () => {
+    const h = host({ playing: false })
+    const reset = vi.fn()
+    runBallReset(h, reset)
+    expect(reset).toHaveBeenCalledTimes(1)
     expect(h.disqualifyRun).not.toHaveBeenCalled()
   })
 })

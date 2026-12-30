@@ -270,7 +270,7 @@ export class GaussCannonFeeder {
 
   private animateIdle(dt: number): void {
       const speed = this.config.idleSweepRate
-      this.currentAngle += speed * this.aimDirection * dt * this.config.animation.idleSweepScale
+      this.currentAngle += speed * this.aimDirection * dt * this.config.idleSweepScale
       if (this.currentAngle > this.config.maxAngle) {
           this.currentAngle = this.config.maxAngle
           this.aimDirection = -1

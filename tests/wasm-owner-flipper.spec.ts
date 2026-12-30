@@ -48,8 +48,18 @@ test.describe('wasm-owner native flipper hinge', () => {
         return { x: p.x as number, z: p.z as number }
       }
 
+      const ball = g.ballManager.getBallBody()
+      const place = (x: number, y: number, z: number) => {
+        ball.setTranslation({ x, y, z }, true)
+        ball.setLinvel({ x: 0, y: 0, z: 0 }, true)
+      }
+
       try {
         const sides = (['left', 'right'] as const).map((side) => {
+          // At rest in the shooter lane while the empty flipper swings. Left in play after the first
+          // strike, the ball could reach the Prism Core, which locks it (kinematic): the second
+          // strike then hit a ball that cannot move, and read vz = 0.
+          place(10.5, 0.5, -9)
           hold(side, false)
           step(90)
           const rest = tip(side)
@@ -60,16 +70,15 @@ test.describe('wasm-owner native flipper hinge', () => {
           step(90)
 
           // Drop the ball onto the lowered blade, then flip.
-          const ball = g.ballManager.getBallBody()
+          const held = ball.isKinematic() as boolean
           g.physicsController.rebuildHandleCaches?.()
-          ball.setTranslation({ x: side === 'left' ? -2.2 : 2.2, y: -0.25, z: -7.6 }, true)
-          ball.setLinvel({ x: 0, y: 0, z: 0 }, true)
+          place(side === 'left' ? -2.2 : 2.2, -0.25, -7.6)
           step(4)
           hold(side, true)
           let maxVz = -Infinity
           step(60, () => { maxVz = Math.max(maxVz, ball.linvel().z) })
           hold(side, false)
-          return { side, rest, active, maxVz }
+          return { side, rest, active, held, maxVz }
         })
         return { sides, rapierMs: g.physics.getLastRapierStepMs() as number }
       } finally {
@@ -78,10 +87,11 @@ test.describe('wasm-owner native flipper hinge', () => {
     })
 
     expect(run.rapierMs).toBe(0)
-    for (const { side, rest, active, maxVz } of run.sides) {
+    for (const { side, rest, active, held, maxVz } of run.sides) {
       expect(Math.abs(rest.x), `${side} tip rests inward of its hinge at |x| = 4`).toBeLessThan(4)
       expect(active.z - rest.z, `${side} tip sweeps up the table`).toBeGreaterThan(2)
       expect(Math.abs(active.x), `${side} tip sweeps toward the centre`).toBeLessThan(Math.abs(rest.x))
+      expect(held, `the ball is free before the ${side} strike`).toBe(false)
       expect(maxVz, `${side} flipper strikes the ball up the table`).toBeGreaterThan(5)
     }
   })

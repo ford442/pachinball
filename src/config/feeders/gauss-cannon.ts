@@ -15,6 +15,8 @@ export interface GaussCannonTunables {
   readonly loadArrivalDistance: number
   readonly breechYOffset: number
   readonly idleSweepRate: number
+  /** Multiplies `idleSweepRate`. The idle angle is where the AIM sweep starts, so it moves the shot. */
+  readonly idleSweepScale: number
   readonly aimSweepMultiplier: number
   readonly gaussPosition: { readonly x: number; readonly y: number; readonly z: number }
   readonly animation: {
@@ -26,7 +28,6 @@ export interface GaussCannonTunables {
     readonly aimVibrationIntensity: number
     readonly fireVibrationIntensity: number
     readonly vibrationDecay: number
-    readonly idleSweepScale: number
   }
 }
 
@@ -44,6 +45,7 @@ export const GAUSS_CANNON_TUNABLES = Object.freeze({
   loadArrivalDistance: 0.2,
   breechYOffset: 1.0,
   idleSweepRate: 2.0,
+  idleSweepScale: 10,
   aimSweepMultiplier: 20,
   animation: Object.freeze({
     coilPulseRate: 10,
@@ -54,6 +56,5 @@ export const GAUSS_CANNON_TUNABLES = Object.freeze({
     aimVibrationIntensity: 0.02,
     fireVibrationIntensity: 0.3,
     vibrationDecay: 0.95,
-    idleSweepScale: 10,
   }),
 } as const satisfies GaussCannonTunables)

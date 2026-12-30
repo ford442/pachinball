@@ -32,6 +32,10 @@ npm run perf:compare -- before after
 | `PERF_ALLOC_FRAMES` | `600` | frames of the allocation probe run after each phase's timing sample; `0` skips it |
 | `PERF_ALLOC_BUDGET_KB` | — | optional KB-allocated-per-frame budget; set, a phase over it fails the spec (soft assertion). Unset: report-only |
 
+The nightly job (`nightly.yml`) runs 40 / 10 / 100 frames × 3 repeats, which fits its time limit; compare its reports with each other,
+not with a run at the defaults. Each phase's JSON is rewritten after every repeat, so a run that is cut off leaves the repeats it finished
+(`repeats.length` below `config.repeats`).
+
 What is recorded per tier × state (`tests/helpers/perf.ts`):
 
 - `frameTimeMs` — CPU time of one `Game.renderFrame()` (includes the physics step, which runs inside `scene.render()`).

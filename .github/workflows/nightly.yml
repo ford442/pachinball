@@ -79,7 +79,7 @@ jobs:
   perf:
     name: playwright perf baseline (report-only)
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
 
@@ -107,8 +107,13 @@ jobs:
       - name: Render-perf baseline
         env:
           CI: 'true'
+          # 1,350 frames instead of the default 6,750, which overran a 75 min limit on SwiftShader.
+          PERF_FRAMES: '40'
+          PERF_WARMUP: '10'
+          PERF_ALLOC_FRAMES: '100'
+          PERF_REPEATS: '3'
           PERF_BASELINE: '1'
-        run: npx playwright test tests/perf-baseline.spec.ts --project=chromium --reporter=list --global-timeout=4500000
+        run: npx playwright test tests/perf-baseline.spec.ts --project=chromium --reporter=list --global-timeout=2100000
 
       - name: Upload the perf report
         if: ${{ !cancelled() }}
