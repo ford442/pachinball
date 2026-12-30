@@ -181,7 +181,7 @@ public/wasm/                     Generated at build time (git-ignored)
 ### Prerequisites
 
 The Emscripten SDK is **pinned** in [`.emsdk-version`](../.emsdk-version)
-(currently 6.0.10), installed from the emsdk repository commit in
+(currently 7.0.5), installed from the emsdk repository commit in
 [`.emsdk-commit`](../.emsdk-commit). CI installs exactly that (the
 `.github/actions/setup-emsdk` composite action); `build-wasm.sh` **fails on any
 other `emcc`, locally too** (#519): a binary from another compiler has another
@@ -189,8 +189,10 @@ other `emcc`, locally too** (#519): a binary from another compiler has another
 parity and the bench numbers are only checked on the pin.
 `PACHINBALL_ALLOW_EMSDK_MISMATCH=1` downgrades the failure to a warning for
 toolchain experiments; never ship or record tapes from such a build. Bumping
-either pin is a reviewed change that re-runs `test:wasm-parity` and
-`bench:wasm-flags`.
+either pin is a reviewed change that re-runs `test:wasm-parity`,
+`verify:replay` (the goldens must not move: a toolchain bump is not a numeric
+change) and `bench:wasm-flags`. It also changes `wasmSha256`, so archive the
+build that is live (`npm run release:archive`) before deploying the new one.
 
 ```bash
 # Install and activate the pinned Emscripten SDK (one-time, and after a pin bump)
@@ -363,6 +365,16 @@ bundles, and engine-facing types) honest against it:
 
 Stay on Embind until profiles show glue overhead dominating step time. A raw C
 API / wasm-bindgen-style surface is deferred.
+
+Re-checked with the 7.0.5 pin (#666). Since 7.0.1 Embind writes its JS invokers
+at link time instead of building them with `new Function` at runtime, so the
+glue no longer needs `unsafe-eval` under a CSP; it is 11 KB larger for it
+(2.3 KB gzip). Emscripten promises no ABI between versions, but the module is
+one link of our own sources plus the SDK's libraries, never a prebuilt archive,
+so the registration code and the glue always come from the same `emcc`.
+`test:wasm-parity` passes the `value_object`s JS can hand over (`WorldParams`,
+`RigidBodyDesc` and their nested `Vec3`s) through the compiled bundle;
+`HingeDesc` is registered but no bound function takes it.
 
 ### Flag microbench (50 spheres)
 

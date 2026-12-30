@@ -1238,4 +1238,40 @@ const stateHex = (w) => {
   console.log(`${ok ? 'PASS' : 'FAIL'} wasm PhysicsWorld(WorldParams) (vy=${weak.toFixed(3)} sanitised vy=${sanitised.toFixed(3)})`)
   if (!ok) failed = true
 }
+
+// RigidBodyDesc through Embind's value_object path (nested Vec3s, enums, floats): the same body as the
+// 15 positional arguments of createRigidBody, so a field that lands in the wrong slot moves the hash.
+{
+  const run = (create) => {
+    const world = new Module.PhysicsWorld()
+    world.addStaticPlane(0, 1, 0, 0, 0.6, 0.35)
+    const id = create(world)
+    const hashes = [world.getStateHash()]
+    for (let f = 0; f < 120; f++) world.step(1 / 60)
+    hashes.push(world.getStateHash())
+    const y = world.getPosY(id)
+    world.delete()
+    return { hashes, y }
+  }
+  const positional = run((w) => w.createRigidBody(0.3, 1.1, -0.7, 1.5, -0.25, 0.75, 2.5, 0.22, 0.55, 0.03, 0, 1, 0.41, 0.37, 0.13))
+  const described = run((w) => w.createRigidBodyDesc({
+    position: { x: 0.3, y: 1.1, z: -0.7 },
+    velocity: { x: 1.5, y: -0.25, z: 0.75 },
+    mass: 2.5,
+    radius: 0.22,
+    restitution: 0.55,
+    linearDamping: 0.03,
+    type: Module.BodyType.Dynamic,
+    shape: Module.Shape.Capsule,
+    capsuleHalfHeight: 0.41,
+    friction: 0.37,
+    angularDamping: 0.13,
+  }))
+  const ok = positional.hashes.every((h, i) => h === described.hashes[i]) && positional.hashes[0] !== positional.hashes[1]
+  console.log(
+    `${ok ? 'PASS' : 'FAIL'} wasm createRigidBodyDesc(RigidBodyDesc) == createRigidBody ` +
+    `(hash=${described.hashes[1].toString(16)}/${positional.hashes[1].toString(16)} y=${described.y.toFixed(3)})`
+  )
+  if (!ok) failed = true
+}
 process.exit(failed ? 1 : 0)
