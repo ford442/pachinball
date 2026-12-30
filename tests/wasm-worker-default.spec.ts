@@ -122,13 +122,13 @@ test.describe('wasm-owner default, wasm-worker opt-in (#439, #444)', () => {
     // The keyboard host, not inputActions: an owner mode drives the hinge from the input frame.
     await page.evaluate(() => {
       const keys = (window as any).game.inputManager.getInputHandler().keyboardHost
-      keys.setFlipperLeftHeld(true)
+      keys.holdKey('flipperLeft', 'spec')
       keys.queueInput('flipperLeft', true)
     })
     const swing = await stepByHand(page, 60)
     await page.evaluate(() => {
       const keys = (window as any).game.inputManager.getInputHandler().keyboardHost
-      keys.setFlipperLeftHeld(false)
+      keys.releaseKey('flipperLeft', 'spec')
       keys.queueInput('flipperLeft', false)
     })
     expect(swing.maxVz, 'the left flipper must strike the ball up the table').toBeGreaterThan(5)

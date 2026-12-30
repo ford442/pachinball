@@ -2,11 +2,13 @@
  * Gamepad API Support for Pachinball
  * 
  * Provides Xbox/PlayStation controller support for pinball controls:
- * - Flippers: LB/LT/A (left), RB/RT/B (right)
- * - Plunger: X/Y buttons
- * - Nudge: Left analog stick with dead zone
+ * - Buttons come from the player's bindings (`controls/actions.ts` has the defaults)
+ * - Nudge: also the left analog stick, with a dead zone
  * - Haptic feedback via vibration actuators
  */
+
+import type { Action, ActionMap } from '../controls/actions'
+import { DEFAULT_BINDINGS } from '../controls/actions'
 
 export interface GamepadConfig {
   /** Dead zone for analog sticks (0.0 to 1.0) */
@@ -16,12 +18,8 @@ export interface GamepadConfig {
 }
 
 export interface GamepadState {
-  /** Left flipper button state */
-  leftFlipper: boolean
-  /** Right flipper button state */
-  rightFlipper: boolean
-  /** Plunger button state */
-  plunger: boolean
+  /** Whether any button bound to the action is down. */
+  actions: Readonly<Record<Action, boolean>>
   /** Share / Select: opens the machine picker from the menu */
   menu: boolean
   /** Nudge X axis (-1 to 1) */
@@ -32,41 +30,28 @@ export interface GamepadState {
   connected: boolean
 }
 
+/** Share / Select in the standard mapping. */
+const BACK_BUTTON = 8
+
+function readActions(bindings: ActionMap, buttons: ReadonlyArray<{ pressed: boolean } | undefined>): Record<Action, boolean> {
+  return Object.fromEntries(Object.entries(bindings).map(([action, codes]) =>
+    [action, codes.some((code) => buttons[Number(code.slice(3))]?.pressed ?? false)])) as Record<Action, boolean>
+}
+
 /**
  * Manages Gamepad API input for pinball controls
  */
 export class GamepadManager {
   private gamepadIndex: number | null = null
+  private bindings: ActionMap = DEFAULT_BINDINGS.pad
   private previousState: GamepadState = {
-    leftFlipper: false,
-    rightFlipper: false,
-    plunger: false,
+    actions: readActions(DEFAULT_BINDINGS.pad, []),
     menu: false,
     nudgeX: 0,
     nudgeY: 0,
     connected: false
   }
   private config: GamepadConfig
-
-  // Standard button mappings (Xbox/PlayStation compatible)
-  private readonly BUTTONS = {
-    A: 0,      // Cross (PS)
-    B: 1,      // Circle (PS)
-    X: 2,      // Square (PS)
-    Y: 3,      // Triangle (PS)
-    LB: 4,     // L1 (PS)
-    RB: 5,     // R1 (PS)
-    LT: 6,     // L2 (PS)
-    RT: 7,     // R2 (PS)
-    Back: 8,   // Share/Select
-    Start: 9,  // Options/Start
-    L3: 10,    // Left stick click
-    R3: 11,    // Right stick click
-    DUp: 12,
-    DDown: 13,
-    DLeft: 14,
-    DRight: 15
-  }
 
   /** @param signal Aborting removes the window listeners this manager installs. */
   constructor(config: GamepadConfig = { deadZone: 0.15, vibrationEnabled: true }, signal?: AbortSignal) {
@@ -103,18 +88,6 @@ export class GamepadManager {
       return { ...this.previousState, connected: false }
     }
 
-    // Button mappings (multiple options for each control)
-    const leftFlipper = (gamepad.buttons[this.BUTTONS.LB]?.pressed ?? false) ||
-                       (gamepad.buttons[this.BUTTONS.LT]?.pressed ?? false) ||
-                       (gamepad.buttons[this.BUTTONS.A]?.pressed ?? false)
-
-    const rightFlipper = (gamepad.buttons[this.BUTTONS.RB]?.pressed ?? false) ||
-                        (gamepad.buttons[this.BUTTONS.RT]?.pressed ?? false) ||
-                        (gamepad.buttons[this.BUTTONS.B]?.pressed ?? false)
-
-    const plunger = (gamepad.buttons[this.BUTTONS.X]?.pressed ?? false) ||
-                   (gamepad.buttons[this.BUTTONS.Y]?.pressed ?? false)
-
     // Analog nudge (left stick)
     let nudgeX = gamepad.axes[0] ?? 0
     let nudgeY = gamepad.axes[1] ?? 0
@@ -124,10 +97,8 @@ export class GamepadManager {
     if (Math.abs(nudgeY) < this.config.deadZone) nudgeY = 0
 
     const newState: GamepadState = {
-      leftFlipper,
-      rightFlipper,
-      plunger,
-      menu: gamepad.buttons[this.BUTTONS.Back]?.pressed ?? false,
+      actions: readActions(this.bindings, gamepad.buttons),
+      menu: gamepad.buttons[BACK_BUTTON]?.pressed ?? false,
       nudgeX,
       nudgeY,
       connected: true
@@ -137,41 +108,9 @@ export class GamepadManager {
     return newState
   }
 
-  /**
-   * Get changes since last poll (for edge detection)
-   * Returns only the properties that have changed significantly
-   */
-  getChanges(): Partial<GamepadState> {
-    // Store current state before polling
-    const oldState = { ...this.previousState }
-    const current = this.poll()
-    const changes: Partial<GamepadState> = {}
-
-    if (current.leftFlipper !== oldState.leftFlipper) {
-      changes.leftFlipper = current.leftFlipper
-    }
-    if (current.rightFlipper !== oldState.rightFlipper) {
-      changes.rightFlipper = current.rightFlipper
-    }
-    if (current.plunger !== oldState.plunger) {
-      changes.plunger = current.plunger
-    }
-    if (Math.abs(current.nudgeX - oldState.nudgeX) > 0.1) {
-      changes.nudgeX = current.nudgeX
-    }
-    if (Math.abs(current.nudgeY - oldState.nudgeY) > 0.1) {
-      changes.nudgeY = current.nudgeY
-    }
-
-    return changes
-  }
-
-  /**
-   * Get current state without polling
-   * Useful for checking state after getChanges()
-   */
-  getLastState(): GamepadState {
-    return { ...this.previousState }
+  /** The buttons the player bound (`controls/bindings.ts`). */
+  setBindings(bindings: ActionMap): void {
+    this.bindings = bindings
   }
 
   /**

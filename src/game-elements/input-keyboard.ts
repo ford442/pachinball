@@ -1,10 +1,9 @@
 import { GameState } from './types'
 import type { PendingInputFrame } from './types'
+import { NUDGE_VECTORS, type Action } from '../controls/actions'
 
-const PLUNGER_KEYS = new Set(['Enter', 'NumpadEnter', 'Space'])
-// Digit1/Digit0 — never Shift. Holding Shift five times trips Windows Sticky Keys.
-const LEFT_FLIPPER_KEYS = new Set(['Digit1'])
-const RIGHT_FLIPPER_KEYS = new Set(['Digit0'])
+const FLIPPERS = ['flipperLeft', 'flipperRight'] as const
+const NUDGES = ['nudgeLeft', 'nudgeRight', 'nudgeUp'] as const
 
 /** Everything handleKeyDown/handleKeyUp need from InputHandler, kept narrow on purpose. */
 export interface KeyboardInputHost {
@@ -20,8 +19,11 @@ export interface KeyboardInputHost {
   onTrackNext?(): void
   onTrackPrev?(): void
   onJackpotTrigger?(): void
-  setFlipperLeftHeld(held: boolean): void
-  setFlipperRightHeld(held: boolean): void
+  /** The actions the player's bindings give this `KeyboardEvent.code`. */
+  actionsFor(code: string): readonly Action[]
+  holdKey(action: Action, code: string): void
+  /** `held`: this key was down for the action; `free`: no other key of the action still is. */
+  releaseKey(action: Action, code: string): { held: boolean; free: boolean }
   armMenuPlungerHold(): void
   disarmMenuPlungerHold(): void
   isMenuPlungerHoldPending(): boolean
@@ -32,30 +34,33 @@ export interface KeyboardInputHost {
 }
 
 /** A focused button, select or field of the menu that has its own action: any but Start. */
-function isMenuControl(target: EventTarget | null): boolean {
+function isMenuControl(target: EventTarget | null, code: string): boolean {
   if (typeof Element === 'undefined' || !(target instanceof Element)) return false
   const control = target.closest('button, select, input, textarea, a[href]')
-  return control !== null && control.id !== 'start-btn'
+  if (control === null || control.id === 'start-btn') return false
+  // A button or link only takes Enter / Space: another key bound to the plunger still launches.
+  return !control.matches('button, a[href]') || code === 'Enter' || code === 'NumpadEnter' || code === 'Space'
 }
 
 export function handleKeyDown(host: KeyboardInputHost, event: KeyboardEvent): void {
   // console.log('Key down:', event.code, event.key, host.getState())
   if (!host.isReady()) return
+  const actions = host.actionsFor(event.code)
 
-  if (event.code === 'KeyP' || event.code === 'Escape') {
+  if (actions.includes('pause')) {
     event.preventDefault()
     host.onPause()
     return
   }
 
-  if (event.code === 'KeyR' && host.getState() === GameState.PLAYING) {
+  if (actions.includes('reset') && host.getState() === GameState.PLAYING) {
     host.onReset()
     return
   }
 
-  if ((event.code === 'Space' || PLUNGER_KEYS.has(event.code)) && host.getState() === GameState.MENU) {
+  if (actions.includes('plunge') && host.getState() === GameState.MENU) {
     // Enter / Space on another menu control is that control's click (or opens its list), not a launch.
-    if (isMenuControl(event.target)) return
+    if (isMenuControl(event.target, event.code)) return
     event.preventDefault()
     host.armMenuPlungerHold()
     host.onStart()
@@ -68,44 +73,36 @@ export function handleKeyDown(host: KeyboardInputHost, event: KeyboardEvent): vo
     host.cancelPlungerCharge()
   }
 
-  if (!adventureActive && LEFT_FLIPPER_KEYS.has(event.code)) {
-    if (host.getTiltActive()) return
-    event.preventDefault()
-    host.setFlipperLeftHeld(true)
-    host.queueInput('flipperLeft', true)
-  }
+  if (!adventureActive) {
+    for (const flipper of FLIPPERS) {
+      if (!actions.includes(flipper) || host.getTiltActive()) continue
+      event.preventDefault()
+      host.holdKey(flipper, event.code)
+      host.queueInput(flipper, true)
+    }
 
-  if (!adventureActive && RIGHT_FLIPPER_KEYS.has(event.code)) {
-    if (host.getTiltActive()) return
-    event.preventDefault()
-    host.setFlipperRightHeld(true)
-    host.queueInput('flipperRight', true)
-  }
-
-  if (!adventureActive && PLUNGER_KEYS.has(event.code)) {
-    // Start plunger charge on key down
-    event.preventDefault()
-    if (!host.isPlungerHeld()) {
-      host.startPlungerCharge()
+    if (actions.includes('plunge')) {
+      // Start plunger charge on key down
+      event.preventDefault()
+      host.holdKey('plunge', event.code)
+      if (!host.isPlungerHeld()) {
+        host.startPlungerCharge()
+      }
     }
   }
 
-  if (event.code === 'KeyZ') {
-    host.queueInput('nudge', { x: -0.6, y: 0, z: 0.3 })
-  }
-
-  if (event.code === 'Slash') {
-    host.queueInput('nudge', { x: 0.6, y: 0, z: 0.3 })
-  }
-
-  if (event.code === 'KeyW') {
+  for (const nudge of NUDGES) {
+    if (!actions.includes(nudge)) continue
     event.preventDefault()
-    host.queueInput('nudge', { x: 0, y: 0, z: 0.8 })
+    host.queueInput('nudge', { ...NUDGE_VECTORS[nudge] })
   }
 
-  if (event.code === 'KeyH') {
+  if (actions.includes('campaign')) {
     host.onAdventureToggle()
   }
+
+  // Developer keys (the game gates them): a key the player bound belongs to the player.
+  if (actions.length > 0) return
 
   if (event.code === 'BracketRight' && host.onTrackNext) {
     host.onTrackNext()
@@ -122,30 +119,28 @@ export function handleKeyDown(host: KeyboardInputHost, event: KeyboardEvent): vo
 
 export function handleKeyUp(host: KeyboardInputHost, event: KeyboardEvent): void {
   if (!host.isReady()) return
+  const actions = host.actionsFor(event.code)
+  // Track releases in every state, or a key let go while paused would count as held for ever.
+  const released = actions.map((action) => ({ action, ...host.releaseKey(action, event.code) }))
 
-  if (PLUNGER_KEYS.has(event.code) && host.isMenuPlungerHoldPending()) {
+  if (actions.includes('plunge') && host.isMenuPlungerHoldPending()) {
     host.disarmMenuPlungerHold()
   }
 
-  if (host.getState() !== GameState.PLAYING) return
+  const playing = host.getState() === GameState.PLAYING
   const adventureActive = host.getAdventureActive()
-  if (adventureActive) {
+  if (playing && adventureActive) {
     host.cancelPlungerCharge()
   }
+  if (adventureActive) return
 
-  if (!adventureActive && LEFT_FLIPPER_KEYS.has(event.code)) {
-    host.setFlipperLeftHeld(false)
-    host.queueInput('flipperLeft', false)
-  }
-
-  if (!adventureActive && RIGHT_FLIPPER_KEYS.has(event.code)) {
-    host.setFlipperRightHeld(false)
-    host.queueInput('flipperRight', false)
-  }
-
-  if (!adventureActive && PLUNGER_KEYS.has(event.code)) {
-    // Release plunger on key up
-    if (host.isPlungerHeld()) {
+  for (const { action, held, free } of released) {
+    if (!free) continue
+    if ((action === 'flipperLeft' || action === 'flipperRight') && (playing || held)) {
+      host.queueInput(action, false)
+    }
+    if (action === 'plunge' && playing && host.isPlungerHeld()) {
+      // Release plunger on key up
       host.queueInput('plungerCharge', host.releasePlungerCharge())
     }
   }

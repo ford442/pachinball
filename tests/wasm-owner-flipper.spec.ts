@@ -24,7 +24,7 @@ test.describe('wasm-owner native flipper hinge', () => {
     const run = await page.evaluate(() => {
       const g = (window as unknown as { game?: any }).game
       const keys = g?.inputManager?.getInputHandler?.()?.keyboardHost
-      if (!keys?.setFlipperLeftHeld || !keys?.queueInput) throw new Error('InputHandler keyboardHost hooks missing')
+      if (!keys?.holdKey || !keys?.queueInput) throw new Error('InputHandler keyboardHost hooks missing')
 
       const origDt = g.engine.getDeltaTime.bind(g.engine)
       g.engine.getDeltaTime = () => 1000 / 60
@@ -38,8 +38,9 @@ test.describe('wasm-owner native flipper hinge', () => {
         }
       }
       const hold = (side: 'left' | 'right', held: boolean) => {
-        keys[side === 'left' ? 'setFlipperLeftHeld' : 'setFlipperRightHeld'](held)
-        keys.queueInput(side === 'left' ? 'flipperLeft' : 'flipperRight', held)
+        const action = side === 'left' ? 'flipperLeft' : 'flipperRight'
+        keys[held ? 'holdKey' : 'releaseKey'](action, 'spec')
+        keys.queueInput(action, held)
       }
       // Collider 1 is the rounded tip.
       const tip = (side: 'left' | 'right') => {

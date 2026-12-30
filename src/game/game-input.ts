@@ -2,6 +2,7 @@ import { GameState } from '../game-elements/types'
 import { InputHandler, type InputFrame } from '../game-elements/input'
 import type { PhysicsSystem } from '../game-elements/physics'
 import { simClockSteps } from '../core/sim-clock'
+import { actionsByCode, BINDINGS_CHANGED, loadBindings } from '../controls/bindings'
 import type { Scene } from '@babylonjs/core/scene'
 export interface InputConfig {
   onFlipperLeft?: (pressed: boolean) => void
@@ -36,6 +37,8 @@ export interface InputConfig {
   getState?: () => import('../game-elements/types').GameState
   getTiltActive?: () => boolean
   getAdventureActive?: () => boolean
+  /** A dialog has the gamepad: no pad input reaches the game. */
+  isSuspended?: () => boolean
 }
 
 export interface GamepadConfig {
@@ -56,6 +59,9 @@ export class GameInputManager {
 
   // Track additional keyboard state for game-level shortcuts
   private gameKeysPressed = new Set<string>()
+  /** Removes the listeners that follow the bindings and the window focus. */
+  private readonly listeners = new AbortController()
+  private keyActions = actionsByCode(loadBindings().keys)
 
   constructor(_scene: Scene, physics: PhysicsSystem, config: InputConfig = {}) {
     this.config = config
@@ -83,6 +89,7 @@ export class GameInputManager {
         getAdventureActive: () => this.config.getAdventureActive?.() ?? false,
         // Plunger charge counts fixed physics steps held (#441).
         getSimStep: () => simClockSteps(),
+        isSuspended: () => this.config.isSuspended?.() ?? false,
       },
       physics.isReady()
     )
@@ -93,6 +100,11 @@ export class GameInputManager {
     // Register core gameplay keyboard input (flippers, plunger, nudge)
     window.addEventListener('keydown', this.inputHandler.handleKeyDown)
     window.addEventListener('keyup', this.inputHandler.handleKeyUp)
+
+    const { signal } = this.listeners
+    this.inputHandler.watchBindings(signal)
+    window.addEventListener(BINDINGS_CHANGED, () => { this.keyActions = actionsByCode(loadBindings().keys) }, { signal })
+    window.addEventListener('blur', () => this.inputHandler.releaseAllKeys(), { signal })
   }
 
   /**
@@ -115,12 +127,17 @@ export class GameInputManager {
       return
     }
 
+    // A key the player bound to a gameplay action is not also a shortcut. The one exception: P is
+    // a pause key by default and still toggles the performance monitor.
+    const bound = this.keyActions(e.code)
+    if (bound.some((action) => action !== 'pause' || e.code !== 'KeyP')) return
+
     // Get state from config for state-dependent shortcuts
     const gameState = this.config.getState?.()
     const isPlaying = gameState === GameState.PLAYING
     const adventureActive = this.config.getAdventureActive?.() ?? false
 
-    // Dynamic map switching (Digit2-9 → maps 1-8; Digit0/1 are flippers)
+    // Dynamic map switching (Digit2-9 → maps 1-8; Digit0/1 are flippers by default)
     if (e.code.startsWith('Digit') && isPlaying) {
       const digit = parseInt(e.code.replace('Digit', ''), 10)
       if (digit >= 2 && digit <= 9) {
@@ -165,8 +182,8 @@ export class GameInputManager {
       return
     }
 
-    // 'D' / 'S' scenario overlay — gated behind ?scenarios=1 (mutually exclusive with campaign).
-    if (e.code === 'KeyD') {
+    // 'N' / 'S' scenario overlay — gated behind ?scenarios=1 (mutually exclusive with campaign).
+    if (e.code === 'KeyN') {
       e.preventDefault()
       if (new URLSearchParams(window.location.search).get('scenarios') === '1') {
         this.config.onDynamicModeToggle?.()
@@ -270,7 +287,7 @@ export class GameInputManager {
     // Poll gamepad input
     this.inputHandler.pollGamepad()
 
-    // Keep flipper motors active while 1/0 are held
+    // Keep flipper motors active while a flipper key is held
     this.inputHandler.pollHeldFlipperKeys()
 
     // Update plunger charge if held
@@ -337,5 +354,6 @@ export class GameInputManager {
     // Remove core gameplay keyboard listeners
     window.removeEventListener('keydown', this.inputHandler.handleKeyDown)
     window.removeEventListener('keyup', this.inputHandler.handleKeyUp)
+    this.listeners.abort()
   }
 }

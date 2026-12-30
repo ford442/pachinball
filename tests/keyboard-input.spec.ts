@@ -3,8 +3,8 @@ import { test, expect } from '@playwright/test';
 // Real keyboard-path coverage for flippers and the plunger.
 //
 // Correct bindings (src/game-elements/input.ts):
-//   - Digit1     = left flipper
-//   - Digit0     = right flipper
+//   - Digit1     = left flipper (also ArrowLeft, A; rebindable)
+//   - Digit0     = right flipper (also ArrowRight, D)
 //   - Enter      = plunger charge (hold) / launch (release)
 //   - Space      = plunger charge (same action as Enter), not a flipper key
 //
@@ -156,11 +156,11 @@ test.describe('Keyboard Input Pipeline', () => {
     expectUnexpectedConsoleErrors(consoleErrors);
   });
 
-  test('menu and HUD advertise 1/0 flippers, not Shift', async ({ page }) => {
+  test('menu and HUD advertise the bound flippers, not Shift', async ({ page }) => {
     await page.goto('/?renderer=webgl2');
-    await expect(page.locator('#start-screen')).toContainText('1 / 0 to Flip');
+    await expect(page.locator('#start-screen')).toContainText('1 / 0, ← / →, A / D to Flip');
     await expect(page.locator('#start-screen')).not.toContainText(/Shift/i);
-    await expect(page.locator('#controls-hint')).toContainText('1/0: Flippers');
+    await expect(page.locator('#controls-hint')).toContainText('1/0, ←/→, A/D: Flippers');
     await expect(page.locator('#controls-hint')).not.toContainText(/Shift/i);
   });
 

@@ -22,6 +22,8 @@ import {
   softCancelPlungerCharge,
   wipePlungerCharge,
 } from './input-plunger'
+import { ACTIONS, NUDGE_VECTORS, type Action, type Bindings } from '../controls/actions'
+import { actionsByCode, BINDINGS_CHANGED, loadBindings } from '../controls/bindings'
 
 export type { InputFrame, PendingInputFrame, LatencyReport, InputLatencySource }
 
@@ -34,6 +36,13 @@ function quantizeNudge(nudge: InputFrame['nudge']): InputFrame['nudge'] {
   if (!nudge) return null
   const q = (v: number) => Math.round((v || 0) * 100) / 100
   return { x: q(nudge.x), y: q(nudge.y), z: q(nudge.z) }
+}
+
+/** A menu button, select or field other than Start has the focus: the pad's A is for it. */
+function isMenuControlFocused(): boolean {
+  if (typeof document === 'undefined') return false
+  const focused = document.activeElement
+  return !!focused && focused.id !== 'start-btn' && focused.matches('button, select, input, textarea, a[href]')
 }
 
 export class InputHandler {
@@ -92,9 +101,19 @@ export class InputHandler {
   private gamepadManager: GamepadManager | null = null
   private lastGamepadState: GamepadState | null = null
 
-  // Sustained keyboard flipper holds (re-applied each frame for motor + visuals)
-  private flipperLeftHeld = false
-  private flipperRightHeld = false
+  /** Keys down per action: flipper holds are re-applied each frame, and the last key up releases. */
+  private heldKeys = new Map<Action, Set<string>>()
+
+  /** What the pad has engaged in play, to let go of when play stops under it. */
+  private padEngaged = new Set<'flipperLeft' | 'flipperRight' | 'plunge'>()
+  /** Actions already down when play resumed: a menu's press, ignored until released. */
+  private padIgnored = new Set<Action>()
+  /** Whether the last poll was of the game; null before the first. */
+  private padWasInPlay: boolean | null = null
+
+  private bindings: Bindings = loadBindings()
+  private keyActions = actionsByCode(this.bindings.keys)
+  private isSuspended: () => boolean
 
   // Latency tracking for input-to-response timing
   private latencyMetrics: LatencyMetrics = {
@@ -128,6 +147,8 @@ export class InputHandler {
       getAdventureActive?: () => boolean
       /** Sim step count (`simStepCount()`); charge counts fixed steps held. Defaults to 0 (no charge). */
       getSimStep?: () => number
+      /** A dialog has the gamepad (controls, machine list, settings): no pad input reaches the game. */
+      isSuspended?: () => boolean
     },
     ready: boolean
   ) {
@@ -147,6 +168,7 @@ export class InputHandler {
     this.getTiltActive = handlers.getTiltActive
     this.getAdventureActive = handlers.getAdventureActive || (() => false)
     this.getSimStep = handlers.getSimStep || (() => 0)
+    this.isSuspended = handlers.isSuspended || (() => false)
     this.ready = ready
 
     // Initialize plunger charge callbacks (with no-ops as defaults)
@@ -166,6 +188,7 @@ export class InputHandler {
    */
   setupGamepad(config?: GamepadConfig, signal?: AbortSignal): void {
     this.gamepadManager = new GamepadManager(config, signal)
+    this.gamepadManager.setBindings(this.bindings.pad)
     console.log('[Input] Gamepad support enabled')
   }
 
@@ -174,6 +197,57 @@ export class InputHandler {
    */
   getGamepadManager(): GamepadManager | null {
     return this.gamepadManager
+  }
+
+  /** Re-read the player's bindings; anything held under the old ones is let go. */
+  private reloadBindings(): void {
+    this.releaseAllKeys()
+    this.bindings = loadBindings()
+    this.keyActions = actionsByCode(this.bindings.keys)
+    this.gamepadManager?.setBindings(this.bindings.pad)
+  }
+
+  /** Follow the controls screen's changes until `signal` aborts. */
+  watchBindings(signal: AbortSignal): void {
+    window.addEventListener(BINDINGS_CHANGED, () => this.reloadBindings(), { signal })
+  }
+
+  /** The window lost focus (or the bindings changed): no keyup will come for what was down. */
+  releaseAllKeys(): void {
+    for (const flipper of ['flipperLeft', 'flipperRight'] as const) {
+      if (this.isKeyHeld(flipper)) this.queueInput(flipper, false)
+    }
+    if (this.isKeyHeld('plunge')) this.cancelPlungerCharge()
+    this.pendingMenuPlungerHold = false
+    this.heldKeys.clear()
+  }
+
+  /** Play stopped with the pad holding something: the release would be read by a menu, not the game. */
+  private releasePadHolds(): void {
+    for (const action of this.padEngaged) {
+      if (action === 'plunge') this.cancelPlungerCharge()
+      else this.queueInput(action, false, { source: 'gamepad' })
+    }
+    this.padEngaged.clear()
+  }
+
+  private trackPadPlay(state: GamepadState, inPlay: boolean): void {
+    if (!inPlay) {
+      this.releasePadHolds()
+    } else if (this.padWasInPlay === false) {
+      for (const action of ACTIONS) {
+        // Start-and-hold from the menu goes on to charge the plunger.
+        if (state.actions[action] && !(action === 'plunge' && this.pendingMenuPlungerHold)) this.padIgnored.add(action)
+      }
+    }
+    this.padWasInPlay = inPlay
+    for (const action of this.padIgnored) {
+      if (!state.actions[action]) this.padIgnored.delete(action)
+    }
+  }
+
+  private isKeyHeld(action: Action): boolean {
+    return (this.heldKeys.get(action)?.size ?? 0) > 0
   }
 
   /**
@@ -189,18 +263,25 @@ export class InputHandler {
     const prevState = this.lastGamepadState
     this.lastGamepadState = state
 
-    // Skip if not connected
-    if (!state.connected) return
-
-    // Only process inputs during gameplay (except start button)
+    const suspended = this.isSuspended()
     const gameState = this.getState()
+    this.trackPadPlay(state, state.connected && !suspended && gameState === GameState.PLAYING)
 
-    // Handle start button (Start/Options) for menu navigation
+    // Skip if not connected; a dialog that has the pad records what is down, so closing it fires nothing.
+    if (!state.connected || suspended) return
+
+    const actions = state.actions
+    const was = prevState?.actions
+    const pressed = (action: Action): boolean => actions[action] && !was?.[action] && !this.padIgnored.has(action)
+
+    // Only process inputs during gameplay (except menu navigation)
+
+    // Handle the plunger buttons for menu navigation
     if (gameState === GameState.MENU) {
-      if (this.pendingMenuPlungerHold && !state.plunger) {
+      if (this.pendingMenuPlungerHold && !actions.plunge) {
         this.pendingMenuPlungerHold = false
       }
-      if (state.plunger && (!prevState || !prevState.plunger)) {
+      if (pressed('plunge') && !isMenuControlFocused()) {
         this.pendingMenuPlungerHold = true
         this.onStart()
       }
@@ -209,16 +290,19 @@ export class InputHandler {
     }
 
     if (gameState === GameState.PAUSED) {
-      if (state.leftFlipper && !prevState?.leftFlipper) {
-        this.onPause()
-      } else if (state.rightFlipper && !prevState?.rightFlipper) {
-        this.onPause()
-      }
+      if (pressed('pause')) this.onPause()
       return
     }
 
     if (gameState !== GameState.PLAYING) return
-    if (this.pendingMenuPlungerHold && !state.plunger) {
+    if (pressed('pause')) {
+      this.releasePadHolds()
+      this.onPause()
+      return
+    }
+    if (pressed('reset')) this.onReset()
+    if (pressed('campaign')) this.onAdventureToggle()
+    if (this.pendingMenuPlungerHold && !actions.plunge) {
       this.pendingMenuPlungerHold = false
     }
     this.tryStartChargeAfterMenuHold()
@@ -230,35 +314,24 @@ export class InputHandler {
     // Check tilt before processing flipper inputs
     const tiltActive = this.getTiltActive()
 
-    // Left flipper with edge detection and haptic feedback
-    if (!adventureActive && state.leftFlipper !== (prevState?.leftFlipper ?? false)) {
-      if (!tiltActive || !state.leftFlipper) {
-        this.queueInput('flipperLeft', state.leftFlipper)
-        if (state.leftFlipper) {
+    // Flippers, with edge detection and haptic feedback
+    for (const flipper of ['flipperLeft', 'flipperRight'] as const) {
+      if (adventureActive || this.padIgnored.has(flipper) || actions[flipper] === (was?.[flipper] ?? false)) continue
+      if (!tiltActive || !actions[flipper]) {
+        this.queueInput(flipper, actions[flipper])
+        if (actions[flipper]) {
+          this.padEngaged.add(flipper)
           this.gamepadManager.flipperFeedback()
         }
-      } else if (tiltActive && state.leftFlipper) {
-        // Tilt warning feedback
-        this.gamepadManager.vibrate(100, 50, 100)
-      }
-    }
-
-    // Right flipper with edge detection and haptic feedback
-    if (!adventureActive && state.rightFlipper !== (prevState?.rightFlipper ?? false)) {
-      if (!tiltActive || !state.rightFlipper) {
-        this.queueInput('flipperRight', state.rightFlipper)
-        if (state.rightFlipper) {
-          this.gamepadManager.flipperFeedback()
-        }
-      } else if (tiltActive && state.rightFlipper) {
+      } else {
         // Tilt warning feedback
         this.gamepadManager.vibrate(100, 50, 100)
       }
     }
 
     // Plunger with charge support
-    if (!adventureActive && state.plunger !== (prevState?.plunger ?? false)) {
-      if (state.plunger) {
+    if (!adventureActive && !this.padIgnored.has('plunge') && actions.plunge !== (was?.plunge ?? false)) {
+      if (actions.plunge) {
         // Start charge on press
         if (!this.plungerChargeState.isHeld) {
           this.startPlungerCharge()
@@ -270,6 +343,15 @@ export class InputHandler {
           this.gamepadManager.plungerFeedback()
         }
       }
+    }
+
+    if (actions.plunge && !this.padIgnored.has('plunge') && this.plungerChargeState.isHeld) this.padEngaged.add('plunge')
+    else if (!actions.plunge) this.padEngaged.delete('plunge')
+
+    for (const nudge of ['nudgeLeft', 'nudgeRight', 'nudgeUp'] as const) {
+      if (!pressed(nudge)) continue
+      this.queueInput('nudge', { ...NUDGE_VECTORS[nudge] }, { source: 'gamepad' })
+      this.gamepadManager.nudgeFeedback()
     }
 
     // Analog nudge (threshold-based to avoid accidental triggers)
@@ -490,10 +572,10 @@ export class InputHandler {
     if (this.getState() !== GameState.PLAYING || this.getAdventureActive()) return
     if (this.getTiltActive()) return
 
-    if (this.flipperLeftHeld) {
+    if (this.isKeyHeld('flipperLeft')) {
       this.queueInput('flipperLeft', true)
     }
-    if (this.flipperRightHeld) {
+    if (this.isKeyHeld('flipperRight')) {
       this.queueInput('flipperRight', true)
     }
   }
@@ -560,8 +642,16 @@ export class InputHandler {
     onTrackNext: () => this.onTrackNext?.(),
     onTrackPrev: () => this.onTrackPrev?.(),
     onJackpotTrigger: () => this.onJackpotTrigger?.(),
-    setFlipperLeftHeld: (held) => { this.flipperLeftHeld = held },
-    setFlipperRightHeld: (held) => { this.flipperRightHeld = held },
+    actionsFor: (code) => this.keyActions(code),
+    holdKey: (action, code) => {
+      const keys = this.heldKeys.get(action)
+      if (keys) keys.add(code)
+      else this.heldKeys.set(action, new Set([code]))
+    },
+    releaseKey: (action, code) => {
+      const held = this.heldKeys.get(action)?.delete(code) ?? false
+      return { held, free: !this.isKeyHeld(action) }
+    },
     armMenuPlungerHold: () => { this.pendingMenuPlungerHold = true },
     disarmMenuPlungerHold: () => { this.pendingMenuPlungerHold = false },
     isMenuPlungerHoldPending: () => this.pendingMenuPlungerHold,

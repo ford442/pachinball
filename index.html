@@ -83,8 +83,8 @@
         <h1>NEXUS</h1>
         <div id="start-screen" class="screen">
           <p>Best: <span id="best-score-menu">0</span></p>
-          <p class="keyboard-hint">1 / 0 to Flip</p>
-          <p class="keyboard-hint">Space or Enter to Launch</p>
+          <p class="keyboard-hint" id="hint-flip">1 / 0, ← / → or A / D to Flip</p>
+          <p class="keyboard-hint" id="hint-launch">Space or Enter to Launch</p>
           <div id="daily-cascade-panel" class="daily-cascade-panel">
             <h2 id="todays-machine-heading" class="todays-machine-heading">Today’s machine</h2>
             <div class="campaign-stage-row">
@@ -170,6 +170,11 @@
             <input type="range" id="scanline-intensity" min="0" max="1.5" step="0.05" value="1.0">
           </label>
           
+          <h3 style="margin-top: 1.5rem; color: #00d9ff; border-bottom: 1px solid #333; padding-bottom: 0.5rem;">Controls</h3>
+          <div class="setting-row campaign-save-row">
+            <button type="button" class="secondary-btn" data-open-controls>Change keys and buttons</button>
+          </div>
+
           <h3 style="margin-top: 1.5rem; color: #00d9ff; border-bottom: 1px solid #333; padding-bottom: 0.5rem;">Audio</h3>
           
           <label class="setting-row range-row">
@@ -344,7 +349,7 @@
 
     </div>
 
-    <div id="controls-hint">Controls — 1/0: Flippers &nbsp;|&nbsp; Space/Enter: Launch &nbsp;|&nbsp; W/Z/Slash: Nudge &nbsp;|&nbsp; P: Pause &nbsp;|&nbsp; R: Reset &nbsp;|&nbsp; H: Campaign &nbsp;|&nbsp; L: Stage Map</div>
+    <div id="controls-hint">Controls — 1/0, ←/→: Flippers &nbsp;|&nbsp; Space/Enter: Launch &nbsp;|&nbsp; P: Pause &nbsp;|&nbsp; R: Reset &nbsp;|&nbsp; H: Campaign &nbsp;|&nbsp; L: Stage Map</div>
 
     <div id="power-toast" class="toast hidden"></div>
 

@@ -90,11 +90,11 @@ test.describe('Basic Gameplay Physics Smoke', () => {
     const flipperRun = await page.evaluate(() => {
       const g = (window as any).game;
       const keys = g?.inputManager?.getInputHandler?.()?.keyboardHost;
-      if (!keys?.setFlipperLeftHeld || !keys?.queueInput) throw new Error('InputHandler keyboardHost hooks missing');
+      if (!keys?.holdKey || !keys?.queueInput) throw new Error('InputHandler keyboardHost hooks missing');
       const readY = () => g?.gameObjects?.getAllFlippers?.().get('left')?.body.rotation().y ?? 0;
       const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
       return (async () => {
-        keys.setFlipperLeftHeld(false);
+        keys.releaseKey('flipperLeft', 'spec');
         keys.queueInput('flipperLeft', false);
         const settle0 = performance.now();
         let last = readY();
@@ -109,7 +109,7 @@ test.describe('Basic Gameplay Physics Smoke', () => {
         const settleMs = Math.round(performance.now() - settle0);
 
         const t0 = performance.now();
-        keys.setFlipperLeftHeld(true);
+        keys.holdKey('flipperLeft', 'spec');
         keys.queueInput('flipperLeft', true);
         const samples: Array<[number, number]> = [];
         for (;;) {
@@ -126,7 +126,7 @@ test.describe('Basic Gameplay Physics Smoke', () => {
     // Release flipper
     await page.evaluate(() => {
       const keys = (window as any).game?.inputManager?.getInputHandler?.()?.keyboardHost;
-      keys?.setFlipperLeftHeld?.(false);
+      keys?.releaseKey?.('flipperLeft', 'spec');
       keys?.queueInput?.('flipperLeft', false);
     });
 
