@@ -51,8 +51,6 @@ test('Stage Map shows the spine and its branches, and starts a reached stage', a
 
 test('cabinet selector offers every preset, including wide', async ({ page }) => {
   await openMenu(page)
-  await page.locator('#start-btn').click()
-  await expect(page.locator('#menu-overlay')).toBeHidden({ timeout: 30_000 })
 
   const buttons = page.locator('#cabinet-selector .cabinet-btn')
   await expect(buttons).toHaveCount(4)

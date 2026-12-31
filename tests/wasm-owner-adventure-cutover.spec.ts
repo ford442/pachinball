@@ -51,8 +51,7 @@ async function bootGame(page: Page): Promise<void> {
     { intervals: [200], timeout: 90_000 }
   ).toBe(true)
 
-  // Click through the DOM rather than the mouse: the cabinet-selector overlay
-  // sits over the button and intercepts pointer events.
+  // Click through the DOM rather than the mouse, so nothing drawn over the button can matter.
   await page.evaluate(() => { document.getElementById('start-btn')?.click() })
 
   await expect.poll(async () => page.evaluate(() => {

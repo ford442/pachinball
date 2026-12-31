@@ -1,4 +1,5 @@
 import { test, expect, devices, type Browser, type BrowserContextOptions, type Page } from '@playwright/test'
+import type { BootedGameWindow } from './game-test-handle'
 
 /**
  * Menu reachability — the Start Game button must be the top-most element at
@@ -66,22 +67,43 @@ test.describe('Menu reachability', () => {
     })
   }
 
-  test('in-play selectors come back after Start (1280x720)', async ({ browser }) => {
-    test.setTimeout(90_000)
-    const page = await openMenu(browser, { viewport: { width: 1280, height: 720 } })
-    try {
-      await expect(page.locator('#cabinet-selector')).toBeHidden()
-      await expect(page.locator('#map-selector')).toBeHidden()
-      await expect(page.locator('#levels-selector')).toBeHidden()
+  // #672: the cabinet, map and campaign pickers are on the menu and in Pause, never over the table.
+  for (const [name, options] of [CASES[0]!, CASES[3]!]) {
+    test(`pickers are in the menu and Pause, not on screen in play — ${name}`, async ({ browser }) => {
+      test.setTimeout(150_000)
+      const page = await openMenu(browser, options)
+      const cabinet = page.locator('#cabinet-selector')
+      const map = page.locator('#map-selector')
+      const campaign = page.locator('#levels-selector')
+      try {
+        await expect(cabinet).toBeVisible()
+        await expect(map).toBeVisible()
+        // The start screen has its own Stage Map button.
+        await expect(campaign).toBeHidden()
 
-      await page.locator('#start-btn').click()
-      await expect(page.locator('#menu-overlay')).toBeHidden({ timeout: 30_000 })
+        await page.locator('#start-btn').click()
+        await expect(page.locator('#menu-overlay')).toBeHidden({ timeout: 30_000 })
+        await expect(cabinet).toBeHidden()
+        await expect(map).toBeHidden()
+        await expect(campaign).toBeHidden()
 
-      await expect(page.locator('#cabinet-selector')).toBeVisible()
-      await expect(page.locator('#map-selector')).toBeVisible()
-      await expect(page.locator('#levels-selector')).toBeVisible()
-    } finally {
-      await page.context().close()
-    }
-  })
+        await page.evaluate(() => (window as BootedGameWindow).game!.togglePause())
+        const panel = page.locator('#pause-menu-panel')
+        await expect(panel.locator('#cabinet-selector .cabinet-btn')).toHaveCount(4)
+        await expect(cabinet).toBeVisible()
+        await expect(map).toBeVisible()
+        await expect(campaign).toBeVisible()
+        await panel.locator('.cabinet-btn[data-cabinet="neo"]').click()
+
+        await page.evaluate(() => (window as BootedGameWindow).game!.togglePause())
+        await expect(cabinet).toBeHidden()
+        await expect(map).toBeHidden()
+        await expect(campaign).toBeHidden()
+        // Back home for the next menu.
+        await expect(page.locator('#start-screen #table-pickers')).toHaveCount(1)
+      } finally {
+        await page.context().close()
+      }
+    })
+  }
 })

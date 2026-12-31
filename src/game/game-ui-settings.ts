@@ -19,8 +19,9 @@ export function showPauseMenu(
   panel.setAttribute('aria-label', 'Pause menu')
   panel.tabIndex = 0
   panel.style.cssText = `
-    width: min(92vw, 540px);
-    max-height: min(86vh, 620px);
+    box-sizing: border-box;
+    width: min(100% - 16px, 540px);
+    max-height: min(100% - 16px, 720px);
     overflow: auto;
     background: rgba(0, 0, 0, 0.92);
     border: 1px solid ${PALETTE.CYAN};
@@ -73,12 +74,16 @@ export function showPauseMenu(
       <input type="checkbox" data-setting="hapticsEnabled" ${settings.hapticsEnabled ? 'checked' : ''} />
       <span>Haptics (vibration)</span>
     </label>
-    <p style="margin:10px 0 0;color:${PALETTE.AMBIENT};font-size:0.74rem;">ESC resumes • Gamepad: d-pad moves, A selects, B or Start resumes</p>
+    <p data-pause-hint style="margin:10px 0 0;color:${PALETTE.AMBIENT};font-size:0.74rem;">ESC resumes • Gamepad: d-pad moves, A selects, B or Start resumes</p>
   `
 
   overlay.innerHTML = ''
   overlay.appendChild(panel)
   state.pauseMenuPanel = panel
+  // The cabinet / map / campaign pickers are one set of nodes (their listeners are bound once):
+  // the panel borrows them from the start screen, above the key hint, until it closes (#672).
+  const pickers = document.getElementById('table-pickers')
+  if (pickers) panel.insertBefore(pickers, panel.querySelector('[data-pause-hint]'))
 
   const next = (): PauseMenuSettings => ({
     masterVolume: parseFloat((panel.querySelector('input[type="range"]') as HTMLInputElement).value),
@@ -117,6 +122,8 @@ export function hidePauseMenu(state: GameUIRuntimeState): void {
   if (typed.__pauseKeyHandler) {
     window.removeEventListener('keydown', typed.__pauseKeyHandler)
   }
+  const pickers = state.pauseMenuPanel.querySelector('#table-pickers')
+  if (pickers) document.getElementById('start-screen')?.appendChild(pickers)
   state.pauseMenuPanel.remove()
   state.pauseMenuPanel = null
 }

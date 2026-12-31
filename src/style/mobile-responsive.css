@@ -195,8 +195,10 @@
   input[type='range'] { min-height: 44px; }
 }
 
-/* Nothing to pause behind the menu, and on a phone the button sat on the NEXUS title. */
-#menu-overlay:not(.hidden) ~ #pause-touch-button { display: none; }
+/* Nothing to pause behind the menu, and on a phone the button sat on the NEXUS title. In the
+   pause menu, Resume does that job. */
+#menu-overlay:not(.hidden) ~ #pause-touch-button,
+#pause-overlay:not(.hidden) ~ #pause-touch-button { display: none; }
 
 /* Phone menu: Start sits right under the best score; the rest of the menu scrolls below it. */
 @media (pointer: coarse), (max-width: 768px) {
