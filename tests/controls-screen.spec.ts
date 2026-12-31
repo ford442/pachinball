@@ -5,10 +5,12 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import type { BootedGameWindow } from './game-test-handle'
+import { pinUsLayout } from './helpers/keyboard-layout'
 
 type Win = BootedGameWindow
 
 async function boot(page: Page): Promise<void> {
+  await pinUsLayout(page)
   await page.goto('/?renderer=webgl2&noopt=1')
   await page.waitForFunction(() => !!(window as Win).game?.ready, undefined, { timeout: 120_000 })
   await expect(page.locator('#start-btn')).toBeEnabled({ timeout: 60_000 })
@@ -101,6 +103,9 @@ test('rebind with a gamepad alone', async ({ page }) => {
   test.setTimeout(180_000)
   await installPad(page)
   await boot(page)
+  // The pad drives DOM menus through some hundreds of frames, and drawing the table takes most of
+  // each one in SwiftShader: enough to run a CI runner out of the time limit.
+  await page.evaluate(() => { (window as Win).game!.scene.render = () => {} })
 
   // d-pad down to Settings, A; then down to the Controls button, A.
   const focusedId = () => page.evaluate(() => document.activeElement?.id || document.activeElement?.textContent?.trim())
