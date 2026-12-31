@@ -207,6 +207,9 @@ about the frame it presents.
 
 ### HIGH-only nodes
 
+They run when the player picks High in the pause menu; *Auto* on a desktop is HIGH without them (omitted as
+`heavy-off`). They are also the graphics governor's first rung after resolution (`ENGINE_BOOTSTRAP.md`).
+
 One `FrameGraphGeometryRendererTask` (four colour attachments: view depth, view normal, reflectivity,
 velocity) feeds SSAO, SSR and motion blur. The old chain shared the engine's prepass, which needed seven
 attachments because it also carried the PBR sub-surface buffers; the graph's geometry pass does not, so no
@@ -282,7 +285,7 @@ count. `window.bootstrapGpuProbe.postProcessTier` is unchanged.
 | WebGL2 uniform blocks per stage | The same light budget as WebGPU (`materials/light-budget.ts`) | Unchanged (a material limit, not a pass limit) |
 | Too few draw buffers / no float render targets / software rasteriser | `heavyAvailable` | The HIGH-only nodes are left out (`heavy-unavailable`), `postProcessDegraded` is set, bloom and the grade stay |
 | `?nopp=1` | `PostProcessManager.setup()` returns before any state exists | No graph, no controller; the backbox graph is the composite only |
-| Reduced motion / photosensitive (`detectAccessibility()`) | `syncAccessibility()` re-plans (settings screen) and `applyQualityTier` re-plans (pause menu) | Reduced motion drops bloom, sharpen, the vignette and the HIGH-only nodes; photosensitive leaves the backbox CRT / jackpot nodes out, as in Slice A |
+| Reduced motion / photosensitive (`detectAccessibility()`) | `syncAccessibility()` re-plans (settings screen) and `setQualityPreset` re-plans (pause menu) | Reduced motion drops bloom, sharpen, the vignette and the HIGH-only nodes; photosensitive leaves the backbox CRT / jackpot nodes out, as in Slice A |
 | `scene.postProcessesEnabled = false` (nothing in the game sets it) | `SceneFrameGraph.beforeRender` | The camera renders to the canvas and the graph does not run. `applyByPostProcess` goes false with it, so materials grade themselves, and comes back when it does (#671). No bloom, no MSAA, and translucent surfaces blend in display space instead of linear HDR, so the glass is darker |
 
 **The graph has its own command buffer on WebGPU.** WebGPU discards a whole command buffer that uses one invalid

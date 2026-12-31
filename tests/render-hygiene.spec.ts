@@ -49,8 +49,7 @@ function trackCompileErrors(page: Page): string[] {
 async function boot(page: Page): Promise<void> {
   // Small on purpose: SwiftShader rasterises on the CPU, and none of these checks are pixel-based.
   await page.setViewportSize({ width: 640, height: 360 })
-  // `noopt=1`: the game's SceneOptimizer (target 55 fps) degrades a software-GL run within seconds
-  // (shadows, particles, post and render targets off, textures, including the shadow map, to 512),
+  // `noopt=1`: the graphics governor would take a software-GL run down to LOW with reduced shadows,
   // which makes "what is the scene's shadow map size / is the gate frozen" depend on how loaded the
   // machine is.
   await page.goto('/?renderer=webgl2&debug=1&noopt=1')
@@ -102,9 +101,6 @@ test.describe('render hygiene (#443)', () => {
   test('runs exactly one shadow filter per tier, applies tier switches, and ground is not a caster', async ({ page }) => {
     const compileErrors = trackCompileErrors(page)
     await boot(page)
-    // The one-shot sustained-jank handler would otherwise drop the tier under us (SwiftShader
-    // runs at a few fps). Tiers below are all driven explicitly.
-    await page.evaluate(() => (window as ProbeWindow).game!.performanceMonitor.setOnSustainedJank(null))
     await renderFrames(page, 3)
 
     const casters = (await shadowState(page)).casters
@@ -129,17 +125,6 @@ test.describe('render hygiene (#443)', () => {
       expect(s.mapSize).toBe(2048)
     }
 
-    // The automatic one-step drop (PerformanceMonitor -> renderer.dropQualityTierOnce) is a
-    // separate path from applyQualityTier and must move the filter too.
-    await page.evaluate(() => (window as ProbeWindow).game!.renderer.applyQualityTier('high' as QualityTier))
-    for (const expected of ['medium', 'low'] as const) {
-      await page.evaluate(() => (window as ProbeWindow).game!.renderer.dropQualityTierOnce())
-      await renderFrames(page, 3)
-      const s = await shadowState(page)
-      expect(s.tier).toBe(expected)
-      expect(s.isBlurEsm, `drop to ${expected}: blur ESM`).toBe(true)
-    }
-
     expect(compileErrors, 'no shader compile errors across tier switches').toEqual([])
   })
 
@@ -147,7 +132,6 @@ test.describe('render hygiene (#443)', () => {
     test.setTimeout(900_000)
     const compileErrors = trackCompileErrors(page)
     await boot(page)
-    await page.evaluate(() => (window as ProbeWindow).game!.performanceMonitor.setOnSustainedJank(null))
 
     // SwiftShader forces the heavy chain off by name; lift that so only the draw-buffer guard
     // stands between this context and the geometry pass's four colour attachments.
@@ -178,7 +162,6 @@ test.describe('render hygiene (#443)', () => {
     const pageErrors: string[] = []
     page.on('pageerror', (err) => pageErrors.push(err.message))
     await boot(page)
-    await page.evaluate(() => (window as ProbeWindow).game!.performanceMonitor.setOnSustainedJank(null))
 
     // SwiftShader forces the heavy chain off by name; lift that. The context has what the geometry
     // pass needs (four draw buffers, float render targets).
@@ -231,7 +214,6 @@ test.describe('render hygiene (#443)', () => {
     test.setTimeout(600_000)
     const compileErrors = trackCompileErrors(page)
     await boot(page)
-    await page.evaluate(() => (window as ProbeWindow).game!.performanceMonitor.setOnSustainedJank(null))
     await renderFrames(page, 3)
 
     const mirrors = () =>
@@ -259,7 +241,6 @@ test.describe('render hygiene (#443)', () => {
     test.setTimeout(600_000)
     const compileErrors = trackCompileErrors(page)
     await boot(page)
-    await page.evaluate(() => (window as ProbeWindow).game!.performanceMonitor.setOnSustainedJank(null))
     await page.evaluate(() => (window as ProbeWindow).game!.startGame())
     await renderFrames(page, 6)
     for (let i = 0; i < 40 && (await page.evaluate(() => (window as ProbeWindow).game!.staticSceneGate!.getStats().state)) !== 'frozen'; i++) {
@@ -341,7 +322,6 @@ test.describe('render hygiene (#443)', () => {
     await boot(page)
     await page.evaluate(() => {
       const game = (window as ProbeWindow).game!
-      game.performanceMonitor.setOnSustainedJank(null)
       // HIGH's geometry pass is a second renderer that used to switch the shadow lights; let it run here.
       ;(game.renderer as unknown as SwiftShaderProbe).postProcess._isSwiftShader = false
     })
@@ -396,7 +376,6 @@ test.describe('render hygiene (#443)', () => {
   test('every lit mesh binds the planned lights in the planned order, whatever the tier did before (#657)', async ({ page }) => {
     test.setTimeout(600_000)
     await boot(page)
-    await page.evaluate(() => (window as ProbeWindow).game!.performanceMonitor.setOnSustainedJank(null))
     await page.evaluate(() => (window as ProbeWindow).game!.startGame())
 
     // LOW turns a light off and MEDIUM turns it back on: Babylon re-adds it at the end of each list.
@@ -428,7 +407,6 @@ test.describe('render hygiene (#443)', () => {
   test('MEDIUM draws the idle table in at most 400 calls (#657)', async ({ page }) => {
     test.setTimeout(600_000)
     await boot(page)
-    await page.evaluate(() => (window as ProbeWindow).game!.performanceMonitor.setOnSustainedJank(null))
     await page.evaluate(() => (window as ProbeWindow).game!.startGame())
     await page.evaluate(() => (window as ProbeWindow).game!.renderer.applyQualityTier('medium' as QualityTier))
     await renderFrames(page, 20)
@@ -454,7 +432,6 @@ test.describe('render hygiene (#443)', () => {
   test('the static-scene gate sees spawns, collects, tier changes, cabinet loads and FEVER windows', async ({ page }) => {
     test.setTimeout(600_000)
     await boot(page)
-    await page.evaluate(() => (window as ProbeWindow).game!.performanceMonitor.setOnSustainedJank(null))
     await renderFrames(page, 4)
 
     const stats = () =>
@@ -521,7 +498,6 @@ test.describe('render hygiene (#443)', () => {
     test.setTimeout(900_000)
     const compileErrors = trackCompileErrors(page)
     await boot(page)
-    await page.evaluate(() => (window as ProbeWindow).game!.performanceMonitor.setOnSustainedJank(null))
     // (a) the menu
     await renderFrames(page, 8)
 
@@ -656,7 +632,6 @@ test.describe('render hygiene (#443)', () => {
   test('the frozen active-mesh list matches a fresh evaluation after every kind of change', async ({ page }) => {
     test.setTimeout(900_000)
     await boot(page)
-    await page.evaluate(() => (window as ProbeWindow).game!.performanceMonitor.setOnSustainedJank(null))
 
     // Runs every scenario in the page: act, give the watchers a couple of frames, wait for the
     // gate to refreeze, then compare the frozen list with what a from-scratch evaluation selects.
@@ -760,7 +735,6 @@ test.describe('render hygiene (#443)', () => {
     await page.goto('/?renderer=webgl2&debug=1&noopt=1&freezeMeshes=0')
     await expect(page.locator('#start-btn')).toBeVisible({ timeout: 60_000 })
     await page.waitForFunction(() => !!(window as ProbeWindow).game?.ready, undefined, { timeout: 90_000 })
-    await page.evaluate(() => (window as ProbeWindow).game!.performanceMonitor.setOnSustainedJank(null))
     for (let i = 0; i < 20; i++) await renderFrames(page, 2)
     const state = await page.evaluate(() => {
       const game = (window as ProbeWindow).game!
@@ -778,7 +752,6 @@ test.describe('render hygiene (#443)', () => {
 
   test('skips the colour clear only while the skybox fills the frame', async ({ page }) => {
     await boot(page)
-    await page.evaluate(() => (window as ProbeWindow).game!.performanceMonitor.setOnSustainedJank(null))
     const autoClear = () => page.evaluate(() => (window as ProbeWindow).game!.scene.autoClear)
     await renderFrames(page, 3)
     expect(await autoClear(), 'cabinet camera inside the skybox').toBe(false)

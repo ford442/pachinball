@@ -88,7 +88,6 @@ async function settle(page, n, timeout = 90_000) {
 async function boot(page, url) {
   await page.goto(new URL(QUERY, url).href, { waitUntil: 'load', timeout: 120_000 })
   await page.waitForFunction(() => !!window.game?.ready, undefined, { timeout: 180_000 })
-  await page.evaluate(() => window.game.performanceMonitor.setOnSustainedJank(null))
   await settle(page, 4)
   await page.waitForTimeout(1500)
 }

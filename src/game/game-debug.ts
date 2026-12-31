@@ -16,7 +16,7 @@ import type { GameObjects } from '../objects'
 import type { GamePhysicsController } from './physics/physics-controller'
 import type { GameStateManager } from './game-state'
 import type { DebugSnapshot, PerformanceMonitor } from '../game-elements'
-import { GameState } from '../game-elements'
+import { GameState, type QualityTier } from '../game-elements'
 import { getSessionSeed } from '../core/seeded-rng'
 import type { AdventureProgressionSupervisor } from '../adventure/adventure-progression-supervisor'
 import type { AdventureTrackProgression } from '../adventure/adventure-track-progression'
@@ -25,7 +25,7 @@ import { getOwnedAudioContextCount, peekAudioEngine } from '../audio/audio-engin
 import { getGpuProbe } from '../engine/gpu-degrade-telemetry'
 import type { StaticSceneGate } from '../core/static-scene-gate'
 import type { FrameScheduler } from '../core/frame-scheduler'
-import type { RenderResolutionInfo } from './render-resolution'
+import type { GraphicsQualityInfo } from './graphics-quality'
 import { formatFramePanel } from './frame-panel'
 
 export interface DebugHost {
@@ -44,6 +44,7 @@ export interface DebugHost {
   readonly adventureTrackProgression: AdventureTrackProgression | null
   readonly performanceMonitor: PerformanceMonitor
   readonly staticSceneGate: Pick<StaticSceneGate, 'getStats'> | null
+  readonly qualityTier: QualityTier
   postProcessDegraded: boolean
 
   readonly debugHUDQueryEnabled: boolean
@@ -56,7 +57,7 @@ export interface DebugHost {
   engineInstrumentation: EngineInstrumentation | null
   readonly frameScheduler: Pick<FrameScheduler, 'getTimings'>
   /** Optional: the renderer exists once render_bootstrap ran. */
-  readonly renderer?: { getResolutionInfo(): RenderResolutionInfo | null } | null
+  readonly renderer?: { getGraphicsInfo(): GraphicsQualityInfo | null } | null
 }
 
 export class GameDebug {
@@ -110,7 +111,7 @@ export class GameDebug {
 
   /** The HUD's "Frame" panel: per-phase CPU time and the render scale (#488 §3–4). */
   buildFramePanel(): Record<string, string | number> {
-    return formatFramePanel(this.host.frameScheduler.getTimings(), this.host.renderer?.getResolutionInfo() ?? null)
+    return formatFramePanel(this.host.frameScheduler.getTimings(), this.host.renderer?.getGraphicsInfo() ?? null)
   }
 
   buildDebugSnapshot(rawDt: number, lives: number): DebugSnapshot {
@@ -165,7 +166,7 @@ export class GameDebug {
       wasmMode: this.host.physics.getWasmMode(),
       adventureTimeMs,
       dynamicZoneState: dynamicZoneLabel,
-      performanceTier: this.host.effects?.getRuntimePerformanceTier() || 'high',
+      performanceTier: this.host.qualityTier,
       rendererBackend: perfMetrics.rendererBackend,
       gpuFeatureLevel: gpuProbe.featureLevel ?? 'n/a',
       postProcessTier: gpuProbe.postProcessTier ?? 'n/a',

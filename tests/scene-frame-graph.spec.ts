@@ -56,8 +56,6 @@ async function boot(page: Page, query: string, waitForGraph = true): Promise<Sce
   await page.setViewportSize({ width: 640, height: 360 })
   await page.goto(`/?${query}`)
   await page.waitForFunction(() => !!(window as ProbeWindow).game?.ready, undefined, { timeout: 90_000 })
-  // The one-shot sustained-jank handler would drop the tier under a slow software run.
-  await page.evaluate(() => (window as ProbeWindow).game!.performanceMonitor.setOnSustainedJank(null))
   if (waitForGraph) await settled(page)
   return report(page)
 }

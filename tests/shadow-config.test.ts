@@ -109,6 +109,13 @@ describe('static / dynamic generator settings (#484)', () => {
     expect(resolveDynamicShadowSettings(QualityTier.LOW).pcfQuality).toBe('low')
   })
 
+  it('the governor\'s reduced shadows are cheaper on every tier', () => {
+    for (const tier of [QualityTier.HIGH, QualityTier.MEDIUM, QualityTier.LOW]) {
+      expect(resolveDynamicShadowSettings(tier, true)).toMatchObject({ mapSize: 512, pcfQuality: 'low' })
+      expect(resolveStaticShadowSettings(tier, true).technique).toBe('blur-esm')
+    }
+  })
+
   it('a low PCF kernel writes QUALITY_LOW, and only the PCF knobs', () => {
     const { target, writes } = recordingGenerator()
     applyShadowSettings(target, resolveDynamicShadowSettings(QualityTier.MEDIUM))

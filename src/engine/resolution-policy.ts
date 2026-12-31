@@ -11,8 +11,7 @@
  *   old fixed level 2 (½× CSS, 1/6 of native per axis).
  * - quality-tier cap: HIGH none, MEDIUM 1.5, LOW 1.
  *
- * `DynamicResolutionController` (`dynamic-resolution.ts`, lazy) then steps the scale down when frames
- * run over budget and back up when they run under, with hysteresis (30 frames over, 120 under).
+ * That is the ceiling; `GraphicsGovernor` (`graphics-governor.ts`, lazy) steps below it when frames are late.
  *
  * Pure: no Babylon import, so it unit-tests in Node. The tier is taken as its string value
  * (`QualityTier` is `'low' | 'medium' | 'high'`) so `src/engine` does not import the game layer.
@@ -62,6 +61,17 @@ export function isDynamicResolutionEnabled(search = '', automated = false): bool
   if (parseRenderScaleOverride(search) !== null) return false
   if (raw === '1' || raw === 'true') return true
   return !automated
+}
+
+/**
+ * Whether the governor may take its structural rungs (heavy passes, shadows, tier, effects).
+ * `?noopt=1` stops them. Off under automation for the same reason as dynamic resolution, unless
+ * `?governor=1`.
+ */
+export function areGovernorRungsEnabled(search = '', automated = false): boolean {
+  const params = new URLSearchParams(search)
+  if (params.has('noopt')) return false
+  return !automated || params.get('governor') === '1'
 }
 
 /** The highest render scale the policy allows for this display and tier. */

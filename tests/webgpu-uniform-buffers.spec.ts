@@ -186,8 +186,6 @@ async function bootAndStart(page: Page): Promise<void> {
   await page.waitForFunction(() => !!(window as ProbeWindow).game?.ready, undefined, { timeout: 180_000 })
   await page.evaluate(() => {
     const w = window as ProbeWindow
-    // The one-shot sustained-jank handler would drop the tier under a slow software run.
-    w.game!.performanceMonitor.setOnSustainedJank(null)
     w.__frames = 0
     w.game!.scene.onAfterRenderObservable.add(() => { w.__frames = (w.__frames ?? 0) + 1 })
   })

@@ -266,6 +266,17 @@ describe('ShadowRig', () => {
       expect(dynamicGen.filteringQuality).toBe(ShadowGenerator.QUALITY_LOW)
     })
 
+    it('the governor\'s reduced shadows halve the dynamic map, and give it back', () => {
+      const { rig, staticGen, dynamicGen } = build(QualityTier.HIGH)
+      rig.applyTier(QualityTier.HIGH, true)
+      expect(dynamicGen.mapSize).toBe(512)
+      expect(staticGen.useBlurExponentialShadowMap).toBe(true)
+      rig.applyTier(QualityTier.HIGH, false)
+      expect(dynamicGen.mapSize).toBe(1024)
+      expect(dynamicGen.filteringQuality).toBe(ShadowGenerator.QUALITY_MEDIUM)
+      expect(staticGen.usePercentageCloserFiltering).toBe(true)
+    })
+
     it('does not touch a generator whose settings the new tier shares (MEDIUM -> LOW)', () => {
       const { rig, staticGen, dynamicGen } = build(QualityTier.MEDIUM)
       const before = { ...staticGen }

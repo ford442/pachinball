@@ -79,23 +79,24 @@ export function splitKeyIntensity(
 /**
  * Static generator: the cabinet. Same technique and map as the single generator it replaces, but
  * rendered once per StaticSceneGate refreeze rather than every frame, so its cost no longer matters
- * per frame. The light share (see `DYNAMIC_LIGHT_SHARE`) carries the shadow strength: darkness 0.
+ * per frame. `reduced` (the graphics governor's shadow rung) takes HIGH's PCF sampling off the
+ * playfield. The light share (see `DYNAMIC_LIGHT_SHARE`) carries the shadow strength: darkness 0.
  */
-export function resolveStaticShadowSettings(tier: QualityTier): ShadowSettings {
-  return { ...resolveShadowSettings(tier), darkness: 0 }
+export function resolveStaticShadowSettings(tier: QualityTier, reduced = false): ShadowSettings {
+  return { ...resolveShadowSettings(reduced ? QualityTier.LOW : tier), darkness: 0 }
 }
 
 /**
  * Dynamic generator: balls, flippers, bumpers and the moving obstacles. Rendered every frame, so it
  * is the small one: a 1024² PCF map with no blur pass (the blurred ESM of the static map is the
- * expensive part of the old per-frame cost).
+ * expensive part of the old per-frame cost). `reduced` halves its edge and takes the smallest kernel.
  */
-export function resolveDynamicShadowSettings(tier: QualityTier): ShadowSettings {
+export function resolveDynamicShadowSettings(tier: QualityTier, reduced = false): ShadowSettings {
   return {
     ...COMMON,
     technique: 'pcf',
-    mapSize: 1024,
-    pcfQuality: tier === QualityTier.HIGH ? 'medium' : 'low',
+    mapSize: reduced ? 512 : 1024,
+    pcfQuality: tier === QualityTier.HIGH && !reduced ? 'medium' : 'low',
     blurKernel: null,
     darkness: 0,
   }

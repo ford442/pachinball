@@ -30,8 +30,6 @@ export function disposeGame(game: Game): void {
   game.staticScene = null
   game.staticSceneGate = null
 
-  game.sceneOptimizer?.dispose()
-  game.sceneOptimizer = null
   game.cabinetLighting?.dispose()
   game.cabinetLighting = null
   game.celebrationSequencer?.dispose()

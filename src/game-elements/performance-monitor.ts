@@ -2,7 +2,6 @@ import { readLocal } from '../profile/local-store'
 /**
  * Performance Monitor - Lightweight metrics tracking
  * Tracks FPS, frame time, physics step time, and render time.
- * Emits a one-shot sustained-jank callback when avg frame time stays >22ms for 2s.
  */
 
 export interface PerformanceMetrics {
@@ -18,11 +17,7 @@ export interface PerformanceMetrics {
   activeParticles: number
   goldBallsInPlay: number
   rendererBackend: string
-  suggestedFallback: boolean
 }
-
-const JANK_FRAME_MS = 22
-const JANK_SUSTAINED_SECONDS = 2
 
 export class PerformanceMonitor {
   private metrics: PerformanceMetrics = {
@@ -38,7 +33,6 @@ export class PerformanceMonitor {
     activeParticles: 0,
     goldBallsInPlay: 0,
     rendererBackend: 'unknown',
-    suggestedFallback: false,
   }
 
   // Frame timing
@@ -58,22 +52,9 @@ export class PerformanceMonitor {
   private trackSwitchSampleFrames = 0
   private readonly trackSwitchSampleWindow = 90
 
-  /** Consecutive seconds with avg frameTime > JANK_FRAME_MS. */
-  private slowSecondCount = 0
-  private jankCallbackFired = false
-  private onSustainedJank: (() => void) | null = null
-
   constructor() {
     this.frameStartTime = performance.now()
     this.lastSecondTime = this.frameStartTime
-  }
-
-  /**
-   * Register a one-shot callback for sustained jank (frame time >22ms for 2s).
-   * Used to auto-drop quality tier once per session.
-   */
-  setOnSustainedJank(callback: (() => void) | null): void {
-    this.onSustainedJank = callback
   }
 
   /**
@@ -107,7 +88,6 @@ export class PerformanceMonitor {
     const frameTime = performance.now() - this.frameStartTime
     this.trackSwitchProfiling(frameTime)
 
-    // Always sample frame times so jank auto-drop works outside debug mode
     this.addSample(this.frameTimeSamples, frameTime)
     this.frameCount++
 
@@ -117,7 +97,6 @@ export class PerformanceMonitor {
       this.frameCount = 0
       this.lastSecondTime = now
       this.updateAverages()
-      this.checkSustainedJank()
 
       if (this.enabled && readLocal('debug:perf-log') === 'true') {
         console.log(
@@ -190,7 +169,6 @@ export class PerformanceMonitor {
     this.frameCount = 0
     this.frameStartTime = performance.now()
     this.lastSecondTime = this.frameStartTime
-    this.slowSecondCount = 0
   }
 
   private addSample(buffer: number[], value: number): void {
@@ -211,29 +189,6 @@ export class PerformanceMonitor {
     }
     // Render time = frame time - physics time (approximation)
     this.metrics.renderTimeMs = Math.max(0, this.metrics.frameTimeMs - this.metrics.physicsStepMs)
-    this.metrics.suggestedFallback =
-      this.metrics.fps > 0 &&
-      this.metrics.fps < 40 &&
-      (this.metrics.peakFrameAfterSwitchMs ?? 0) > 22
-  }
-
-  private checkSustainedJank(): void {
-    if (this.jankCallbackFired || !this.onSustainedJank) return
-
-    if (this.metrics.frameTimeMs > JANK_FRAME_MS) {
-      this.slowSecondCount++
-      if (this.slowSecondCount >= JANK_SUSTAINED_SECONDS) {
-        this.jankCallbackFired = true
-        this.metrics.suggestedFallback = true
-        try {
-          this.onSustainedJank()
-        } catch (err) {
-          console.warn('[PerfMonitor] Sustained jank callback failed:', err)
-        }
-      }
-    } else {
-      this.slowSecondCount = 0
-    }
   }
 
   private trackSwitchProfiling(frameTime: number): void {

@@ -30,6 +30,7 @@ import {
   BLOOM_QUALITY_PROFILE,
   HEAVY_POST_MIN_DRAW_BUFFERS,
   planSceneGraph,
+  SCENE_HEAVY_NODES,
   sameSceneGraph,
   type SceneGraphFlags,
   type SceneGraphPlan,
@@ -96,13 +97,16 @@ export class PostProcessManager {
   private graphError: string | null = null
   private disposed = false
   private heavyWarned = false
+  /** SSAO / SSR / motion blur are asked for: the player picked High, and the governor has not dropped them. */
+  private heavyAllowed = false
 
   constructor(host: RendererHost) {
     this.host = host
   }
 
   /** Setup bloom, FXAA, tone-mapping and sharpen as scene graph nodes. */
-  setup(): void {
+  setup(heavyPasses = false): void {
+    this.heavyAllowed = heavyPasses
     const { scene, tableCam, qualityTier } = this.host
     if (!scene || !tableCam) return
 
@@ -204,10 +208,11 @@ export class PostProcessManager {
   }
 
   /**
-   * Apply a quality tier at runtime (settings change or auto-drop).
+   * Apply a quality tier at runtime (settings change or a governor step).
    * Updates the bloom knobs and re-plans the graph (sharpen and the HIGH-only passes follow the tier).
    */
-  applyQualityTier(tier: QualityTier): void {
+  applyQualityTier(tier: QualityTier, heavyPasses = tier === QualityTier.HIGH): void {
+    this.heavyAllowed = heavyPasses
     const { scene, accessibility } = this.host
     if (!scene || !this.controller) {
       this.host.qualityTier = tier
@@ -235,19 +240,15 @@ export class PostProcessManager {
     this.replan()
   }
 
-  /** Drop one quality step (HIGH→MEDIUM→LOW). Returns the new tier. */
-  dropQualityTierOnce(): QualityTier {
-    const current = this.host.qualityTier
-    const next =
-      current === QualityTier.HIGH
-        ? QualityTier.MEDIUM
-        : current === QualityTier.MEDIUM
-          ? QualityTier.LOW
-          : QualityTier.LOW
-    if (next !== current) {
-      this.applyQualityTier(next)
-    }
-    return next
+  /** This context, tier and accessibility would run SSAO / SSR / motion blur on HIGH. */
+  canRunHeavyPasses(): boolean {
+    const flags = { ...this.planFlags(), quality: QualityTier.HIGH, heavyAllowed: true }
+    return this.controller !== null && planSceneGraph(flags).nodes.some((n) => SCENE_HEAVY_NODES.includes(n))
+  }
+
+  /** A graph is compiling. Read every frame, so it allocates nothing. */
+  isBuilding(): boolean {
+    return this.pendingBuilds > 0 || this.graph?.isBuilding === true
   }
 
   /** The plan, and the graph's own report once it is built (debug HUD, e2e). */
@@ -256,7 +257,7 @@ export class PostProcessManager {
     return {
       plan: this.plan,
       // A build the manager queued, or one the graph started itself (a resize, a new bloom scale).
-      pending: this.pendingBuilds > 0 || graph?.building === true,
+      pending: this.isBuilding(),
       graph,
       error: this.graphError,
     }
@@ -285,6 +286,7 @@ export class PostProcessManager {
       reducedMotion: accessibility?.reducedMotion ?? GameConfig.camera.reducedMotion,
       effectIntensity: accessibility?.effectIntensity ?? 1.0,
       noPostProcess: this.noPostProcess,
+      heavyAllowed: this.heavyAllowed,
       heavyAvailable: this.heavyAvailable(),
       maxMsaaSamples: resolveGpuCapabilities(this.host.engine).maxMsaaSamples,
       mobile: isMobileUserAgent(typeof navigator !== 'undefined' ? navigator.userAgent : ''),

@@ -21,7 +21,7 @@ A thrash guard (`THRASH_MAX_REFREEZES` in `THRASH_WINDOW_MS`) backs off when a s
 `?debug=1` HUD show the state, `refreezeCount` and the last reasons.
 
 Already wired: ball spawn / collect (`BallManager`), cabinet preset load (`hold`), track build / clear (`AdventureMode`),
-`applyQualityTier` and the automatic tier drop, scene fog, meshes added / removed, and the fever / jackpot / multiball event
+every quality change (a pick in the settings or a graphics-governor step), scene fog, meshes added / removed, and the fever / jackpot / multiball event
 windows (existing `EventBus` events, no new ones). **If you add code that mutates a frozen material, adds a light or a shadow
 caster, or toggles meshes in bulk, call `invalidate` (or `hold` around async work).**
 
@@ -64,5 +64,5 @@ with the table on both the wasm-owner and Rapier paths.
 
 ## Measuring
 
-Use `?noopt=1`: the game's `SceneOptimizer` degrades a slow device (software GL, any device under 55 fps) by switching shadows,
-particles, post-processes and render targets off, which would hide everything above. The perf harness does.
+Use `?noopt=1&dynres=0`: the graphics governor lowers resolution, shadows and the quality tier on a slow device (software GL
+included), which would hide everything above. The perf harness does.

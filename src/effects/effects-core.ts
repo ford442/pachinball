@@ -140,7 +140,7 @@ export class EffectsSystem {
     this.impactEffects = new ImpactEffects(scene)
 
     this.atmosphereController = new AtmosphereController(scene, bloomPipeline, this.trackAmbientEffects, this.accessibility)
-    this.performanceController = new RuntimePerformanceController(scene, bloomPipeline, this.particleEffects)
+    this.performanceController = new RuntimePerformanceController(this.particleEffects)
     this.screenEffectsController = new ScreenEffectsController({
       scene,
       bloomPipeline,
@@ -415,16 +415,17 @@ export class EffectsSystem {
     return createSharedParticleTexture(this.scene)
   }
 
-  getRuntimePerformanceTier(): 'high' | 'medium' | 'low' {
-    return this.performanceController.getRuntimePerformanceTier()
+  /** The graphics governor's last rung: fewer particles, no enhanced effects. */
+  setReducedEffects(reduced: boolean): void {
+    this.performanceController.setReduced(reduced)
+  }
+
+  areEffectsReduced(): boolean {
+    return this.performanceController.isReduced()
   }
 
   getActiveParticleCount(): number {
     return this.particleEffects.getActiveSystemCount()
-  }
-
-  forcePerformanceTierReview(): void {
-    this.performanceController.forcePerformanceTierReview()
   }
 
   spawnEnhancedBumperImpact(position: Vec3Like, intensity: 'light' | 'medium' | 'heavy' = 'medium'): void {
@@ -482,8 +483,6 @@ export class EffectsSystem {
     ballBodies?: { translation: () => { x: number; y: number; z: number }; handle: number }[],
     isFever?: boolean
   ): void {
-    this.performanceController.checkPerformance(dt)
-
     // The jackpot sequence is gameplay (it ends the display's JACKPOT state):
     // GamePhysicsController advances it once per fixed step, not here (#444).
 
@@ -549,7 +548,6 @@ export class EffectsSystem {
     this.lightingEffects.setPipeline(pipeline)
     this.atmosphereController.setBloomPipeline(pipeline)
     this.screenEffectsController.setBloomPipeline(pipeline)
-    this.performanceController.setBloomPipeline(pipeline)
   }
 
   setQualityTier(tier: QualityTier): void {

@@ -19,9 +19,8 @@
  *   - setEnabled / isVisible toggles .. `RenderStateWatcher` (per-frame, below)
  *   - a material swapped on a mesh, or a material or mesh turning translucent (it must move
  *     render groups) .......................... `RenderStateWatcher`
- *   - a particle system starting or stopping, or `scene.particlesEnabled` flipping (the game's
- *     SceneOptimizer does that on a device that misses 55 fps; a frozen list would keep drawing
- *     the particle systems it captured) ......... `RenderStateWatcher`
+ *   - a particle system starting or stopping, or `scene.particlesEnabled` flipping (a
+ *     frozen list would keep drawing the particle systems it captured) ......... `RenderStateWatcher`
  *   - the camera being replaced or moving (LOD picks are frozen too; the table camera's
  *     position never moves, only its aim) ...... `RenderStateWatcher`
  * Any change thaws the list through the gate and it refreezes once the signature holds still.

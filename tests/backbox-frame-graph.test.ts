@@ -282,7 +282,7 @@ describe('BackboxFrameGraph', () => {
     expect(run.get('backbox:character')).toBe(false)
     expect(graph.getInfo().activeEffects).toEqual(['crt', 'jackpot'])
 
-    // The SceneOptimizer turned post-processing off: the glass passes copy through.
+    // Post-processing off: the glass passes copy through.
     t.scene.postProcessesEnabled = false
     t.frame()
     run = new Map(fg.executions.at(-1))

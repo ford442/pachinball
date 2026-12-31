@@ -31,11 +31,15 @@
         },
         "qualityPreset": {
           "enum": [
+            "auto",
             "low",
             "medium",
             "high"
           ],
           "type": "string"
+        },
+        "qualityPresetVersion": {
+          "type": "number"
         },
         "enableFog": {
           "type": "boolean"

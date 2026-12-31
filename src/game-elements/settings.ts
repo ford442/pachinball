@@ -4,11 +4,17 @@ import { pickDefined } from '../schemas/record-kit'
 import { profileStore } from '../profile/profile-store'
 
 
+/** "Auto" is the detected tier; a tier is a ceiling the graphics governor never goes above. */
+export type QualityPreset = 'auto' | 'low' | 'medium' | 'high'
+
+/** `qualityPresetVersion` written since the preset can be "Auto". */
+const QUALITY_PRESET_VERSION = 2
+
 export interface GameSettings {
   reducedMotion: boolean
   shakeIntensity: number
   photosensitiveMode: boolean
-  qualityPreset: 'low' | 'medium' | 'high'
+  qualityPreset: QualityPreset
   enableFog: boolean
   enableShadows: boolean
   scanlineWeight: number
@@ -33,7 +39,7 @@ export class SettingsManager {
       reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
       shakeIntensity: 0.08,
       photosensitiveMode: false,
-      qualityPreset: 'medium',
+      qualityPreset: 'auto',
       enableFog: true,
       enableShadows: true,
       scanlineWeight: 1.0,
@@ -53,7 +59,9 @@ export class SettingsManager {
     try {
       const parsed = profileStore.get('settings')
       if (parsed) {
-        const { scanlineIntensity, ...stored } = parsed
+        const { scanlineIntensity, qualityPresetVersion, ...stored } = parsed
+        // Older builds saved `medium` with any other setting, picked or not; low and high were picks.
+        if (qualityPresetVersion === undefined && stored.qualityPreset === 'medium') stored.qualityPreset = 'auto'
         const migratedScanlineWeight = parsed.scanlineWeight ?? scanlineIntensity ?? defaults.scanlineWeight
         const migratedScanlineIntensityMultiplier =
           parsed.scanlineIntensityMultiplier ?? parsed.scanlineWeight ?? defaults.scanlineIntensityMultiplier
@@ -75,7 +83,7 @@ export class SettingsManager {
   
   static save(settings: GameSettings): void {
     try {
-      profileStore.set('settings', settings)
+      profileStore.set('settings', { ...settings, qualityPresetVersion: QUALITY_PRESET_VERSION })
     } catch {
       // Ignore localStorage errors
     }

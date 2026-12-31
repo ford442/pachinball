@@ -23,11 +23,10 @@ const FIELDS = ['shardField', 'impactRingField', 'rippleRingField', 'feverTrailF
 
 async function bootTable(page: Page): Promise<void> {
   await page.setViewportSize({ width: 640, height: 360 })
-  // `noopt=1`: the SceneOptimizer would degrade a software-GL run within seconds (docs/RENDER_BUDGET.md).
+  // `noopt=1`: the graphics governor would degrade a software-GL run (docs/RENDER_BUDGET.md).
   await page.goto('/?renderer=webgl2&debug=1&noopt=1')
   await expect(page.locator('#start-btn')).toBeVisible({ timeout: 60_000 })
   await page.waitForFunction(() => !!(window as ProbeWindow).game?.ready, undefined, { timeout: 90_000 })
-  await page.evaluate(() => (window as ProbeWindow).game?.performanceMonitor.setOnSustainedJank(null))
   await waitForSceneSettle(page)
   await page.evaluate(async () => {
     const g = (window as ProbeWindow).game!

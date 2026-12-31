@@ -138,7 +138,7 @@ test.describe('Basic Gameplay Physics Smoke', () => {
       `rest y ${flipperRun.restY} after ${flipperRun.settleMs} ms; flipper samples [ms, Δy]: ${JSON.stringify(flipperRun.samples)}`,
     ).toBeGreaterThan(0.05);
 
-    // Visual hierarchy must stay intact: SceneOptimizer must NOT merge flipper
+    // Visual hierarchy must stay intact: nothing may merge flipper
     // child meshes off their physics-driven root (that made flippers look frozen).
     const hierarchy = await page.evaluate(() => {
       const g = (window as any).game;

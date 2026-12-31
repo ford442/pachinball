@@ -37,7 +37,6 @@ async function verifyInserts(page: Page, renderer: string, info: TestInfo): Prom
   expect(await page.evaluate(() => window.currentRenderer)).toBe(renderer)
   await page.evaluate(async () => {
     const g = window.game!
-    g.performanceMonitor?.setOnSustainedJank(null)
     await g.startGame()
   })
   await expect.poll(() => colors(page), { timeout: 90_000 }).toHaveLength(8)

@@ -148,19 +148,21 @@ export class ShadowRig implements StaticSceneTarget {
   /**
    * Re-point both generators at `tier`. Switching a filter marks every receiving material
    * light-dirty, so it recompiles on the next frame; a tier that maps to the settings already
-   * running changes nothing. The caller has already raised a `shadows` invalidation.
+   * running changes nothing. `reduced` is the graphics governor's shadow rung. The caller has already raised a `shadows` invalidation.
    */
-  applyTier(tier: QualityTier): void {
-    const staticNext = resolveStaticShadowSettings(tier)
+  applyTier(tier: QualityTier, reduced = false): void {
+    const staticNext = resolveStaticShadowSettings(tier, reduced)
     const staticCurrent = this.staticSettings
     if (staticNext.technique !== staticCurrent.technique || staticNext.mapSize !== staticCurrent.mapSize) {
       applyShadowSettings(this.staticGenerator, staticNext)
       if (staticNext.mapSize !== staticCurrent.mapSize) this.staticGenerator.mapSize = staticNext.mapSize
       this.staticSettings = staticNext
     }
-    const dynamicNext = resolveDynamicShadowSettings(tier)
-    if (dynamicNext.pcfQuality !== this.dynamicSettings.pcfQuality) {
+    const dynamicNext = resolveDynamicShadowSettings(tier, reduced)
+    const resized = dynamicNext.mapSize !== this.dynamicSettings.mapSize
+    if (resized || dynamicNext.pcfQuality !== this.dynamicSettings.pcfQuality) {
       applyShadowSettings(this.dynamicGenerator, dynamicNext)
+      if (resized) this.dynamicGenerator.mapSize = dynamicNext.mapSize
       this.dynamicSettings = dynamicNext
     }
   }

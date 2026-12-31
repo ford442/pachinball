@@ -63,11 +63,10 @@ What is recorded per tier × state (`tests/helpers/perf.ts`):
   nothing about how the game would run on a GPU, so never quote or compare it. The metric that matters is the ~35–55 ms
   main-thread time per `renderFrame()`, split into render vs physics, together with the mesh, draw-call and material counts.
   The small default viewport only makes a run take tens of minutes instead of hours; it does not change that metric.
-- **The harness boots with `?noopt=1` and silences the sustained-jank handler; do the same for any ad-hoc measurement.**
-  The game runs a Babylon `SceneOptimizer` (target 55 fps, `GameRenderer.setupSceneOptimizer`). Software GL runs at 1–3 fps, so
-  within seconds the optimizer has switched shadows, post-processes, particles and render targets off, halved the resolution and
-  shrunk textures: every run would be measuring a degraded scene with **no shadow pass** (0 shadow renders per frame) and the
-  shadow / mirror / prepass work could not show up at all. The jank handler would likewise drop the quality tier mid-run.
+- **The harness boots with `?noopt=1`; do the same for any ad-hoc measurement.** The graphics governor
+  (`ENGINE_BOOTSTRAP.md`) otherwise reacts to software GL's 1–3 fps by lowering the resolution, the shadows and the
+  quality tier within seconds, and the run measures a degraded scene. Under Playwright it is off anyway unless
+  `?governor=1` / `?dynres=1`; in a hand-driven browser add `?dynres=0` as well.
 - **Table states are sampled after the `StaticSceneGate` settles** (`waitForStaticScene`, ~60 rendered frames after Start while the
   fog eases to its in-play values). Sampling earlier measures a thawed scene, not the steady state a player sits in; the JSON
   records `gateState`, `activeListFrozen` and `settleFrames` so a run that never settled is visible.
@@ -367,11 +366,11 @@ the added passes are large next to the scene, not what a player's GPU will take.
 
 - **LOW and MEDIUM** differ by less than the run-to-run spread (about 10 %).
 - **HIGH** costs about 200 ms more (+37 %): the geometry pass draws the scene a second time. Expect a real cost on a
-  GPU too. The sustained-jank handler still drops HIGH to MEDIUM, which removes these nodes.
+  GPU too. They are the first thing after resolution that the graphics governor drops.
 - **LOW "before" is an A/B on the new code** (`full` forced to `bloom-only` on the same page). The old code cannot be
   timed there: switching MEDIUM → LOW at runtime on WebGPU drew a black screen (Babylon 9.40 keeps a mismatched depth
   format when a target's MSAA sample count changes in place). The graph now allocates a new target instead. The
-  sustained-jank handler makes that same switch, so a MEDIUM device that ran slow hit it.
+  automatic tier drop of the time made that same switch, so a MEDIUM device that ran slow hit it.
 - LOW is cheaper than MEDIUM mostly because it has no 4× MSAA.
 - **The graph's own command buffer** (`FRAME_GRAPH.md`, "Limits we degrade") is two more `queue.submit` calls per frame
   on WebGPU: 0.085 ms each on the main thread (median of 242; p95 0.34 ms), same software setup. Not in the table

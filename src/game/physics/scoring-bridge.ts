@@ -516,7 +516,7 @@ export class ScoringBridge {
     this.syncComboSnapshot()
     this.emitComboProgressEvent(result.event)
     this.emitComboChainEvent(result.chain)
-    if (!GameConfig.accessibility.photosensitiveMode && this.host.effects?.getRuntimePerformanceTier() !== 'low' && result.chain.chainLength >= 2) {
+    if (!GameConfig.accessibility.photosensitiveMode && !this.host.effects?.areEffectsReduced() && result.chain.chainLength >= 2) {
       const mapColor = TABLE_MAPS[this.host.mapManager?.getCurrentMap() || 'neon-helix']?.baseColor || PALETTE.CYAN
       this.host.effects?.triggerCabinetShake(result.chain.chainLength >= 4 ? 'heavy' : 'medium', mapColor)
     }

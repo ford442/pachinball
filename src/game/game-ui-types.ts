@@ -1,3 +1,5 @@
+import type { QualityPreset } from '../game-elements/settings'
+
 export interface PopupConfig {
   duration?: number
   fadeIn?: number
@@ -37,7 +39,7 @@ export interface PauseMenuSettings {
   masterVolume: number
   shakeEnabled: boolean
   scanlinesEnabled: boolean
-  qualityPreset: 'low' | 'medium' | 'high'
+  qualityPreset: QualityPreset
   reducedMotion: boolean
   photosensitiveMode: boolean
   hapticsEnabled: boolean

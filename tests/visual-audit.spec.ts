@@ -74,7 +74,6 @@ async function boot(page: Page, query = QUERY): Promise<void> {
   await page.goto(query)
   await page.waitForFunction(() => !!(window as Win).game?.ready, undefined, { timeout: 120_000 })
   // A slow software run must not drop the quality tier under the assertions.
-  await page.evaluate(() => (window as Win).game!.performanceMonitor.setOnSustainedJank(null))
   await page.waitForTimeout(1_000)
 }
 

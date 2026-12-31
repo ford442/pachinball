@@ -502,13 +502,6 @@ export const SceneLoader = {
   LoadAssetContainerAsync: vi.fn().mockResolvedValue({ meshes: [], addAllToScene: vi.fn(), dispose: vi.fn() }),
 }
 
-export const SceneOptimizer = vi.fn().mockImplementation(function (this: Record<string, unknown>) {
-  this.start = vi.fn()
-  this.stop = vi.fn()
-  this.dispose = vi.fn()
-  return this
-})
-
 export const DefaultRenderingPipeline = vi.fn().mockImplementation(function (this: Record<string, unknown>) {
   this.dispose = vi.fn()
   return this

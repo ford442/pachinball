@@ -247,6 +247,11 @@ export class SceneFrameGraph implements ScenePostOwner {
     })
   }
 
+  /** A new generation is compiling. */
+  get isBuilding(): boolean {
+    return this.building > 0
+  }
+
   getInfo(): SceneGraphInfo {
     const gen = this.current
     return {
