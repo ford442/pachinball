@@ -37,7 +37,7 @@ presentation half:
 | `SimPhysicsController` — fixed step, accumulator, tick, wiring | `GamePhysicsController` — mesh interpolation, `sim` / `visuals` phases, ghost (three protected hooks) |
 | `BallManager` — bodies, ball data, multiball, gold / swarm, captures, stuck detection | `BallPresentation` (`BallView`) — meshes, bindings, trails, light, particles, skins |
 | `src/table/table-colliders.ts` — every in-scope collider the vanilla table authors | the builders in `src/objects/`, which call it and build meshes around the bodies |
-| `TargetBank` — targets up / respawn timers | `GameObjects` shows, hides and pulses the target meshes |
+| `TargetBank` — targets up / down, their banks, respawn timers and colliders | `GameObjects` shows, hides, sinks and pulses the target meshes |
 | `SimDisplayState` — the backbox state gameplay gates on (last `display:set`) | `DisplaySystem` follows the same events |
 | `feeder-triggers.ts` — each polling feeder's idle capture test | the feeders, which run it and animate |
 | `run-start.ts` — machine, seed, table rebuild, run reset, ball reset | `GameLifecycle` adds UI, audio, recording |
@@ -79,7 +79,7 @@ sends those tapes to Chromium; `verify:replay:node` reports them as skipped.
 | The backbox leaving IDLE | the slot machine (RNG, `slot:win` points) runs inside `DisplaySystem` | move `SlotMachine`'s spin plan out of the display |
 | A jackpot | the phase clock is owned by `EffectsSystem` | own the `JackpotPhaseClock` in the sim |
 
-The golden tapes today: vanilla-rally, free-cascade, multiball and playfield-machine replay in Node; the
+The golden tapes today: vanilla-rally, free-cascade, multiball, playfield-machine and weeks-on-fire replay in Node; the
 three adventure tapes and magspin-capture are Chromium-only. The vanilla table arms every feeder, so a
 plain vanilla run is one of the unsupported ones; a machine's playfield can omit the nano loom and the
 prism core (docs/MACHINES.md). The run's scoring is its rules program (#556,

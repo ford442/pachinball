@@ -42,7 +42,8 @@ share descriptor containing `lamps` because machine schemas reject unknown keys.
   "omit": ["bumpers", "nanoLoom", "prismCore"],
   "elements": [
     { "kind": "bumper", "x": 0, "z": 12, "scale": 1.2, "color": "#ff5a1f" },
-    { "kind": "wall", "from": { "x": -9.9, "z": 4 }, "to": { "x": -6.5, "z": 0.5 } }
+    { "kind": "wall", "from": { "x": -9.9, "z": 4 }, "to": { "x": -6.5, "z": 0.5 } },
+    { "kind": "target", "from": { "x": -3, "z": 0.4 }, "to": { "x": -1, "z": 0 }, "id": "i", "bank": "fire" }
   ]
 }
 ```
@@ -50,13 +51,20 @@ share descriptor containing `lamps` because machine schemas reject unknown keys.
 Absent, the table is today's, so older machines, share links and tapes are unchanged. Present, its
 `elements` are added to today's table minus what `omit` names. Schema and limits:
 `src/schemas/playfield.ts`; colliders: `src/table/playfield.ts`, called by the builders and by the
-headless replay table in one order (bumpers, pachinko field, walls).
+headless replay table in one order (bumpers, pachinko field, walls, targets).
 
 | Part | Meaning |
 |------|---------|
 | `omit` | `bumpers`, `pins`, or a feeder: `magSpin`, `nanoLoom`, `prismCore`, `gaussCannon`, `quantumTunnel` (idle and hidden). The catcher, slingshots, lanes and obstacles always stay. |
 | `bumper` | `x` in [-9, 8], `z` in [-1, 19], optional `scale` in [0.6, 1.6] (default 1) and `color` |
 | `wall` | a straight wall between two ends, `x` in [-9.9, 8.4], `z` in [-1.5, 19.9], at least 0.5 long, optional `color` |
+| `target` | a drop target: a plate between two ends in a wall's range, 0.5 to 3 long, optional `id`, `bank` and `color` |
+
+A **target** goes down when a ball hits it: it sinks into the deck, goes dark, and its collider is off, so
+the next ball rolls over it. In a `bank` it stays down until the rules' `resetBank` or the next run;
+without one it comes back after `GameConfig.gameplay.targetRespawnTime` (5 s), like the catcher. A hit
+raises `target` and the last one down raises `bankComplete` (docs/RULES.md "Targets and banks"). Ids are
+unique, and `catcher` is taken. A program that names a bank the playfield does not have is rejected.
 
 - At most 32 elements. +z is up the table; the launch lane (x ≥ 8.5) is out of reach.
 - Pins give way: the pachinko field leaves a ball's width free around every element.
@@ -64,7 +72,7 @@ headless replay table in one order (bumpers, pachinko field, walls).
   runner has no nano loom or prism core and reports a table where one is in play as skipped
   (docs/HEADLESS_REPLAY.md).
 - The geometry is part of the run rules: two machines with the same rules and different tables have
-  different `rulesHash`es, so they never share a leaderboard, and a tape carries its table inline
+  different `rulesHash`es (a target's `id` and `bank` count too), so they never share a leaderboard, and a tape carries its table inline
   (docs/RULES.md "`rulesHash`"). `color` is presentation and does not change the hash.
 - A playfield needs `seedPolicy: "vanilla"`. Its table is the machine's own, so Daily Cascade, the
   weekly machine, Free Play and "Table of the Week" are not offered on it.
@@ -96,14 +104,29 @@ that fails to load or validate boots the vanilla table with a `bootWarn`.
 
 ## Weeks on Fire (#518)
 
-`public/machines/weeks-on-fire.json` is the first machine that is data only:
-no table-specific TypeScript. It is the classic cabinet with the vanilla rules
-and seed policy, the `NEON_HELIX` track and an orange border (`#ff5a1f`).
+`public/machines/weeks-on-fire.json` is the first machine that is data only: no table-specific
+TypeScript. It is the classic cabinet with the `NEON_HELIX` track, an orange border (`#ff5a1f`), and
+since #658 slice 2 its own playfield and program:
+
+- **Table.** The vanilla bumpers, the mag spin, the nano loom and the prism core are out. Six bumpers climb
+  around a big one in the catcher's ring, two walls feed the middle, and the pins stand between them.
+  Without those three feeders most runs verify in Node; the ball trap, a jackpot and FEVER still
+  need Chromium.
+- **FIRE**, four drop targets above the flippers (250 each). Completing them pays 2,500 × the number of
+  completions this run and starts **On Fire**: every award doubled for 900 ticks (15 s). The bank stands
+  up again when the fire goes out, by the clock or on a drain. The third completion adds a ball.
+- **Embers**, two targets under the big bumper (100 each): 1,000 and a 10 s ball save. They come back
+  after 15 s.
+- The rest is the vanilla program, its `target` handler narrowed to the catcher. Five lamps show
+  what is down.
+
+`tests/replays/weeks-on-fire.json` is its golden tape: both banks, the mode, and a target hit again after
+its reset. The new rules have a new `rulesHash`, so its board starts empty; `profile.bests` is kept by
+machine id, so a player's best from the old table still shows on the start screen until it is beaten.
 
 **Placeholder clips:** its `backbox` reuses the default
 `public/backbox/{attract,reach,fever}` clips until the real Weeks on Fire clips
-exist. Its own scoring, modes and wizard wait on
-machine rules beyond the v1 economy; `BUILTIN_TABLE_MAPS` has no entry for it.
+exist. `BUILTIN_TABLE_MAPS` has no entry for it.
 
 ## Offline
 

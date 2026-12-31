@@ -984,6 +984,19 @@
         {
           "type": "object",
           "properties": {
+            "resetBank": {
+              "type": "string",
+              "pattern": "^[a-z][a-zA-Z0-9_-]{0,31}$"
+            }
+          },
+          "required": [
+            "resetBank"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
             "multiplier": {
               "anyOf": [
                 {
@@ -1763,6 +1776,7 @@
                         "enum": [
                           "bumper",
                           "target",
+                          "bankComplete",
                           "spinner",
                           "lane",
                           "drain",
@@ -1924,6 +1938,72 @@
                           "z"
                         ],
                         "additionalProperties": false
+                      },
+                      "color": {
+                        "type": "string",
+                        "pattern": "^#[0-9a-f]{6}$"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "from",
+                      "to"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "target"
+                      },
+                      "from": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "number",
+                            "minimum": -9.9,
+                            "maximum": 8.4
+                          },
+                          "z": {
+                            "type": "number",
+                            "minimum": -1.5,
+                            "maximum": 19.9
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "z"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "to": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "number",
+                            "minimum": -9.9,
+                            "maximum": 8.4
+                          },
+                          "z": {
+                            "type": "number",
+                            "minimum": -1.5,
+                            "maximum": 19.9
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "z"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-zA-Z0-9_-]{0,31}$"
+                      },
+                      "bank": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-zA-Z0-9_-]{0,31}$"
                       },
                       "color": {
                         "type": "string",

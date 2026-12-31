@@ -1,7 +1,7 @@
 /**
  * A machine's playfield (`src/schemas/playfield.ts`, #658) as table colliders: what the builders
  * (`GameObjects.rebuildMutableToys`) and the headless replay table author, from the same functions
- * in the same order — bumpers, then the pachinko field, then walls.
+ * in the same order — bumpers, then the pachinko field, then walls, then targets.
  *
  * Everything here is `+ - * /` and `sqrt`, never `sin` / `cos` / `hypot`: a machine's numbers are
  * arbitrary, and a tape recorded in one browser is verified in Node.
@@ -15,12 +15,14 @@ import type { PinKeepOut } from '../core/pin-field'
 import type { FeederKey } from '../cascade/daily-cascade-layout'
 import { GameConfig } from '../config'
 import type { Playfield, PlayfieldElement, RunPlayfield } from '../schemas/playfield'
+import type { TargetSpec } from './target-bank'
 import { VANILLA_BUMPERS, type BumperSpec, type PlayfieldPins } from './table-colliders'
 
 /** A playfield as authored: a machine's own (with colours) or a tape's (without). */
 export type TablePlayfield = Playfield | RunPlayfield
 
 type WallElement = Extract<PlayfieldElement, { kind: 'wall' }>
+type TargetElement = Extract<PlayfieldElement, { kind: 'target' }>
 
 const DEFAULT_BUMPER_SCALE = 1
 const DEFAULT_BUMPER_COLOR = '#ffaa00'
@@ -36,12 +38,16 @@ export function runPlayfieldOf(playfield: Playfield | undefined): RunPlayfield |
   if (omit.length === 0 && playfield.elements.length === 0) return undefined
   return {
     ...(omit.length > 0 ? { omit } : {}),
-    elements: playfield.elements.map((el) =>
-      el.kind === 'bumper'
-        ? { kind: el.kind, x: el.x, z: el.z, scale: el.scale ?? DEFAULT_BUMPER_SCALE }
-        : { kind: el.kind, from: { x: el.from.x, z: el.from.z }, to: { x: el.to.x, z: el.to.z } },
-    ),
+    elements: playfield.elements.map(runElementOf),
   }
+}
+
+function runElementOf(el: PlayfieldElement): RunPlayfield['elements'][number] {
+  if (el.kind === 'bumper') return { kind: el.kind, x: el.x, z: el.z, scale: el.scale ?? DEFAULT_BUMPER_SCALE }
+  const ends = { from: { x: el.from.x, z: el.from.z }, to: { x: el.to.x, z: el.to.z } }
+  if (el.kind === 'wall') return { kind: el.kind, ...ends }
+  // Absent names stay absent: canonical JSON has no `undefined`, and a run without them is another run.
+  return { kind: el.kind, ...ends, ...(el.id === undefined ? {} : { id: el.id }), ...(el.bank === undefined ? {} : { bank: el.bank }) }
 }
 
 /** The table's bumpers: the vanilla ones unless omitted, then the playfield's own. */
@@ -71,13 +77,17 @@ export function playfieldWalls(playfield: TablePlayfield): WallElement[] {
   return playfield.elements.filter((el): el is WallElement => el.kind === 'wall')
 }
 
+export function playfieldTargets(playfield: TablePlayfield): TargetElement[] {
+  return playfield.elements.filter((el): el is TargetElement => el.kind === 'target')
+}
+
 // ---------------------------------------------------------------------------
 // The pachinko field around the elements
 // ---------------------------------------------------------------------------
 
 /** Gap between an element's surface and the nearest pin centre: a ball, a pin and some air. */
 const PIN_CLEARANCE = 0.7
-/** A wall is cleared in steps this long: one box around a long diagonal would empty half the field. */
+/** A wall or target is cleared in steps this long: one box around a long diagonal would empty half the field. */
 const WALL_CLEAR_STEP = 1
 
 const box = (x0: number, z0: number, x1: number, z1: number, margin: number): PinKeepOut => ({
@@ -101,14 +111,15 @@ export function playfieldPins(playfield: TablePlayfield): PlayfieldPins {
     for (let i = 0; i < steps; i++) {
       const a = at(i)
       const b = at(i + 1)
-      keepOuts.push(box(a.x, a.z, b.x, b.z, PLAYFIELD_WALL.thickness / 2 + PIN_CLEARANCE))
+      const { thickness } = el.kind === 'target' ? PLAYFIELD_TARGET : PLAYFIELD_WALL
+      keepOuts.push(box(a.x, a.z, b.x, b.z, thickness / 2 + PIN_CLEARANCE))
     }
   }
   return { omit: playfield.omit?.includes('pins') ?? false, keepOuts }
 }
 
 // ---------------------------------------------------------------------------
-// Walls
+// Walls and targets
 // ---------------------------------------------------------------------------
 
 /** A playfield wall's cross-section: from just under the deck to well above a ball. */
@@ -138,6 +149,33 @@ export function wallPose(from: { x: number; z: number }, to: { x: number; z: num
     rotation: { x: 0, y: -dz / length / (2 * w), z: 0, w },
   }
 }
+
+/**
+ * A target's plate, on a wall's line and height. Thicker than a wall: it is struck head-on, and a
+ * ball it stands up under is pushed out by its nearest face. It gives the ball back softly, as a
+ * plate that falls away does.
+ */
+export const PLAYFIELD_TARGET = { thickness: 0.3, restitution: 0.3 } as const
+
+export function authorPlayfieldTarget(world: PhysicsWorldSink, api: PhysicsApi, pose: WallPose): PhysicsBody {
+  const body = world.createRigidBody(
+    api.RigidBodyDesc.fixed()
+      .setTranslation(pose.center.x, pose.center.y, pose.center.z)
+      .setRotation(pose.rotation),
+  )
+  world.createCollider(
+    api.ColliderDesc.cuboid(pose.length / 2, PLAYFIELD_WALL.height / 2, PLAYFIELD_TARGET.thickness / 2)
+      .setRestitution(PLAYFIELD_TARGET.restitution)
+      .setFriction(GameConfig.ball.friction)
+      .setCollisionGroups(COLLISION_GROUP_PRESETS.TARGET)
+      .setActiveEvents(api.ActiveEvents.COLLISION_EVENTS),
+    body,
+  )
+  return body
+}
+
+/** A target element as `TargetBank` keeps it. */
+export const targetSpecOf = (el: TargetElement): TargetSpec => ({ id: el.id, bank: el.bank, drops: true })
 
 export function authorPlayfieldWall(world: PhysicsWorldSink, api: PhysicsApi, pose: WallPose): PhysicsBody {
   const body = world.createRigidBody(

@@ -29,7 +29,7 @@ function makeCtx(overrides: { bumpers?: Map<PhysicsBody, unknown> } = {}) {
     host: {
       ballAnimator,
       soundSystem: { playImpact: vi.fn() },
-      gameObjects: { getBindings: scanned, deactivateTarget: vi.fn(() => false) },
+      gameObjects: { getBindings: scanned, deactivateTarget: vi.fn(() => null) },
       ballManager: { getBindings: scanned },
       effects: null,
       hapticManager: null,
@@ -75,6 +75,24 @@ describe('contact handlers report ball impacts by body', () => {
     expect(normal).toEqual({ x: 1, y: 0, z: 0 }) // ball (1, .5, 2) minus bumper (0, .5, 2), normalised
     expect(intensity).toBe(1) // speed 20 → clamped to 1
     expect(scanned).not.toHaveBeenCalled()
+  })
+
+  it('a downed target raises `target`, then `bankComplete` when it was the last of its bank', () => {
+    const at = expect.objectContaining({ position: { x: 1, y: 0.5, z: 2 } }) as object
+    const events = (hit: object | null) => {
+      const { ctx } = makeCtx()
+      const dispatchRules = vi.fn()
+      ;(ctx as unknown as { scoringBridge: object }).scoringBridge = { dispatchRules }
+      vi.mocked(ctx.host.gameObjects!.deactivateTarget).mockReturnValue(hit as never)
+      handleTargetCollision(ctx, {} as PhysicsBody, ballBody(0, 0, 10), 7)
+      return dispatchRules.mock.calls
+    }
+    expect(events(null)).toEqual([])
+    const last = events({ index: 1, id: 'left', bank: 'fire', bankComplete: true })
+    expect(last.map(([event, ctx]) => [event, ctx.id, ctx.kind])).toEqual([['target', 'left', 'fire'], ['bankComplete', 'fire', undefined]])
+    for (const [, ctx] of last) expect(ctx).toEqual(at)
+    const earlier = events({ index: 1, id: 'left', bank: 'fire', bankComplete: false })
+    expect(earlier.map(([event]) => event)).toEqual(['target'])
   })
 
   it('does nothing visible when no animator is wired (headless replay)', () => {

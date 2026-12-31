@@ -201,6 +201,7 @@
                 "enum": [
                   "bumper",
                   "target",
+                  "bankComplete",
                   "spinner",
                   "lane",
                   "drain",
@@ -951,6 +952,19 @@
           },
           "required": [
             "stopTimer"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "resetBank": {
+              "type": "string",
+              "pattern": "^[a-z][a-zA-Z0-9_-]{0,31}$"
+            }
+          },
+          "required": [
+            "resetBank"
           ],
           "additionalProperties": false
         },

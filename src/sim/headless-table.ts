@@ -28,7 +28,7 @@ import {
 } from '../objects/feeders/feeder-triggers'
 import type { BallTrapSim, BallTrapSimState, FeederSim, TableObjectsSim } from '../game/physics/types'
 import type { ZoneTriggerSystem } from '../game-elements/zone-trigger-system'
-import { TargetBank } from '../table/target-bank'
+import { CATCHER_TARGET_ID, TargetBank, type TargetHit } from '../table/target-bank'
 import {
   authorBallTrapBody,
   authorBumper,
@@ -53,7 +53,17 @@ import {
   VANILLA_BUMPERS,
   type BumperSpec,
 } from '../table/table-colliders'
-import { authorPlayfieldWall, playfieldBumpers, playfieldPins, playfieldWalls, wallPose, type TablePlayfield } from '../table/playfield'
+import {
+  authorPlayfieldTarget,
+  authorPlayfieldWall,
+  playfieldBumpers,
+  playfieldPins,
+  playfieldTargets,
+  playfieldWalls,
+  targetSpecOf,
+  wallPose,
+  type TablePlayfield,
+} from '../table/playfield'
 import type { HeadlessGuard } from './headless-guard'
 
 const NO_BINDINGS: PhysicsBinding[] = []
@@ -134,7 +144,7 @@ export class HeadlessTable implements TableObjectsSim {
     )
     this.pinBodies.push(...field.pinBodies)
     if (field.placements.length > 0 && field.pinBodies[0]) this.bound.push(field.pinBodies[0])
-    this.targets.add(field.catchBody)
+    this.targets.add(field.catchBody, { id: CATCHER_TARGET_ID })
     this.mutableBodies.push(...field.pinBodies, field.catchBody)
   }
 
@@ -142,6 +152,16 @@ export class HeadlessTable implements TableObjectsSim {
   createPlayfieldWalls(playfield: TablePlayfield): void {
     for (const wall of playfieldWalls(playfield)) {
       const body = authorPlayfieldWall(this.world, this.api, wallPose(wall.from, wall.to))
+      this.bound.push(body)
+      this.mutableBodies.push(body)
+    }
+  }
+
+  /** `PlayfieldBuilder.createTargets`. */
+  createPlayfieldTargets(playfield: TablePlayfield): void {
+    for (const target of playfieldTargets(playfield)) {
+      const body = authorPlayfieldTarget(this.world, this.api, wallPose(target.from, target.to))
+      this.targets.add(body, targetSpecOf(target))
       this.bound.push(body)
       this.mutableBodies.push(body)
     }
@@ -168,7 +188,10 @@ export class HeadlessTable implements TableObjectsSim {
     this.targets.clear()
     this.createBumpers(layout?.bumpers ?? (playfield ? playfieldBumpers(playfield) : VANILLA_BUMPERS))
     this.createPachinkoField(layout, playfield)
-    if (playfield) this.createPlayfieldWalls(playfield)
+    if (playfield) {
+      this.createPlayfieldWalls(playfield)
+      this.createPlayfieldTargets(playfield)
+    }
   }
 
   // ---- TableObjectsSim ----
@@ -216,8 +239,12 @@ export class HeadlessTable implements TableObjectsSim {
     return this.deathZone
   }
 
-  deactivateTarget(body: PhysicsBody): boolean {
-    return this.targets.deactivate(body) !== -1
+  deactivateTarget(body: PhysicsBody): TargetHit | null {
+    return this.targets.deactivate(body)
+  }
+
+  resetTargetBank(bank: string): void {
+    this.targets.resetBank(bank)
   }
 
   activateBumperHit(): void {}

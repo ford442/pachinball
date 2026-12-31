@@ -26,6 +26,7 @@ function recordingSink() {
     addBalls: (count) => calls.push(['addBalls', count]),
     ballSave: (ticks) => calls.push(['ballSave', ticks]),
     kickback: (impulse) => calls.push(['kickback', impulse]),
+    resetBank: (bank) => calls.push(['resetBank', bank]),
     display: (state) => {
       display = state
       calls.push(['display', state])
@@ -204,6 +205,27 @@ describe('RulesEngine: a machine program', () => {
     expect(calls).toEqual([])
     engine.dispatch('lane', { id: 'top-a', kind: 'outlane' })
     expect(calls).toEqual([['award', 1, 'a', 1, null], ['award', 2, 'b:outlane', 1, null]])
+  })
+
+  it('a bank pays on completion and stands up again when its timer runs out', () => {
+    const { sink, calls } = recordingSink()
+    const engine = new RulesEngine(rulesWith({
+      timers: { rearm: { ticks: 2 } },
+      handlers: [
+        { on: 'target', kind: 'fire', do: [{ award: { points: 250, source: 'fire-target:{id}' } }] },
+        { on: 'bankComplete', id: 'fire', do: [{ award: { points: 5000, source: 'bank:{id}' } }, { startTimer: 'rearm' }] },
+        { on: 'timer', id: 'rearm', do: [{ resetBank: 'fire' }] },
+      ],
+    }), sink)
+    engine.dispatch('target', { id: 'catcher' }) // not in the bank
+    engine.dispatch('bankComplete', { id: 'ice' })
+    expect(calls).toEqual([])
+    engine.dispatch('target', { id: 'f', kind: 'fire' })
+    engine.dispatch('bankComplete', { id: 'fire' })
+    engine.tick()
+    expect(calls).toEqual([['award', 250, 'fire-target:f', 1, null], ['award', 5000, 'bank:fire', 1, null]])
+    engine.tick()
+    expect(calls.at(-1)).toEqual(['resetBank', 'fire'])
   })
 
   it('an ended mode raises modeEnd at once; a ruleset that loops throws instead of hanging', () => {

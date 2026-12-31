@@ -45,7 +45,8 @@ when it is reached — after the earlier handlers' actions. Order is behaviour.
 | `on` | Raised when | `id` / `kind` | `event.<field>` |
 |------|-------------|---------------|-----------------|
 | `bumper` | a ball hits a pop bumper (low; a high ball is a hologram catch) | — | `combo`, `chainMultiplier`, `chainBonus` |
-| `target` | a target goes down | — | — |
+| `target` | a target goes down | target id (`catcher`: the pachinko catcher) / its bank | — |
+| `bankComplete` | the last standing target of a bank goes down | bank | — |
 | `spinner` | a ball hits a spinner | — | — |
 | `lane` | a ball rolls over a lane (once per lane per launch) | lane id / lane kind | — |
 | `drain` | a ball drains | — | `primary` (1 / 0) |
@@ -57,8 +58,42 @@ when it is reached — after the earlier handlers' actions. Order is behaviour.
 | `timer` | a program timer reaches zero | timer name | — |
 | `modeEnd` | a program mode ends (its ticks, or `endMode`) | mode name | — |
 
-The playfield primitives (#556 Slice 2) add `magnetCapture`, `bankComplete`,
-`launch`, and spinner revolutions.
+The other playfield primitives (#556 Slice 2: `magnetCapture`, `launch`,
+spinner revolutions) are not built yet.
+
+#### Targets and banks
+
+A machine's playfield places targets, alone or in a `bank`
+(docs/MACHINES.md). A hit on a standing target resolves on its own tick, in
+this order:
+
+1. the target goes down, and whether that completes its bank is decided;
+2. every `target` handler runs (`id` = the target, `kind` = its bank);
+3. if the hit completed the bank, every `bankComplete` handler runs
+   (`id` = the bank).
+
+What the `target` handlers do cannot change step 3: a bank they reset has
+still been completed. A second ball on the same target in the same step finds
+it down and raises nothing.
+
+A banked target stays down until `resetBank` or the next run, so a program
+that uses a bank has to reset it. For a pause between the two, go through a
+timer:
+
+```json
+{
+  "timers": { "rearm": { "ticks": 180 } },
+  "handlers": [
+    { "on": "target", "kind": "fire", "do": [{ "award": { "points": 250, "source": "fire-target:{id}" } }] },
+    { "on": "bankComplete", "id": "fire", "do": [{ "award": { "points": 5000, "source": "bank:{id}" } }, { "startTimer": "rearm" }] },
+    { "on": "timer", "id": "rearm", "do": [{ "resetBank": "fire" }] }
+  ]
+}
+```
+
+The **vanilla program** answers every `target` with 500 points, an extra ball
+and REACH, whichever target it was, and has no `bankComplete` handler. A
+machine with targets will usually want its own program.
 
 ### Values
 
@@ -83,6 +118,7 @@ One-key objects: `eq` / `ne` / `gt` / `gte` / `lt` / `lte` `[value, value]`,
 | `setFlag` / `clearFlag`, `light` / `unlight` | flags; lamps (a lamp change is also a cue) |
 | `startMode` / `endMode` | push a mode (restart its clock if running) / pop it (raises `modeEnd`) |
 | `startTimer` / `stopTimer` | arm a timer for its `ticks` / disarm it |
+| `resetBank` | stand a bank's downed targets up again (the machine schema requires the playfield to have the bank) |
 | `multiplier` | the playfield multiplier (× every active mode's) |
 | `multiball { balls, reason }`, `addBalls` | start a chain multiball / add balls |
 | `ballSave { ticks }` | one ball save, good for `ticks` fixed steps |

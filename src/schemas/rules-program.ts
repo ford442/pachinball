@@ -30,8 +30,10 @@ import { inRange, intInRange, isRecord, num, strict, withCrossCheck } from './sc
 const RULES_EVENTS = [
   /** A ball hit a pop bumper (low, not a hologram catch). */
   'bumper',
-  /** A ball knocked down a target. */
+  /** A ball knocked down a target. `id` = the target's id (`catcher`: the pachinko catcher), `kind` = its bank. */
   'target',
+  /** The last standing target of a bank went down; raised right after that hit's `target`. `id` = the bank. */
+  'bankComplete',
   /** A ball hit a spinner. */
   'spinner',
   /** A ball rolled over a lane sensor (once per lane per ball launch). `id` = lane id, `kind` = lane kind. */
@@ -61,6 +63,7 @@ export type RulesEventName = (typeof RULES_EVENTS)[number]
 const RULES_EVENT_FIELDS = {
   bumper: ['combo', 'chainMultiplier', 'chainBonus'],
   target: [],
+  bankComplete: [],
   spinner: [],
   lane: [],
   drain: ['primary'],
@@ -227,6 +230,7 @@ const actionBranches = [
   strict({ endMode: name('mode') }),
   strict({ startTimer: name('timer') }),
   strict({ stopTimer: name('timer') }),
+  strict({ resetBank: name('bank') }),
   strict({ multiplier: RulesValueSchema }),
   strict({ multiball: strict({ balls: intInRange(L.balls), reason: enumOf(RULES_MULTIBALL_REASONS) }) }),
   strict({ addBalls: intInRange(L.balls) }),
@@ -245,9 +249,9 @@ export type RulesAction = v.InferOutput<(typeof actionBranches)[number]>
 
 const RulesHandlerSchema = strict({
   on: enumOf(RULES_EVENTS),
-  /** Only the event with this id (lane id, timer / mode name). */
+  /** Only the event with this id (lane or target id, bank, timer / mode name). */
   id: v.optional(v.pipe(v.string('must be a string'), v.regex(L.idPattern, 'an id: letters, digits, _ : -'))),
-  /** Only the event with this kind (lane kind, gold ball type). */
+  /** Only the event with this kind (lane kind, a target's bank, gold ball type). */
   kind: v.optional(v.pipe(v.string('must be a string'), v.regex(L.idPattern, 'a kind: letters, digits, _ : -'))),
   if: v.optional(v.pipe(v.array(RulesConditionSchema, 'must be an array of conditions'), v.maxLength(L.conditions, `at most ${L.conditions} conditions`))),
   do: v.pipe(

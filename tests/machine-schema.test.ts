@@ -27,6 +27,11 @@ const readJson = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'
 const machineFiles = readdirSync(machineDir).filter((f) => f.endsWith('.json') && f !== 'index.json')
 const shipped = (id: string): MachineDescriptor => readJson(join(machineDir, `${id}.json`)) as MachineDescriptor
 
+/** Machines that play their own rules or table, and the board they own. The others play vanilla's. */
+const OWN_RULES_HASH: Record<string, string> = {
+  'weeks-on-fire': 'daca8837116347883503c679831e192c60d33b70e7060a0f6ecf1f1c6cfd4358',
+}
+
 const errorsOf = (raw: unknown): string[] => {
   const result = validateMachine(raw)
   return result.ok ? [] : result.errors.map((e) => `${e.path}: ${e.message}`)
@@ -49,7 +54,7 @@ describe('shipped machines (public/machines)', () => {
       expect(errorsOf(raw)).toEqual([])
       const machine = raw as MachineDescriptor
       expect(`${machine.id}.json`).toBe(file)
-      expect(rulesHash(runRulesOf(machine))).toBe(VANILLA_RULES_HASH)
+      expect(rulesHash(runRulesOf(machine))).toBe(OWN_RULES_HASH[machine.id] ?? VANILLA_RULES_HASH)
       for (const ref of [machine.backbox.idle, machine.backbox.reach, machine.backbox.fever]) {
         expect(existsSync(join(root, 'public/backbox', ref.video)), ref.video).toBe(true)
         if (ref.poster) expect(existsSync(join(root, 'public/backbox', ref.poster)), ref.poster).toBe(true)
@@ -57,6 +62,12 @@ describe('shipped machines (public/machines)', () => {
       for (const stem of machine.audio.stems) expect(existsSync(join(root, 'public/audio', stem.src)), stem.src).toBe(true)
     })
   }
+
+  it('the Weeks on Fire tape was recorded on the machine that ships, and omits the feeders Node cannot replay', () => {
+    const tape = readJson(join(root, 'tests/replays/weeks-on-fire.json')) as { replay: { rulesHash: string } }
+    expect(tape.replay.rulesHash).toBe(OWN_RULES_HASH['weeks-on-fire'])
+    expect(shipped('weeks-on-fire').playfield?.omit).toEqual(expect.arrayContaining(['nanoLoom', 'prismCore']))
+  })
 
   it('the classic machine shows the default backbox', () => {
     expect(shipped('classic').backbox).toEqual(defaultMachineBackbox())

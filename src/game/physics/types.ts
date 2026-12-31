@@ -19,6 +19,7 @@ import type { PhysicsBody } from '../../core/physics-api'
 import type { Vec3Like } from '../../core/vec3-scalar'
 import type { BumperRef, PhysicsBinding } from '../../game-elements/types'
 import type { LaneSensorDef } from '../../objects/object-lane-sensors'
+import type { TargetHit } from '../../table/target-bank'
 import type { BallType } from '../../config'
 import type { CameraMode } from '../../game-elements'
 import type { QualityTier } from '../../game-elements/visual-language'
@@ -88,7 +89,10 @@ export interface TableObjectsSim {
   getTargetBodies(): PhysicsBody[]
   getLaneSensors(): LaneSensorDef[]
   getDeathZoneBody(): PhysicsBody | null
-  deactivateTarget(body: PhysicsBody): boolean
+  /** Knock a target down; null when it is not a standing one. */
+  deactivateTarget(body: PhysicsBody): TargetHit | null
+  /** Stand a target bank up again (the rules' `resetBank`). */
+  resetTargetBank(bank: string): void
   activateBumperHit(body: PhysicsBody): void
 }
 

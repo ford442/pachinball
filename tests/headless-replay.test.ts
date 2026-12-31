@@ -173,9 +173,9 @@ describe('shared sim state', () => {
   it('TargetBank: a downed target respawns after the respawn time, on the step it runs out', () => {
     const bank = new TargetBank(() => 0.05)
     const body = {} as PhysicsBody
-    bank.add(body)
-    expect(bank.deactivate(body)).toBe(0)
-    expect(bank.deactivate(body)).toBe(-1) // already down
+    bank.add(body, {})
+    expect(bank.deactivate(body)?.index).toBe(0)
+    expect(bank.deactivate(body)).toBeNull() // already down
     const respawned: number[] = []
     bank.update(0.03, (i) => respawned.push(i))
     expect(bank.active[0]).toBe(false)
