@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { pinUsLayout } from './helpers/keyboard-layout';
 
 // Real keyboard-path coverage for flippers and the plunger.
 //
@@ -157,6 +158,7 @@ test.describe('Keyboard Input Pipeline', () => {
   });
 
   test('menu and HUD advertise the bound flippers, not Shift', async ({ page }) => {
+    await pinUsLayout(page);
     await page.goto('/?renderer=webgl2');
     await expect(page.locator('#start-screen')).toContainText('1 / 0, ← / →, A / D to Flip');
     await expect(page.locator('#start-screen')).not.toContainText(/Shift/i);
