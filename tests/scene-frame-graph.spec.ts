@@ -222,6 +222,53 @@ test.describe('Scene Frame Graph', () => {
     expect(await canvasMean(page)).toBeGreaterThan(DRAWN)
   })
 
+  test('post-processing off: materials grade themselves at the same brightness, and stop when it returns', async ({ page }) => {
+    const compileErrors = trackCompileErrors(page)
+    await boot(page, 'renderer=webgl2&noopt=1')
+    // The comparison is against the graph without its glow, which the direct render cannot have.
+    await page.evaluate(() => { (window as ProbeWindow).game!.bloomPipeline!.bloomEnabled = false })
+    const state = () => page.evaluate(() => {
+      const { scene, tableCam } = (window as ProbeWindow).game!
+      const { applyByPostProcess, vignetteEnabled } = scene.imageProcessingConfiguration
+      return { applyByPostProcess, vignetteEnabled, camera: tableCam.outputRenderTarget?.name ?? null }
+    })
+    const settledMean = async (): Promise<number> => {
+      await canvasMean(page) // switches to the gameplay view
+      await page.waitForTimeout(3000)
+      return canvasMean(page)
+    }
+    const setPostProcessing = (on: boolean): Promise<void> =>
+      page.evaluate((v) => { (window as ProbeWindow).game!.scene.postProcessesEnabled = v }, on)
+    const normal = await settledMean()
+    const normalState = await state()
+    expect(normalState).toMatchObject({ applyByPostProcess: true, camera: 'sceneColor' })
+
+    await setPostProcessing(false)
+    const off = await settledMean()
+    expect(await state()).toMatchObject({ applyByPostProcess: false, camera: null })
+    // The whole frame is ~14 % darker: the glass and the haze blend in display space on the canvas, not
+    // in the linear HDR target, which no grade can undo. Ungraded materials were ~45 % darker.
+    expect(Math.abs(off / normal - 1), `mean ${normal.toFixed(1)} with the graph, ${off.toFixed(1)} without`).toBeLessThan(0.2)
+
+    // Back on: the node grades again, with the knobs it had (the vignette included).
+    await setPostProcessing(true)
+    const back = await settledMean()
+    expect(await state()).toEqual(normalState)
+    expect(Math.abs(back / normal - 1), `mean ${normal.toFixed(1)} before, ${back.toFixed(1)} after`).toBeLessThan(0.05)
+
+    // What the grade is responsible for, the opaque surfaces, matches.
+    await page.evaluate(() => {
+      for (const mesh of (window as ProbeWindow).game!.scene.meshes) {
+        if (mesh.isVisible && mesh.material?.needAlphaBlendingForMesh(mesh)) mesh.isVisible = false
+      }
+    })
+    const opaque = await settledMean()
+    await setPostProcessing(false)
+    const opaqueOff = await settledMean()
+    expect(Math.abs(opaqueOff / opaque - 1), `opaque mean ${opaque.toFixed(1)} with the graph, ${opaqueOff.toFixed(1)} without`).toBeLessThan(0.1)
+    expect(compileErrors).toEqual([])
+  })
+
   test('reduced motion leaves bloom and sharpen out and keeps the grade; turning it off brings them back', async ({ page }) => {
     await boot(page, 'renderer=webgl2&noopt=1')
 
