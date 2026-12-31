@@ -6,6 +6,9 @@
 
 import type { PhysicsBody } from '../core/physics-api'
 
+/** The id the pachinko catcher raises `target` with on every table; a playfield target may not take it. */
+export const CATCHER_TARGET_ID = 'catcher'
+
 export class TargetBank {
   readonly bodies: PhysicsBody[] = []
   readonly active: boolean[] = []

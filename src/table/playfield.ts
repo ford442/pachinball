@@ -36,12 +36,16 @@ export function runPlayfieldOf(playfield: Playfield | undefined): RunPlayfield |
   if (omit.length === 0 && playfield.elements.length === 0) return undefined
   return {
     ...(omit.length > 0 ? { omit } : {}),
-    elements: playfield.elements.map((el) =>
-      el.kind === 'bumper'
-        ? { kind: el.kind, x: el.x, z: el.z, scale: el.scale ?? DEFAULT_BUMPER_SCALE }
-        : { kind: el.kind, from: { x: el.from.x, z: el.from.z }, to: { x: el.to.x, z: el.to.z } },
-    ),
+    elements: playfield.elements.map(runElementOf),
   }
+}
+
+function runElementOf(el: PlayfieldElement): RunPlayfield['elements'][number] {
+  if (el.kind === 'bumper') return { kind: el.kind, x: el.x, z: el.z, scale: el.scale ?? DEFAULT_BUMPER_SCALE }
+  const ends = { from: { x: el.from.x, z: el.from.z }, to: { x: el.to.x, z: el.to.z } }
+  if (el.kind === 'wall') return { kind: el.kind, ...ends }
+  // Absent names stay absent: canonical JSON has no `undefined`, and a run without them is another run.
+  return { kind: el.kind, ...ends, ...(el.id === undefined ? {} : { id: el.id }), ...(el.bank === undefined ? {} : { bank: el.bank }) }
 }
 
 /** The table's bumpers: the vanilla ones unless omitted, then the playfield's own. */

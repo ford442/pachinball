@@ -32,6 +32,8 @@ const bumper = (over: Partial<Extract<PlayfieldElement, { kind: 'bumper' }>> = {
 const wall = (from: [number, number], to: [number, number]): PlayfieldElement => ({
   kind: 'wall', from: { x: from[0], z: from[1] }, to: { x: to[0], z: to[1] },
 })
+type TargetElement = Extract<PlayfieldElement, { kind: 'target' }>
+const target = (over: Partial<TargetElement> = {}): TargetElement => ({ kind: 'target', from: { x: -1, z: 8 }, to: { x: 1, z: 8 }, ...over })
 const hashOf = (playfield?: Playfield): string => rulesHash(runRulesOf({ rules: defaultMachineRules(), playfield }))
 
 afterEach(() => resetDailyCascadeState())
@@ -60,6 +62,20 @@ describe('the playfield schema', () => {
     expect(errorsFor({ elements: Array.from({ length: PLAYFIELD_LIMITS.elements + 1 }, () => bumper()) })).toEqual([`playfield.elements: at most ${PLAYFIELD_LIMITS.elements} elements`])
   })
 
+  it('takes targets, alone or in a named bank, and says what is wrong with a bad one', () => {
+    const { target: t } = PLAYFIELD_LIMITS
+    expect(errorsFor({ elements: [target(), target({ id: 'fire-f', bank: 'fire', color: '#ff5a1f' }), target({ bank: 'fire' })] })).toEqual([])
+    expect(errorsFor({ elements: [target({ from: { x: t.x.min, z: t.z.max }, to: { x: t.x.min + t.maxLength, z: t.z.max } })] })).toEqual([])
+    const long = `playfield.elements[0].to: a target is ${t.minLength} to ${t.maxLength} long`
+    expect(errorsFor({ elements: [target({ to: { x: -0.8, z: 8 } })] })).toEqual([long])
+    expect(errorsFor({ elements: [target({ to: { x: 5, z: 8 } })] })).toEqual([long])
+    expect(errorsFor({ elements: [target({ to: { x: 9.5, z: 8 } })] })[0]).toMatch(/^playfield\.elements\[0\]\.to\.x:/)
+    expect(errorsFor({ elements: [target({ bank: 'Fire Bank' })] })[0]).toMatch(/^playfield\.elements\[0\]\.bank: a name/)
+    expect(errorsFor({ elements: [target({ id: 'a' }), target({ id: 'a' })] })).toEqual(['playfield.elements[1].id: duplicate target id "a"'])
+    expect(errorsFor({ elements: [target({ id: 'catcher' })] })).toEqual(['playfield.elements[0].id: catcher is the pachinko catcher'])
+    expect(errorsFor({ elements: [{ ...target(), points: 5 }] })).toEqual(['playfield.elements[0].points: unknown field'])
+  })
+
   it('fits in a share link when it is full', async () => {
     const full: Playfield = {
       omit: ['bumpers', 'pins', 'magSpin', 'nanoLoom', 'prismCore', 'gaussCannon', 'quantumTunnel'],
@@ -69,9 +85,19 @@ describe('the playfield schema', () => {
       })),
     }
     expect(errorsFor(full)).toEqual([])
-    const payload = await encodeMachineShare({ ...lab, playfield: full })
-    expect(payload.length).toBeLessThan(SHARE_LINK_MAX_BYTES)
-    expect(await decodeMachineShare(payload)).toMatchObject({ ok: true, descriptor: { playfield: full } })
+    const targets: Playfield = {
+      ...full,
+      elements: full.elements.map((_, i) => ({
+        kind: 'target', color: `#${(i * 520_193).toString(16).padStart(6, '0')}`, id: `target-number-${i}-${'x'.repeat(14)}`, bank: `bank-number-${i}-${'y'.repeat(14)}`,
+        from: { x: -9.123 + i * 0.4137, z: 1.457 + i * 0.311 }, to: { x: -8.017 + i * 0.4137, z: 1.931 + i * 0.311 },
+      })),
+    }
+    expect(errorsFor(targets)).toEqual([])
+    for (const playfield of [full, targets]) {
+      const payload = await encodeMachineShare({ ...lab, playfield })
+      expect(payload.length).toBeLessThan(SHARE_LINK_MAX_BYTES)
+      expect(await decodeMachineShare(payload)).toMatchObject({ ok: true, descriptor: { playfield } })
+    }
   })
 
   it('is only for a machine whose table is not seeded', () => {
@@ -99,9 +125,33 @@ describe('leaderboard identity: the playfield is part of rulesHash', () => {
       { omit: ['nanoLoom'], elements: [] },
       { elements: [wall([0, 5], [3, 5])] },
       { elements: [wall([0, 5], [3, 5.25])] },
+      { elements: [wall([-1, 8], [1, 8])] },
+      { elements: [target()] },
+      { elements: [target({ to: { x: 1, z: 8.001 } })] },
+      { elements: [target({ from: { x: -1.5, z: 8 } })] },
+      // What a program's handlers name is part of the table too: which targets complete together, and as what.
+      { elements: [target({ id: 'a' })] },
+      { elements: [target({ bank: 'a' })] },
+      { elements: [target({ bank: 'b' })] },
+      { elements: [target({ bank: 'a' }), target({ bank: 'a', from: { x: 2, z: 8 }, to: { x: 4, z: 8 } })] },
+      { elements: [target({ bank: 'a' }), target({ bank: 'b', from: { x: 2, z: 8 }, to: { x: 4, z: 8 } })] },
     ]
     const hashes = [VANILLA_RULES_HASH, ...tables.map(hashOf)]
     expect(new Set(hashes).size).toBe(tables.length + 1)
+  })
+
+  it('the slice 1 hashes stand: a table without targets hashes as it did', () => {
+    expect(hashOf()).toBe('a46a08bbeb7d6b2db2e5bf5c43f16347343b10a89e82a50e60c8958b3edb8528')
+    expect(rulesHash(runRulesOf(lab))).toBe('8d458155345047dead18a312c4a0bebc07438e9f803d50c66cf503b376c3954f')
+  })
+
+  it('two banks that differ only in colour share a board', () => {
+    const bank = (...colors: Array<string | undefined>): Playfield => ({
+      elements: colors.map((color, i) => target({ bank: 'fire', id: `t${i}`, from: { x: i * 2, z: 8 }, to: { x: i * 2 + 1.5, z: 8 }, ...(color ? { color } : {}) })),
+    })
+    expect(hashOf(bank('#ff0000', '#00ff00'))).toBe(hashOf(bank('#0000ff', undefined)))
+    expect(runPlayfieldOf(bank('#ff0000'))).toEqual({ elements: [{ kind: 'target', from: { x: 0, z: 8 }, to: { x: 1.5, z: 8 }, id: 't0', bank: 'fire' }] })
+    expect(Object.keys(runPlayfieldOf({ elements: [target()] })!.elements[0]!)).toEqual(['kind', 'from', 'to'])
   })
 
   it('colour, a spelled-out default and the order of `omit` do not split a board', () => {
