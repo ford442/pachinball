@@ -1,0 +1,51 @@
+# Temporary (#670 acceptance); removed before merge.
+name: tmp 670 verify
+on:
+  push:
+    branches: [claude/youthful-hopper-ljul3i]
+permissions:
+  contents: read
+jobs:
+  specs:
+    name: flipper x20 + fixed specs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - uses: ./.github/actions/setup-emsdk
+      - run: source emsdk/emsdk_env.sh && npm run build:wasm
+        env: { CI: 'true' }
+      - run: npx playwright install --with-deps chromium
+      - name: Flipper strike, 20 in a row, no retries
+        run: npx playwright test tests/wasm-owner-flipper.spec.ts -g "striking the ball" --project=chromium --workers=1 --repeat-each=20 --retries=0 --reporter=list
+        env: { CI: 'true' }
+      - name: Rebinding specs
+        if: ${{ !cancelled() }}
+        run: npx playwright test tests/controls-screen.spec.ts tests/keyboard-input.spec.ts --project=chromium --workers=1 --retries=0 --reporter=list
+        env: { CI: 'true' }
+  deploy-steps:
+    name: deploy.yml steps up to the transfer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - uses: ./.github/actions/setup-emsdk
+      - run: source emsdk/emsdk_env.sh && npm run build
+        env: { CI: 'true' }
+      - run: npm run check:dist-wasm && npm run check:bundle && node scripts/check-dist-console.mjs
+      - run: npx playwright install --with-deps chromium
+      - run: npm run verify:replay && npm run verify:replay:node
+        env: { CI: 'true' }
+      - run: npx playwright test --config=playwright.preview.config.ts tests/preview-boot.spec.ts tests/preview-sw.spec.ts tests/offline-boot.spec.ts tests/preview-subdir.spec.ts tests/basic-gameplay.spec.ts
+        env: { CI: 'true', PREVIEW_EXPECT_ENGINE: wasm-owner }
+      - run: npx playwright test --project=chromium tests/webgpu-boot.spec.ts tests/webgpu-no-glslang.spec.ts
+        env: { CI: 'true' }
+      - run: npx playwright test --config=playwright.production.config.ts --project=chromium --project=mobile-chrome
+        env: { CI: 'true', WEBGPU_CI: '1' }
+      - run: npm run release:archive -- --to release-archive
