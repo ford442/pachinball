@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ACTIONS, DEFAULT_BINDINGS, isReservedKey } from '../src/controls/actions'
 import { actionsByCode, loadBindings, resetBindings, resolveBindings, saveBinding } from '../src/controls/bindings'
 import { buildControlsHint } from '../src/controls/controls-hint'
-import { keyLabel, padLabel } from '../src/controls/key-labels'
+import { isKeyPosition, keyLabel, padLabel } from '../src/controls/key-labels'
 import { InputHandler } from '../src/game-elements/input'
 import { GameState } from '../src/game-elements/types'
 import { exportProfile, importProfile } from '../src/profile/profile-file'
@@ -91,14 +91,26 @@ describe('stored bindings', () => {
 })
 
 describe('labels and hints', () => {
-  it('use the layout map, and the code without one', () => {
+  it('use the layout map, and US names without one', () => {
     const azerty = new Map([['KeyA', 'q'], ['Digit1', '&']])
     expect(keyLabel('KeyA', azerty)).toBe('Q')
     expect(keyLabel('Digit1', azerty)).toBe('&')
-    expect(keyLabel('KeyA')).toBe('KeyA')
+    expect(keyLabel('KeyA')).toBe('A')
+    expect(keyLabel('Slash')).toBe('/')
+    expect(keyLabel('ShiftLeft')).toBe('Left Shift')
+    expect(keyLabel('Numpad4')).toBe('Num 4')
+    expect(keyLabel('PageUp')).toBe('Page Up')
     expect(keyLabel('Digit1')).toBe('1')
     expect(keyLabel('ArrowLeft')).toBe('←')
     expect(padLabel('Pad4')).toBe('LB')
+  })
+
+  it('say which names are only key positions', () => {
+    expect(isKeyPosition('KeyA')).toBe(true)
+    expect(isKeyPosition('Slash')).toBe(true)
+    expect(isKeyPosition('KeyA', new Map([['KeyA', 'q']]))).toBe(false)
+    // The digit row, arrows and named keys read the same on every layout.
+    for (const code of ['Digit1', 'ArrowLeft', 'Space', 'ShiftLeft']) expect(isKeyPosition(code)).toBe(false)
   })
 
   it('are built from the live bindings', () => {

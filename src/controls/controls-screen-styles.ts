@@ -63,6 +63,8 @@ export function controlsScreenStyles(): string {
   border-top: 1px solid #28405a;
 }
 .controls-action { font-weight: 700; }
+.controls-screen button.controls-position { text-decoration: underline dotted; text-underline-offset: 3px; }
+.controls-positions { margin: 0; padding: 0 14px 8px; color: #b8cbe0; font-size: 0.75rem; }
 .controls-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .controls-group-name { color: #b8cbe0; font-size: 0.75rem; width: 100%; }
 .controls-warning { grid-column: 1 / -1; margin: 0; color: ${PALETTE.GOLD}; font-size: 0.8rem; }
