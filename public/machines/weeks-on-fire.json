@@ -49,7 +49,811 @@
     "fever": {
       "threshold": 12
     },
-    "cascade": {}
+    "cascade": {},
+    "program": {
+      "counters": {
+        "weeks": {
+          "initial": 0
+        }
+      },
+      "timers": {
+        "stoke": {
+          "ticks": 900
+        }
+      },
+      "modes": {
+        "onFire": {
+          "ticks": 900,
+          "multiplier": 2
+        }
+      },
+      "handlers": [
+        {
+          "on": "bumper",
+          "do": [
+            {
+              "award": {
+                "points": 100,
+                "scale": [
+                  {
+                    "tier": {
+                      "of": "event.combo",
+                      "per": 3
+                    }
+                  },
+                  "event.chainMultiplier"
+                ],
+                "source": "bumper-hit"
+              }
+            }
+          ]
+        },
+        {
+          "on": "bumper",
+          "if": [
+            {
+              "gt": [
+                "event.chainBonus",
+                0
+              ]
+            }
+          ],
+          "do": [
+            {
+              "award": {
+                "points": "event.chainBonus",
+                "source": "combo-chain-bonus",
+                "tally": "chain-bonus"
+              }
+            }
+          ]
+        },
+        {
+          "on": "bumper",
+          "do": [
+            {
+              "comboHit": {}
+            }
+          ]
+        },
+        {
+          "on": "bumper",
+          "if": [
+            {
+              "gte": [
+                "event.combo",
+                "rules.feverThreshold"
+              ]
+            },
+            {
+              "display": "idle"
+            }
+          ],
+          "do": [
+            {
+              "emit": "fever:start"
+            },
+            {
+              "display": "fever"
+            },
+            {
+              "cue": {
+                "lighting": {
+                  "mode": "fever",
+                  "seconds": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "on": "target",
+          "id": "catcher",
+          "do": [
+            {
+              "award": {
+                "points": 500,
+                "source": "target-hit"
+              }
+            },
+            {
+              "comboHit": {}
+            },
+            {
+              "cue": {
+                "beep": 1200
+              }
+            },
+            {
+              "addBalls": 1
+            },
+            {
+              "emit": "reach:start"
+            },
+            {
+              "display": "reach"
+            },
+            {
+              "cue": {
+                "lighting": {
+                  "mode": "reach",
+                  "seconds": 3
+                }
+              }
+            },
+            {
+              "cue": {
+                "atmosphere": "REACH"
+              }
+            }
+          ]
+        },
+        {
+          "on": "target",
+          "kind": "fire",
+          "do": [
+            {
+              "award": {
+                "points": 250,
+                "source": "fire-target:{id}"
+              }
+            },
+            {
+              "comboHit": {}
+            },
+            {
+              "cue": {
+                "beep": 880
+              }
+            }
+          ]
+        },
+        {
+          "on": "target",
+          "id": "f",
+          "do": [
+            {
+              "light": "f"
+            }
+          ]
+        },
+        {
+          "on": "target",
+          "id": "i",
+          "do": [
+            {
+              "light": "i"
+            }
+          ]
+        },
+        {
+          "on": "target",
+          "id": "r",
+          "do": [
+            {
+              "light": "r"
+            }
+          ]
+        },
+        {
+          "on": "target",
+          "id": "e",
+          "do": [
+            {
+              "light": "e"
+            }
+          ]
+        },
+        {
+          "on": "bankComplete",
+          "id": "fire",
+          "do": [
+            {
+              "add": {
+                "counter": "weeks",
+                "value": 1
+              }
+            },
+            {
+              "award": {
+                "points": 2500,
+                "scale": [
+                  "counter.weeks"
+                ],
+                "source": "fire-bank"
+              }
+            },
+            {
+              "startMode": "onFire"
+            },
+            {
+              "cue": {
+                "message": {
+                  "text": "ON FIRE! 2X SCORING",
+                  "ms": 2500
+                }
+              }
+            },
+            {
+              "cue": {
+                "lighting": {
+                  "mode": "fever",
+                  "seconds": 0
+                }
+              }
+            },
+            {
+              "cue": {
+                "atmosphere": "FEVER"
+              }
+            },
+            {
+              "cue": {
+                "haptic": "jackpot"
+              }
+            }
+          ]
+        },
+        {
+          "on": "bankComplete",
+          "id": "fire",
+          "if": [
+            {
+              "eq": [
+                "counter.weeks",
+                3
+              ]
+            }
+          ],
+          "do": [
+            {
+              "addBalls": 1
+            },
+            {
+              "cue": {
+                "message": {
+                  "text": "THREE WEEKS ON FIRE: EXTRA BALL IN PLAY",
+                  "ms": 3000
+                }
+              }
+            }
+          ]
+        },
+        {
+          "on": "modeEnd",
+          "id": "onFire",
+          "do": [
+            {
+              "resetBank": "fire"
+            },
+            {
+              "unlight": "f"
+            },
+            {
+              "unlight": "i"
+            },
+            {
+              "unlight": "r"
+            },
+            {
+              "unlight": "e"
+            }
+          ]
+        },
+        {
+          "on": "modeEnd",
+          "id": "onFire",
+          "if": [
+            {
+              "display": "idle"
+            }
+          ],
+          "do": [
+            {
+              "cue": {
+                "lighting": {
+                  "mode": "normal",
+                  "seconds": 0
+                }
+              }
+            },
+            {
+              "cue": {
+                "atmosphere": "IDLE"
+              }
+            }
+          ]
+        },
+        {
+          "on": "drain",
+          "if": [
+            {
+              "eq": [
+                "event.primary",
+                1
+              ]
+            },
+            {
+              "mode": "onFire"
+            }
+          ],
+          "do": [
+            {
+              "endMode": "onFire"
+            }
+          ]
+        },
+        {
+          "on": "target",
+          "kind": "embers",
+          "do": [
+            {
+              "award": {
+                "points": 100,
+                "source": "ember-target:{id}"
+              }
+            },
+            {
+              "comboHit": {}
+            },
+            {
+              "cue": {
+                "beep": 660
+              }
+            }
+          ]
+        },
+        {
+          "on": "bankComplete",
+          "id": "embers",
+          "do": [
+            {
+              "award": {
+                "points": 1000,
+                "source": "ember-bank"
+              }
+            },
+            {
+              "ballSave": {
+                "ticks": 600
+              }
+            },
+            {
+              "startTimer": "stoke"
+            },
+            {
+              "light": "save"
+            },
+            {
+              "cue": {
+                "message": {
+                  "text": "EMBERS: BALL SAVE",
+                  "ms": 2000
+                }
+              }
+            }
+          ]
+        },
+        {
+          "on": "timer",
+          "id": "stoke",
+          "do": [
+            {
+              "resetBank": "embers"
+            },
+            {
+              "unlight": "save"
+            }
+          ]
+        },
+        {
+          "on": "spinner",
+          "do": [
+            {
+              "comboHit": {}
+            },
+            {
+              "award": {
+                "points": 150,
+                "source": "spinner-hit"
+              }
+            }
+          ]
+        },
+        {
+          "on": "saucer",
+          "do": [
+            {
+              "comboHit": {}
+            }
+          ]
+        },
+        {
+          "on": "launcher",
+          "do": [
+            {
+              "comboHit": {}
+            }
+          ]
+        },
+        {
+          "on": "gate",
+          "do": [
+            {
+              "comboHit": {}
+            }
+          ]
+        },
+        {
+          "on": "lane",
+          "kind": "launch",
+          "do": [
+            {
+              "award": {
+                "points": 25,
+                "source": "lane-rollover:{id}"
+              }
+            }
+          ]
+        },
+        {
+          "on": "lane",
+          "kind": "inlane",
+          "do": [
+            {
+              "award": {
+                "points": 15,
+                "source": "lane-rollover:{id}"
+              }
+            }
+          ]
+        },
+        {
+          "on": "lane",
+          "kind": "outlane",
+          "do": [
+            {
+              "award": {
+                "points": 10,
+                "source": "lane-rollover:{id}"
+              }
+            }
+          ]
+        },
+        {
+          "on": "lane",
+          "kind": "drainApproach",
+          "do": [
+            {
+              "award": {
+                "points": 20,
+                "source": "lane-rollover:{id}"
+              }
+            }
+          ]
+        },
+        {
+          "on": "comboExpire",
+          "if": [
+            {
+              "display": "fever"
+            }
+          ],
+          "do": [
+            {
+              "emit": "fever:end"
+            },
+            {
+              "display": "idle"
+            },
+            {
+              "cue": {
+                "lighting": {
+                  "mode": "normal",
+                  "seconds": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "on": "drain",
+          "if": [
+            {
+              "display": "fever"
+            }
+          ],
+          "do": [
+            {
+              "emit": "fever:end"
+            },
+            {
+              "display": "idle"
+            },
+            {
+              "cue": {
+                "lighting": {
+                  "mode": "normal",
+                  "seconds": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "on": "goldCollect",
+          "if": [
+            {
+              "in": [
+                "event.goldBalls",
+                [
+                  10,
+                  20
+                ]
+              ]
+            }
+          ],
+          "do": [
+            {
+              "multiball": {
+                "balls": 2,
+                "reason": "gold-threshold"
+              }
+            }
+          ]
+        },
+        {
+          "on": "goldCollect",
+          "if": [
+            {
+              "eq": [
+                "event.jackpot",
+                1
+              ]
+            }
+          ],
+          "do": [
+            {
+              "cue": {
+                "goldPulse": {}
+              }
+            },
+            {
+              "emit": "jackpot:start"
+            },
+            {
+              "display": "jackpot"
+            },
+            {
+              "cue": {
+                "haptic": "jackpot"
+              }
+            }
+          ]
+        },
+        {
+          "on": "goldCollect",
+          "if": [
+            {
+              "eq": [
+                "event.jackpot",
+                0
+              ]
+            }
+          ],
+          "do": [
+            {
+              "cue": {
+                "bloom": 1.5
+              }
+            }
+          ]
+        },
+        {
+          "on": "jackpot",
+          "do": [
+            {
+              "multiball": {
+                "balls": 3,
+                "reason": "jackpot"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "playfield": {
+    "omit": [
+      "bumpers",
+      "magSpin",
+      "nanoLoom",
+      "prismCore"
+    ],
+    "elements": [
+      {
+        "kind": "bumper",
+        "x": 0,
+        "z": 6,
+        "scale": 1.6,
+        "color": "#ff2a00"
+      },
+      {
+        "kind": "bumper",
+        "x": -3,
+        "z": 8.5,
+        "scale": 1.2,
+        "color": "#ff5a1f"
+      },
+      {
+        "kind": "bumper",
+        "x": 3,
+        "z": 8.5,
+        "scale": 1.2,
+        "color": "#ff5a1f"
+      },
+      {
+        "kind": "bumper",
+        "x": 0,
+        "z": 11,
+        "scale": 1.2,
+        "color": "#ff5a1f"
+      },
+      {
+        "kind": "bumper",
+        "x": -2.5,
+        "z": 14,
+        "scale": 1,
+        "color": "#ffc400"
+      },
+      {
+        "kind": "bumper",
+        "x": 4.5,
+        "z": 13.5,
+        "scale": 0.8,
+        "color": "#ffc400"
+      },
+      {
+        "kind": "wall",
+        "from": {
+          "x": -9.9,
+          "z": 5
+        },
+        "to": {
+          "x": -7.2,
+          "z": 2.6
+        },
+        "color": "#ff5a1f"
+      },
+      {
+        "kind": "wall",
+        "from": {
+          "x": 8.4,
+          "z": 5
+        },
+        "to": {
+          "x": 7.2,
+          "z": 2.6
+        },
+        "color": "#ff5a1f"
+      },
+      {
+        "kind": "target",
+        "from": {
+          "x": -6.4,
+          "z": -0.2
+        },
+        "to": {
+          "x": -4.2,
+          "z": -0.8
+        },
+        "id": "f",
+        "bank": "fire",
+        "color": "#ff2a00"
+      },
+      {
+        "kind": "target",
+        "from": {
+          "x": -3.1,
+          "z": 0.4
+        },
+        "to": {
+          "x": -0.8,
+          "z": 0
+        },
+        "id": "i",
+        "bank": "fire",
+        "color": "#ff5a1f"
+      },
+      {
+        "kind": "target",
+        "from": {
+          "x": 0.8,
+          "z": 0
+        },
+        "to": {
+          "x": 3.1,
+          "z": 0.4
+        },
+        "id": "r",
+        "bank": "fire",
+        "color": "#ff5a1f"
+      },
+      {
+        "kind": "target",
+        "from": {
+          "x": 4.2,
+          "z": -0.8
+        },
+        "to": {
+          "x": 6.4,
+          "z": -0.2
+        },
+        "id": "e",
+        "bank": "fire",
+        "color": "#ff2a00"
+      },
+      {
+        "kind": "target",
+        "from": {
+          "x": -3.2,
+          "z": 4.9
+        },
+        "to": {
+          "x": -1.7,
+          "z": 4.2
+        },
+        "id": "emberL",
+        "bank": "embers",
+        "color": "#ffc400"
+      },
+      {
+        "kind": "target",
+        "from": {
+          "x": 1.7,
+          "z": 4.2
+        },
+        "to": {
+          "x": 3.2,
+          "z": 4.9
+        },
+        "id": "emberR",
+        "bank": "embers",
+        "color": "#ffc400"
+      }
+    ]
+  },
+  "lamps": {
+    "f": {
+      "x": -5.2,
+      "z": -1.2,
+      "radius": 0.45,
+      "color": "#ff2a00"
+    },
+    "i": {
+      "x": -1.9,
+      "z": -0.6,
+      "radius": 0.45,
+      "color": "#ff5a1f"
+    },
+    "r": {
+      "x": 1.9,
+      "z": -0.6,
+      "radius": 0.45,
+      "color": "#ff5a1f"
+    },
+    "e": {
+      "x": 5.2,
+      "z": -1.2,
+      "radius": 0.45,
+      "color": "#ff2a00"
+    },
+    "save": {
+      "x": 0,
+      "z": -4,
+      "radius": 0.6,
+      "color": "#ffc400"
+    }
   },
   "seedPolicy": "vanilla"
 }
