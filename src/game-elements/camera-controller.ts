@@ -79,6 +79,22 @@ const MACHINE_VIEW = {
   target: new Vector3(0, 17, 20),
 } as const
 
+/** The canvas shape the gameplay and menu views are authored for: the 1 : 1.1 cabinet. */
+const CABINET_ASPECT = 1 / 1.1
+/** A canvas narrower than this is a phone held upright. */
+export const TALL_ASPECT = 0.86
+/**
+ * The portrait view (#672): from above and held still, with the whole table in the frame — both side
+ * walls, the plunger lane and the flippers. `halfWidth` / `halfHeight` are the view's half-angle
+ * tangents that the table needs from this position.
+ */
+const TALL_VIEW = {
+  position: new Vector3(0.75, 43.5, -14.5),
+  target: new Vector3(0.75, 0, 5.8),
+  halfWidth: 0.274,
+  halfHeight: 0.374,
+} as const
+
 /**
  * CameraController implements rule-of-thirds-aware dynamic camera targeting
  * 
@@ -91,8 +107,12 @@ const MACHINE_VIEW = {
  */
 export class CameraController {
   private tableCam: TargetCamera
-  /** The gameplay position, held while the menu shows the whole machine; null during play. */
-  private playPosition: Vector3 | null = null
+  private inMenu = false
+  /** The landscape gameplay position, kept once another view is shown. */
+  private widePosition: Vector3 | null = null
+  private aspect = CABINET_ASPECT
+  /** Field of view of the portrait view; null on a landscape or cabinet-shaped canvas. */
+  private tallFov: number | null = null
   private currentTarget = new Vector3(0, 0, 2)
   private currentMode = CameraMode.IDLE
   private softFollowConfig: SoftFollowConfig
@@ -136,17 +156,45 @@ export class CameraController {
    * table and never reaches the backbox. Leaving the menu puts the gameplay view back.
    */
   setMachineView(on: boolean): void {
-    if (on === (this.playPosition !== null)) return
-    if (on) {
-      this.playPosition = this.tableCam.position.clone()
-      this.tableCam.fov = this.baseFov
+    if (on === this.inMenu) return
+    this.keepWideView()
+    this.inMenu = on
+    this.applyView()
+  }
+
+  /** The canvas's width / height, on every resize: a portrait phone gets its own framing. */
+  setViewAspect(aspect: number): void {
+    if (!(aspect > 0) || aspect === this.aspect) return
+    this.keepWideView()
+    this.aspect = aspect
+    this.tallFov = aspect < TALL_ASPECT
+      ? 2 * Math.atan(Math.max(TALL_VIEW.halfWidth / aspect, TALL_VIEW.halfHeight))
+      : null
+    this.applyView()
+  }
+
+  /** Called before the camera is first moved, while it still holds the landscape position. */
+  private keepWideView(): void {
+    this.widePosition ??= this.tableCam.position.clone()
+  }
+
+  private applyView(): void {
+    if (this.inMenu) {
       this.tableCam.position.copyFrom(MACHINE_VIEW.position)
       this.tableCam.setTarget(MACHINE_VIEW.target.clone())
-      return
+      // A narrow screen keeps the machine's width in view.
+      this.tableCam.fov = this.tallFov === null
+        ? this.baseFov
+        : 2 * Math.atan(Math.tan(this.baseFov / 2) * CABINET_ASPECT / this.aspect)
+    } else if (this.tallFov !== null) {
+      this.tableCam.position.copyFrom(TALL_VIEW.position)
+      this.tableCam.setTarget(TALL_VIEW.target.clone())
+      this.tableCam.fov = this.tallFov
+    } else {
+      this.tableCam.position.copyFrom(this.widePosition!)
+      this.tableCam.setTarget(this.currentTarget.clone())
+      this.tableCam.fov = this.baseFov
     }
-    this.tableCam.position.copyFrom(this.playPosition!)
-    this.playPosition = null
-    this.tableCam.setTarget(this.currentTarget.clone())
   }
 
   /**
@@ -170,6 +218,15 @@ export class CameraController {
     // Estimate velocity for smoother prediction when physics jitters
     this.updateVelocityEstimate(ballPos, dt)
 
+    // The portrait view already holds the whole table: only the follow camera moves it.
+    if (this.tallFov !== null && mode !== CameraMode.BALL_FOLLOW) {
+      this.tableCam.target = this.dynamicTarget.copyFrom(TALL_VIEW.target)
+      this.tableCam.fov = this.tallFov
+      this.lastBallPos.copyFrom(ballPos)
+      this.hasLastBallPos = true
+      return
+    }
+
     // Calculate target based on mode and ball position
     const target = this.calculateDynamicTarget(ballPos, ballVel, mode)
     this.applyDynamicSpeedResponse(ballVel, dt)
@@ -189,7 +246,7 @@ export class CameraController {
 
     // TargetCamera's setter derives the view from the vector without keeping it.
     this.tableCam.target = this.currentTarget
-    this.tableCam.fov = this.baseFov + this.dynamicFovBias
+    this.tableCam.fov = (this.tallFov ?? this.baseFov) + this.dynamicFovBias
 
     this.lastBallPos.copyFrom(ballPos)
     this.hasLastBallPos = true
@@ -420,7 +477,7 @@ export class CameraController {
     this.speedTargetBiasZ = 0
     this.impactTargetBias.set(0, 0, 0)
     this.impactCooldownRemaining = 0
-    this.tableCam.fov = this.baseFov
+    this.tableCam.fov = this.tallFov ?? this.baseFov
   }
 
   private updateRuntimePolicy(runtimePolicy: CameraRuntimePolicy | undefined, mode: CameraMode): void {

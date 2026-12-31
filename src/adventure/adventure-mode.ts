@@ -6,11 +6,12 @@
  */
 
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera'
-import type { Camera } from '@babylonjs/core/Cameras/camera'
+import { Camera } from '@babylonjs/core/Cameras/camera'
 import { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { PhysicsBody } from '../core/physics-api'
 import { COLLISION_GROUP_PRESETS } from '../game-elements/physics'
+import { TALL_ASPECT } from '../game-elements/camera-controller'
 import { AdventurePortalMixin } from './adventure-portal'
 import { cameraPresetFor } from './camera-presets'
 import { AdventureTrackType } from './adventure-types'
@@ -288,7 +289,13 @@ export class AdventureMode extends AdventurePortalMixin {
     this.followCamera.lowerBetaLimit = preset.minBeta
     this.followCamera.upperBetaLimit = preset.maxBeta
 
-    this.followCamera.attachControl(this.scene.getEngine().getRenderingCanvas(), true)
+    const canvas = this.scene.getEngine().getRenderingCanvas()
+    // The presets are framed for the cabinet box. A portrait phone's canvas is far taller, so hold
+    // the width there instead of the height (#672).
+    if (canvas && canvas.clientWidth < canvas.clientHeight * TALL_ASPECT) {
+      this.followCamera.fovMode = Camera.FOVMODE_HORIZONTAL_FIXED
+    }
+    this.followCamera.attachControl(canvas, true)
 
     if (ballMesh) {
       this.followCamera.lockedTarget = ballMesh

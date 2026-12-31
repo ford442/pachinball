@@ -72,7 +72,7 @@ export class PostProcessManager {
   private _currentShakeIntensity = 0
   private _shakeDuration = 0
   private _shakeTimer = 0
-  private readonly _baseCameraPosition: Vector3 = new Vector3(0, 16, -21)
+  private readonly _baseCameraPosition: Vector3 = Vector3.Zero()
 
   // EventBus unsub handles
   private _unsubBloom: (() => void) | null = null
@@ -161,6 +161,8 @@ export class PostProcessManager {
         if (accessibility?.cameraShakeEnabled === false || reducedMotion) return
         const clamped = Math.min(amount, accessibility?.maxCameraShakeIntensity ?? 0.08)
         if (clamped <= 0) return
+        // Shake about wherever the camera is now (a portrait phone frames it elsewhere).
+        if (this._shakeTimer <= 0 && this.host.tableCam) this._baseCameraPosition.copyFrom(this.host.tableCam.position)
         this._currentShakeIntensity = clamped
         this._shakeDuration = duration ?? 0.3
         this._shakeTimer = this._shakeDuration

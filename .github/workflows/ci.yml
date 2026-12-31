@@ -188,6 +188,7 @@ jobs:
           tests/transient-materials.spec.ts
           tests/backbox-media-fallback.spec.ts
           tests/table-readability.spec.ts
+          tests/portrait-layout.spec.ts
 
       - name: Upload Playwright results on failure
         if: failure()

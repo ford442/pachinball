@@ -376,14 +376,14 @@ export class GameRenderer {
     ceilingMat.disableLighting = true
     freezeUnlit(ceilingMat)
 
-    const tubes: Mesh[] = []
-    for (let i = 0; i < 3; i++) {
+    // Either side of the table only: a middle tube crossed the playfield in the portrait view.
+    const tubes: Mesh[] = [-14, 14].map((x, i) => {
       const tube = MeshBuilder.CreateCylinder(`ceilingTube${i}`, { height: 28, diameter: 0.22, tessellation: 5 }, scene)
       tube.rotation.x = Math.PI / 2
-      tube.position.set(-14 + i * 14, 17, 6)
+      tube.position.set(x, 17, 6)
       tube.material = ceilingMat
-      tubes.push(tube)
-    }
+      return tube
+    })
     mergeDecor('ceilingTubes', tubes)
 
     // --------------------------------------------------------------------
