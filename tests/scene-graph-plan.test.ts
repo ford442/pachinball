@@ -30,6 +30,7 @@ const FLAGS: SceneGraphFlags = {
   reducedMotion: false,
   effectIntensity: 1,
   noPostProcess: false,
+  heavyAllowed: true,
   heavyAvailable: false,
   maxMsaaSamples: 1,
   mobile: false,
@@ -44,6 +45,14 @@ function webgpuEngine(maxUniformBuffersPerShaderStage: number) {
 }
 
 describe('planSceneGraph', () => {
+  it('HIGH without the heavy passes (the governor dropped them, or nobody asked) keeps the rest', () => {
+    const high = { ...FLAGS, quality: QualityTier.HIGH, heavyAvailable: true }
+    expect(planSceneGraph(high).nodes).toContain('ssao')
+    const plan = planSceneGraph({ ...high, heavyAllowed: false })
+    expect(plan.nodes).toEqual(['bloom', 'imageProcessing', 'sharpen', 'fxaa'])
+    expect(plan.omitted).toContainEqual({ node: 'ssr', reason: 'heavy-off' })
+  })
+
   it('full tier at MEDIUM: bloom, image processing, sharpen, FXAA, in that order', () => {
     const plan = planSceneGraph(FLAGS)
     expect(plan.nodes).toEqual(['bloom', 'imageProcessing', 'sharpen', 'fxaa'])

@@ -40,6 +40,8 @@ export interface ResolvedEngineOptions {
 export interface EngineOptionsContext {
   search: string
   userAgent: string
+  /** `navigator.maxTouchPoints`: the only sign of an iPad behind its Mac user agent. */
+  maxTouchPoints?: number
   devicePixelRatio: number
   debugPreserveDrawingBuffer?: boolean
 }
@@ -47,6 +49,7 @@ export interface EngineOptionsContext {
 const DEFAULT_CONTEXT: EngineOptionsContext = {
   search: typeof window !== 'undefined' ? window.location.search : '',
   userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+  maxTouchPoints: typeof navigator !== 'undefined' ? navigator.maxTouchPoints : 0,
   devicePixelRatio: typeof window !== 'undefined' ? window.devicePixelRatio : 1,
   debugPreserveDrawingBuffer:
     typeof window !== 'undefined'
@@ -60,15 +63,25 @@ function parseBoolParam(params: URLSearchParams, key: string): boolean | null {
   return raw === '1' || raw === 'true'
 }
 
-function isMobileUserAgent(userAgent: string): boolean {
-  return /Mobi|Android/i.test(userAgent)
+/** What tells a phone or tablet from a computer; `navigator` is one. */
+export interface DeviceHints {
+  userAgent?: string
+  maxTouchPoints?: number
 }
 
-/** Exported for quality-tier probing and fullscreen gating. */
-export { isMobileUserAgent }
+/**
+ * A phone or tablet. iPadOS sends a Mac user agent by default ("Request Desktop Website"), and no Mac
+ * has a touch screen, so a Mac with more than one touch point is an iPad. Without a user agent the
+ * running browser is asked; with one, only what is passed counts.
+ */
+export function isMobileDevice(hints: DeviceHints = {}): boolean {
+  const device: DeviceHints = hints.userAgent === undefined && typeof navigator !== 'undefined' ? navigator : hints
+  const userAgent = device.userAgent ?? ''
+  if (/Mobi|Android/i.test(userAgent)) return true
+  return /Macintosh/i.test(userAgent) && (device.maxTouchPoints ?? 0) > 1
+}
 
-export interface MobileQualityHints {
-  userAgent?: string
+export interface MobileQualityHints extends DeviceHints {
   /** `navigator.deviceMemory` when available (GiB). */
   deviceMemory?: number
   /** `navigator.connection.saveData` when available. */
@@ -77,8 +90,7 @@ export interface MobileQualityHints {
 
 /** True when mobile heuristics should force LOW quality. */
 export function shouldForceLowQualityMobile(hints: MobileQualityHints = {}): boolean {
-  const ua = hints.userAgent ?? (typeof navigator !== 'undefined' ? navigator.userAgent : '')
-  if (!isMobileUserAgent(ua)) return false
+  if (!isMobileDevice(hints)) return false
   const deviceMemory =
     hints.deviceMemory ??
     (typeof navigator !== 'undefined'
@@ -116,7 +128,7 @@ export function resolveEngineOptions(ctx: EngineOptionsContext = DEFAULT_CONTEXT
   let powerPreference: PowerPreference
   if (powerParam === 'high-performance' || powerParam === 'low-power' || powerParam === 'default') {
     powerPreference = powerParam
-  } else if (isMobileUserAgent(ctx.userAgent)) {
+  } else if (isMobileDevice(ctx)) {
     powerPreference = 'default'
   } else {
     powerPreference = 'high-performance'
@@ -159,7 +171,7 @@ export function resolveEngineOptions(ctx: EngineOptionsContext = DEFAULT_CONTEXT
 export function resolveHardwareScalingLevel(ctx: EngineOptionsContext = DEFAULT_CONTEXT): number {
   const scale = resolveRenderScale({
     devicePixelRatio: ctx.devicePixelRatio,
-    mobile: isMobileUserAgent(ctx.userAgent),
+    mobile: isMobileDevice(ctx),
     quality: null,
     search: ctx.search,
   })

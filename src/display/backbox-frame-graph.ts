@@ -471,8 +471,8 @@ export class BackboxFrameGraph {
       task.disabled = !meshes.some((m) => m.isVisible && m.isEnabled())
     }
     if (adoptedNew) this.options.onLayerMasksChanged?.()
-    // The SceneOptimizer switches post-processing off under load; the glass passes follow it, as
-    // the camera post-processes they replace did.
+    // The glass passes follow the scene's post-processing switch, as the camera post-processes they
+    // replace did.
     const postProcessesEnabled = this.scene.postProcessesEnabled
     for (const { pass, task } of this.effectTasks) {
       task.disabled = !postProcessesEnabled || !pass.isActive()

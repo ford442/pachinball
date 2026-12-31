@@ -11,7 +11,7 @@ import {
   BallType,
   SettingsManager,
   detectAccessibility,
-  QualityTier,
+  type QualityPreset,
   getScoringBreakdownManager,
   type GameSettings,
 } from '../game-elements'
@@ -42,8 +42,7 @@ import type { TableMapManager } from './game-maps'
 import type { GameUIManager } from './game-ui'
 import { GAME_TUNING } from '../config'
 import { DEFAULT_TABLE_MAP_ID, TABLE_MAPS } from '../config/table-maps'
-import { getMaterialLibrary } from '../materials'
-import { isMobileUserAgent } from '../engine/engine-options'
+import { isMobileDevice } from '../engine/engine-options'
 import type { GameScreens } from './game-screens'
 import { profileStore } from '../profile/profile-store'
 
@@ -71,7 +70,7 @@ export interface LifecycleHost {
   readonly physics: PhysicsSystem | null
   readonly scene: Scene | null
   readonly tableCam: import('@babylonjs/core/Cameras/targetCamera').TargetCamera | null
-  readonly renderer: { applyQualityTier(tier: QualityTier): void } | null
+  readonly renderer: { setQualityPreset(preset: QualityPreset): void; syncAccessibility(): void } | null
   readonly replayRecorder?: import('../game-elements').ReplayRecorder
   readonly replayRunner?: import('../game-elements').ReplayRunner
   readonly currentMapId?: string | null
@@ -81,7 +80,6 @@ export interface LifecycleHost {
   readonly machineMenu: { readonly bestKey: string }
   /** Where a run's rules program goes (`ScoringBridge.setRules`). */
   readonly physicsController: { readonly scoringBridge: NonNullable<RunRulesTarget['scoringBridge']> } | null
-  qualityTier: QualityTier
   accessibility: import('../game-elements').AccessibilityConfig
 
   readonly screens: GameScreens
@@ -315,7 +313,7 @@ export class GameLifecycle {
   /** Best-effort fullscreen on mobile; silent no-op when unsupported (e.g. iOS Safari). */
   private requestMobileFullscreen(): void {
     if (typeof document === 'undefined' || typeof navigator === 'undefined') return
-    if (!isMobileUserAgent(navigator.userAgent)) return
+    if (!isMobileDevice()) return
     if (!document.fullscreenEnabled) return
     if (document.fullscreenElement) return
     const el = document.documentElement
@@ -366,7 +364,7 @@ export class GameLifecycle {
     masterVolume: number
     shakeEnabled: boolean
     scanlinesEnabled: boolean
-    qualityPreset: 'low' | 'medium' | 'high'
+    qualityPreset: QualityPreset
     reducedMotion: boolean
     photosensitiveMode: boolean
     hapticsEnabled: boolean
@@ -387,7 +385,7 @@ export class GameLifecycle {
     masterVolume: number
     shakeEnabled: boolean
     scanlinesEnabled: boolean
-    qualityPreset: 'low' | 'medium' | 'high'
+    qualityPreset: QualityPreset
     reducedMotion: boolean
     photosensitiveMode: boolean
     hapticsEnabled: boolean
@@ -438,21 +436,8 @@ export class GameLifecycle {
       this.host.scene.fogMode = updated.reducedMotion ? Scene.FOGMODE_NONE : Scene.FOGMODE_EXP2
     }
 
-    const targetTier =
-      updated.qualityPreset === 'low'
-        ? QualityTier.LOW
-        : updated.qualityPreset === 'high'
-          ? QualityTier.HIGH
-          : QualityTier.MEDIUM
-    if (this.host.renderer) {
-      this.host.renderer.applyQualityTier(targetTier)
-    } else {
-      this.host.qualityTier = targetTier
-      this.host.effects?.setQualityTier(targetTier)
-      if (this.host.scene) {
-        getMaterialLibrary(this.host.scene).qualityTier = targetTier
-      }
-    }
+    this.host.renderer?.syncAccessibility()
+    this.host.renderer?.setQualityPreset(updated.qualityPreset)
   }
 
   resetBall(): void {

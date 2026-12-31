@@ -121,7 +121,6 @@ interface PerfGameHooks {
   staticSceneGate?: { refreezeCount: number; getStats?: () => { state: string } } | null
   stateManager?: { isPlaying?: () => boolean }
   renderer?: { applyQualityTier: (tier: string) => void }
-  performanceMonitor?: { setOnSustainedJank?: (callback: null) => void } | null
   debugHelper?: { initializeDebugInstrumentation: () => void } | null
   sceneInstrumentation?: {
     captureActiveMeshesEvaluationTime: boolean
@@ -245,20 +244,14 @@ interface AllocSite {
 /**
  * Boot the game (WebGL2, debug tooling on so SceneInstrumentation can be created) and settle it.
  *
- * `noopt=1` is essential under SwiftShader: the game runs a Babylon `SceneOptimizer` (target 55 fps)
- * that, below target, switches shadows, post-processes, particles and render targets off and halves
- * the resolution. Software GL runs at 1-3 fps, so within seconds every run would be measuring a
- * scene with no shadow pass and no mirror, and the shadow/mirror/prepass work could not show up.
- * The sustained-jank handler (which drops the quality tier) is silenced for the same reason; the
- * tier under test is applied explicitly below.
+ * `noopt=1` keeps the graphics governor's rungs off, or a software rasteriser would soon be measured
+ * at LOW. Automation turns it off too; a hand-run browser does not. The tier under test is applied
+ * explicitly below.
  */
 export async function bootForPerf(page: Page, tier: PerfTier): Promise<void> {
   await page.goto('/?renderer=webgl2&debug=1&noopt=1')
   await expect(page.locator('#start-btn')).toBeVisible({ timeout: 60_000 })
   await page.waitForFunction(() => !!(window as PerfWindow).game?.ready, undefined, { timeout: 90_000 })
-  await page.evaluate(() => {
-    ;(window as PerfWindow).game?.performanceMonitor?.setOnSustainedJank?.(null)
-  })
   await waitForSceneSettle(page)
   await page.evaluate((t) => {
     ;(window as PerfWindow).game?.renderer?.applyQualityTier(t)

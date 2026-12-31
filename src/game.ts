@@ -246,22 +246,13 @@ export class Game
     await this.runCheckpointStage('render_bootstrap', () => {
       this.renderer = new GameRenderer(this)
       this.renderer.setupCamera()
-      this.renderer.setupPostProcessing()
       this.renderer.setupLighting()
+      this.renderer.setupPostProcessing()
       this.renderer.createRoomEnvironment()
       this.renderer.setupResizeObserver()
-      this.renderer.setupResolution(this.frameScheduler)
-      this.renderer.setupSceneOptimizer()
-
-      // One-shot auto quality drop when avg frame time stays >22ms for 2s (#300)
-      this.performanceMonitor.setOnSustainedJank(() => {
-        const before = this.qualityTier
-        const after = this.renderer.dropQualityTierOnce()
-        if (after !== before) {
-          this.uiManager?.showMessage('Graphics reduced for performance', 3000)
-          console.warn(`[Perf] Auto quality drop: ${before} → ${after}`)
-        }
-      })
+      this.renderer.setupGraphicsQuality(this.frameScheduler, () =>
+        this.uiManager?.showMessage('Graphics reduced for performance', 3000),
+      )
     })
 
     await this.runCheckpointStage('core_helpers', () => {
@@ -501,13 +492,7 @@ export class Game
       const framePanel = this.debugHelper?.buildFramePanel()
       if (framePanel) this.debugHUD.updatePanel('Frame', framePanel)
     }
-
-    const perfMetrics = this.performanceMonitor.getMetrics()
-    if (perfMetrics.suggestedFallback && this.effects?.getRuntimePerformanceTier() === 'high') {
-      this.effects.forcePerformanceTierReview()
-    }
   }
-
 
   public async runCheckpointStage(
     stage: DebugStageKey,

@@ -55,6 +55,7 @@ export function showPauseMenu(
     <label style="display:flex;flex-direction:column;gap:4px;margin:8px 0;">
       <span>Quality</span>
       <select data-setting="qualityPreset">
+        <option value="auto" ${quality === 'auto' ? 'selected' : ''}>Auto</option>
         <option value="low" ${quality === 'low' ? 'selected' : ''}>Low</option>
         <option value="medium" ${quality === 'medium' ? 'selected' : ''}>Medium</option>
         <option value="high" ${quality === 'high' ? 'selected' : ''}>High</option>

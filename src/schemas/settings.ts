@@ -13,7 +13,7 @@ import { lenient } from './record-kit'
 
 const finite = () => v.pipe(v.number(), v.finite())
 
-const QUALITY_PRESETS = ['low', 'medium', 'high'] as const
+const QUALITY_PRESETS = ['auto', 'low', 'medium', 'high'] as const
 const AUDIO_SOURCES = ['synth', 'samples'] as const
 
 export const StoredSettingsSchema = v.object({
@@ -21,6 +21,8 @@ export const StoredSettingsSchema = v.object({
   shakeIntensity: lenient(finite()),
   photosensitiveMode: lenient(v.boolean()),
   qualityPreset: lenient(v.picklist(QUALITY_PRESETS)),
+  /** 2 since "Auto" exists; without it a stored `medium` was only ever the default (#671). */
+  qualityPresetVersion: lenient(finite()),
   enableFog: lenient(v.boolean()),
   enableShadows: lenient(v.boolean()),
   scanlineWeight: lenient(finite()),

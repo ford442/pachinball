@@ -34,7 +34,6 @@ test('a ball knocks a target down and the frozen scene draws it down', async ({ 
   await page.goto(`${WEEKS_ON_FIRE_URL}&noopt=1`)
   await bootAndPlayWeeksOnFire(page)
   await page.evaluate(() => {
-    window.game!.performanceMonitor?.setOnSustainedJank(null)
     // Finish the presentation-only fog ease, which keeps thawing the scene.
     window.game!.effects?.updateAtmosphere(0.5)
   })

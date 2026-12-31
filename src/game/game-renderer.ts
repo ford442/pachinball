@@ -18,10 +18,6 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder'
 import { Scene } from '@babylonjs/core/scene'
 import type { SceneInstrumentation } from '@babylonjs/core/Instrumentation/sceneInstrumentation'
 import type { EngineInstrumentation } from '@babylonjs/core/Instrumentation/engineInstrumentation'
-import {
-  SceneOptimizer,
-} from '@babylonjs/core/Misc/sceneOptimizer'
-import { createSafeSceneOptimizerOptions } from './safe-scene-optimizer-options'
 import { PostProcessManager, type SceneGraphReport } from './game-post-process'
 import type { BloomPipelineController } from '../effects/bloom-pipeline-types'
 import type { Engine } from '@babylonjs/core/Engines/engine'
@@ -31,7 +27,9 @@ import {
   color,
   QualityTier,
   PALETTE,
+  SettingsManager,
   type AccessibilityConfig,
+  type QualityPreset,
 } from '../game-elements'
 import { getMaterialLibrary, detectQualityTier } from '../materials'
 import { LightRig, uniformBuffersPerStage } from './light-rig'
@@ -41,7 +39,8 @@ import type { FreezableMaterial } from './frozen-material-set'
 import type { EventBus } from '../core/event-bus'
 import type { FrameScheduler } from '../core/frame-scheduler'
 import { formatGpuCapabilities, resolveGpuCapabilities } from '../engine/gpu-capabilities'
-import type { RenderResolution, RenderResolutionInfo } from './render-resolution'
+import type { GraphicsLevel } from '../engine/graphics-governor'
+import type { GraphicsQuality, GraphicsQualityInfo, QualityCeiling } from './graphics-quality'
 
 export interface RendererHost {
   readonly engine: Engine | WebGPUEngine
@@ -70,6 +69,7 @@ export interface RendererHost {
   effects?: {
     setPipeline(pipeline: BloomPipelineController | null): void
     setQualityTier(tier: QualityTier): void
+    setReducedEffects(reduced: boolean): void
   } | null
 }
 
@@ -77,9 +77,13 @@ export class GameRenderer {
   private readonly host: RendererHost
   private readonly postProcess: PostProcessManager
   private _resizeObserver: ResizeObserver | null = null
-  private resolution: RenderResolution | null = null
-  private resolutionRequested = false
-  private _sceneOptimizer: SceneOptimizer | null = null
+  private quality: GraphicsQuality | null = null
+  private qualityRequested = false
+  private detectedTier: QualityTier = QualityTier.MEDIUM
+  private preset: QualityPreset | QualityTier = 'auto'
+  /** The most that may be drawn. The governor steps below it and back, never above. */
+  private ceiling: { tier: QualityTier; heavyPasses: boolean } = { tier: QualityTier.MEDIUM, heavyPasses: false }
+  private reducedShadows = false
   private _lastResizeWidth = 0
   private _lastResizeHeight = 0
   /**
@@ -109,30 +113,66 @@ export class GameRenderer {
     scene.activeCameras = [camera]
   }
 
-  /** Setup the scene post-process graph: bloom, image processing, sharpen, FXAA and the HIGH-only passes. */
+  /**
+   * Setup the scene post-process graph: bloom, image processing, sharpen, FXAA and the HIGH-only passes.
+   * Call after `setupLighting()`, which decides the tier the graph is planned for.
+   */
   setupPostProcessing(): void {
-    this.postProcess.setup()
+    this.postProcess.setup(this.ceiling.heavyPasses)
   }
 
   /**
-   * Apply a quality tier at runtime (settings change or auto-drop).
-   * Updates bloom knobs and toggles HIGH-only heavy post-process.
+   * The player's Graphics setting. A tier is a ceiling; "Auto" is the detected tier, without the
+   * SSAO / SSR / motion blur that only an explicit High asks for.
    */
+  setQualityPreset(preset: QualityPreset): void {
+    // The pause menu sends every setting on any change; the same pick must not undo the governor's steps.
+    if (preset === this.preset) return
+    this.preset = preset
+    this.setCeiling(this.ceilingFor(preset), preset === 'auto' ? 'player chose Auto' : `player chose ${preset}`)
+  }
+
+  /** Make `tier` the ceiling and draw it in full. */
   applyQualityTier(tier: QualityTier): void {
+    this.preset = tier
+    this.setCeiling(this.ceilingFor(tier), `tier set to ${tier}`)
+  }
+
+  private ceilingFor(preset: QualityPreset | QualityTier): { tier: QualityTier; heavyPasses: boolean } {
+    const tier = preset === 'auto' ? this.detectedTier : (preset as QualityTier)
+    return { tier, heavyPasses: preset === 'high' }
+  }
+
+  private setCeiling(ceiling: { tier: QualityTier; heavyPasses: boolean }, reason: string): void {
+    this.ceiling = ceiling
+    this.draw({ ...ceiling, reducedShadows: false, reducedEffects: false })
+    this.quality?.onCeilingChanged(reason)
+  }
+
+  /** Draw a level: the one place the tier, the passes, the shadows and the effects change. */
+  private draw(level: Omit<GraphicsLevel, 'scale'>): void {
+    const tier = level.tier as QualityTier
+    const shadowsMove = level.reducedShadows !== this.reducedShadows
     // Before the mutation: a tier change rewrites shader defines and material properties that
-    // a frozen scene would not pick up. Re-applying the current tier changes nothing.
-    if (tier !== this.host.qualityTier) {
+    // a frozen scene would not pick up. Re-applying what is drawn already changes nothing.
+    if (tier !== this.host.qualityTier || shadowsMove) {
       this.host.staticSceneGate?.invalidate('quality-tier', { materials: true, shadows: true })
     }
-    this.postProcess.applyQualityTier(tier)
-    this.host.shadowRig?.applyTier(tier)
+    this.reducedShadows = level.reducedShadows
+    this.postProcess.applyQualityTier(tier, level.heavyPasses)
+    this.host.shadowRig?.applyTier(tier, level.reducedShadows)
     this.host.lightRig?.applyTier(tier)
-    this.resolution?.onQualityTierChanged()
+    this.host.effects?.setReducedEffects(level.reducedEffects)
   }
 
   /** Accessibility settings changed: the post-process graph re-plans (reduced motion drops bloom, sharpen, vignette). */
   syncAccessibility(): void {
+    const heavyBefore = this.postProcess.canRunHeavyPasses()
     this.postProcess.syncAccessibility()
+    // Reduced motion takes the HIGH-only passes away, and with them the governor's rung.
+    if (this.ceiling.heavyPasses && this.postProcess.canRunHeavyPasses() !== heavyBefore) {
+      this.setCeiling(this.ceiling, 'accessibility changed')
+    }
   }
 
   /** The scene post-process graph's plan and, once built, its node list (debug HUD, e2e). */
@@ -140,28 +180,21 @@ export class GameRenderer {
     return this.postProcess.getGraphInfo()
   }
 
-  /** Drop one quality step (HIGH→MEDIUM→LOW). Returns the new tier. */
-  dropQualityTierOnce(): QualityTier {
-    if (this.host.qualityTier !== QualityTier.LOW) {
-      this.host.staticSceneGate?.invalidate('quality-tier', { materials: true, shadows: true })
-    }
-    // The post-process manager applies its own half of the tier; the shadow filter follows it
-    // here, so an automatic drop changes the technique exactly like a settings change does.
-    const next = this.postProcess.dropQualityTierOnce()
-    this.host.shadowRig?.applyTier(next)
-    this.host.lightRig?.applyTier(next)
-    this.resolution?.onQualityTierChanged()
-    return next
-  }
-
   /** What static-scene-install.ts needs from the renderer: the freeze allowlist and the light budget. */
   getStaticSceneInputs(): {
     frozenMaterials: ReadonlyArray<readonly [FreezableMaterial, string]>
     applyLightBudget: ((materials: FreezableMaterial[]) => void) | undefined
     staticShadows: StaticSceneTarget | null
+    /** The governor ignores the hitches of a rebuild. Its chunk may land after the gate's. */
+    rebuildWatcher: StaticSceneTarget
   } {
     return {
       staticShadows: this.host.shadowRig,
+      rebuildWatcher: {
+        name: 'graphics-quality',
+        thaw: (invalidation) => this.quality?.thaw(invalidation),
+        refreeze: (pending) => this.quality?.refreeze(pending),
+      },
       frozenMaterials: this.frozenMaterialCandidates,
       applyLightBudget: this.host.lightRig?.applyBudget,
     }
@@ -192,7 +225,10 @@ export class GameRenderer {
     const { scene, engine } = this.host
     if (!scene) return
     const matLib = getMaterialLibrary(scene)
-    this.host.qualityTier = detectQualityTier(engine)
+    this.detectedTier = detectQualityTier(engine)
+    this.preset = SettingsManager.load().qualityPreset
+    this.ceiling = this.ceilingFor(this.preset)
+    this.host.qualityTier = this.ceiling.tier
     matLib.qualityTier = this.host.qualityTier
     matLib.loadEnvironmentTexture()
   }
@@ -421,70 +457,53 @@ export class GameRenderer {
   }
 
   /**
-   * Resolution policy (#488 §3): DPR-aware render scale capped per platform and tier, re-applied on
-   * DPR and tier changes, and dynamic resolution as a frame-scheduler system. Call after
-   * `setupLighting()` (which detects the tier). The controller is its own chunk; the boot-time
-   * scale (`applyHardwareScaling`) holds until it lands.
+   * The graphics governor (#671): the DPR-aware render scale capped per platform and tier, and the one
+   * ladder that steps quality down on a slow device and back up. Call after `setupLighting()` (which
+   * decides the ceiling). It is its own chunk; the boot-time scale (`applyHardwareScaling`) holds until
+   * it lands. `onTierLowered` runs the first time the tier itself goes down.
    */
-  setupResolution(scheduler: Pick<FrameScheduler, 'register'>): void {
-    if (this.resolutionRequested) return
-    this.resolutionRequested = true
+  setupGraphicsQuality(scheduler: Pick<FrameScheduler, 'register' | 'getTimings'>, onTierLowered?: () => void): void {
+    if (this.qualityRequested) return
+    this.qualityRequested = true
     console.log(formatGpuCapabilities(resolveGpuCapabilities(this.host.engine)))
-    import('./render-resolution')
-      .then(({ RenderResolution }) => {
+    let told = false
+    import('./graphics-quality')
+      .then(({ GraphicsQuality }) => {
         if (this.host.signal.aborted) return
-        const resolution = new RenderResolution(this.host)
-        this.resolution = resolution
-        resolution.start()
-        scheduler.register(resolution.frameSystem, { signal: this.host.signal })
+        const quality = new GraphicsQuality({
+          engine: this.host.engine,
+          signal: this.host.signal,
+          scheduler,
+          getCeiling: (): QualityCeiling => ({
+            tier: this.ceiling.tier,
+            heavyPasses: this.ceiling.heavyPasses && this.postProcess.canRunHeavyPasses(),
+          }),
+          draw: (level) => {
+            this.draw(level)
+            if (told || (level.tier as QualityTier) === this.ceiling.tier) return
+            told = true
+            onTierLowered?.()
+          },
+          isCompiling: () => this.postProcess.isBuilding(),
+        })
+        this.quality = quality
+        quality.start()
+        scheduler.register(quality.frameSystem, { signal: this.host.signal })
       })
-      .catch((err: unknown) => console.warn('[GameRenderer] Resolution policy unavailable; keeping the boot scale', err))
+      .catch((err: unknown) => console.warn('[GameRenderer] Graphics governor unavailable; keeping the boot scale', err))
   }
 
-  /** Render scale, its range and the dynamic-resolution state (debug HUD, e2e). */
-  getResolutionInfo(): RenderResolutionInfo | null {
-    return this.resolution?.getInfo() ?? null
-  }
-
-  /**
-   * Start adaptive quality optimizer targeting 55 fps.
-   *
-   * Intentionally omits Babylon's MergeMeshesOptimization. That pass merges
-   * same-material meshes (flipper blades/pivots, bumpers, balls, etc.) into
-   * static `_merged` meshes and detaches them from their physics-driven
-   * parents — which makes flippers appear frozen while joints still move.
-   */
-  setupSceneOptimizer(): void {
-    const { scene } = this.host
-    if (!scene) return
-
-    // Debug: disable scene optimizer via URL flag
-    if (new URLSearchParams(window.location.search).has('noopt')) {
-      console.log('[GameRenderer] SceneOptimizer disabled via ?noopt=1')
-      return
-    }
-
-    const options = createSafeSceneOptimizerOptions(55)
-    this._sceneOptimizer = new SceneOptimizer(scene, options)
-    this._sceneOptimizer.onSuccessObservable.add(() => {
-      console.log('[SceneOptimizer] Target FPS reached – optimizations applied')
-    })
-    this._sceneOptimizer.onFailureObservable.add(() => {
-      console.warn('[SceneOptimizer] Could not reach target FPS after all optimizations')
-    })
-    this._sceneOptimizer.start()
-    console.log('[SceneOptimizer] Adaptive quality optimizer started (target: 55 fps, no mesh merge)')
+  /** What the governor is drawing and why: tier, scale, step, reason (debug HUD, e2e). */
+  getGraphicsInfo(): GraphicsQualityInfo | null {
+    return this.quality?.getInfo() ?? null
   }
 
   dispose(): void {
     this.frozenMaterialCandidates.length = 0
 
     this.postProcess.dispose()
-    this.resolution?.dispose()
-    this.resolution = null
-
-    this._sceneOptimizer?.dispose()
-    this._sceneOptimizer = null
+    this.quality?.dispose()
+    this.quality = null
 
     if (this._resizeObserver) {
       this._resizeObserver.disconnect()

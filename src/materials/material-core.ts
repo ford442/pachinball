@@ -28,7 +28,7 @@ import {
   ROUGHNESS,
 } from '../game-elements/visual-language'
 import {
-  isMobileUserAgent,
+  isMobileDevice,
   shouldForceLowQualityMobile,
   type MobileQualityHints,
 } from '../engine/engine-options'
@@ -84,8 +84,7 @@ export function applyMobileQualityCap(
   tier: QualityTier,
   hints: MobileQualityHints = {},
 ): QualityTier {
-  const ua = hints.userAgent ?? (typeof navigator !== 'undefined' ? navigator.userAgent : '')
-  if (!isMobileUserAgent(ua)) return tier
+  if (!isMobileDevice(hints)) return tier
   if (shouldForceLowQualityMobile(hints)) return QualityTier.LOW
   if (tier === QualityTier.HIGH) return QualityTier.MEDIUM
   return tier

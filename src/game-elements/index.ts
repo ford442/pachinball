@@ -7,7 +7,7 @@
 export * from './types'
 export * from './visual-language'
 export { PhysicsSystem, PHYSICS_DEGRADE_MARKER, exposeCurrentPhysicsEngine, exposePhysicsDegradeReason } from './physics'
-export { SettingsManager, type GameSettings } from './settings'
+export { SettingsManager, type GameSettings, type QualityPreset } from './settings'
 export { InputHandler } from './input'
 export { BallManager } from './ball-manager'
 export { ComboSystem, type ComboHitType, type ComboSystemConfig, type ComboNamedChain } from './combo-system'

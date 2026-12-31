@@ -105,7 +105,7 @@ backstop; the explicit intersection is there so the code says what it does.
 `resolveGpuCapabilities(engine)`: `{ backend, compressedTextures: { bc, astc, etc2 }, gpuTimer, hdrFormat, f16,
 float32Filterable, maxMsaaSamples }`, built from the engine caps Babylon derives from the enabled features
 (`caps.s3tc` / `astc` / `etc2` → KTX2 transcodes to a compressed format instead of RGBA; `caps.timerQuery` →
-dynamic resolution reads GPU time). The boot log prints it once: `[Bootstrap] GPU caps: …`.
+the graphics governor reads GPU time). The boot log prints it once: `[Bootstrap] GPU caps: …`.
 
 (`enableAllFeatures: false` is belt-and-braces — Babylon ignores it once `requiredFeatures` is set
 explicitly.)
@@ -216,7 +216,8 @@ Active backend is tagged on `<canvas data-renderer="webgpu|webgl2">` and `window
 | Flag | Effect |
 |------|--------|
 | `?nopp=1` | Skip all scene post-processing: no scene graph, the camera renders to the canvas (the backbox composite still runs) |
-| `?noopt=1` | Disable `SceneOptimizer` |
+| `?noopt=1` | Graphics governor: no steps but resolution (add `?dynres=0` to stop that too) |
+| `?governor=1` | Run the governor's steps under automation, where they are off by default |
 | `?preserveBuffer=1` | Enable `preserveDrawingBuffer` for framebuffer readback |
 | `?gpu=compat` | WebGPU `featureLevel: 'compatibility'` only (skips the `core` attempt; implies `setMaximumLimits: false`) — the deterministic way to reproduce the degraded profile in CI |
 | `?gpu=strict` | `failIfMajorPerformanceCaveat: true` (not for SwiftShader CI) |
@@ -247,21 +248,11 @@ renderHeight ≈ clientHeight × renderScale
 | DPR-1 desktop | 1× | 1× |
 
 - **Boot** (`applyHardwareScaling`, `main.ts`): the platform cap only — the tier is not known yet.
-- **`RenderResolution`** ([`render-resolution.ts`](../src/game/render-resolution.ts), a lazy chunk loaded by
-  `GameRenderer.setupResolution()` after tier detection) re-applies the policy with the tier cap, on every tier
-  change (settings or auto-drop), and on every DPR change. The DPR watch is a `(resolution: Xdppx)` media query
-  **re-armed after each change** (a query only matches the DPR it names; the old handler compared against
-  `clientWidth × DPR`, which never matches with `adaptToDeviceRatio: false`, and was never re-armed).
-- **Dynamic resolution** ([`dynamic-resolution.ts`](../src/engine/dynamic-resolution.ts)): one sample per frame
-  (frame-scheduler `idle` phase). With `timestamp-query` (`GpuCapabilities.gpuTimer`, WebGPU) the sample is GPU
-  frame time from `EngineInstrumentation.gpuFrameTimeCounter` against a 14 ms budget; without it, the frame
-  interval against 1000/55 ms. 30 consecutive frames over budget step the scale down by 0.125; 120 under
-  (< 0.8 × budget, or < 0.95 × for the interval) step it up; frames in between reset both counts. A step up
-  that is undone by the next step down doubles the frames the next step up needs (to 960). Range:
-  `[max(0.5, max/2), max]`. `?dynres=0` or a pinned `?renderScale=` turns it off. Under automation
-  (`navigator.webdriver`, i.e. Playwright) it is off unless `?dynres=1`: SwiftShader never meets the budget.
-- **The scene optimizer no longer touches the hardware scaling level** (no `HardwareScalingOptimization` in
-  `safe-scene-optimizer-options.ts`): it could only raise it, and fought the policy's re-application.
+- **`GraphicsQuality`** ([`graphics-quality.ts`](../src/game/graphics-quality.ts), a lazy chunk loaded by
+  `GameRenderer.setupGraphicsQuality()` after tier detection) re-applies the policy with the tier cap, on every
+  tier change and on every DPR change. The DPR watch is a `(resolution: Xdppx)` media query **re-armed after each
+  change** (a query only matches the DPR it names). It is the only thing that writes the hardware scaling level
+  after boot.
 - The scene Frame Graph rebuilds at the new size (`RESIZE_SETTLE_FRAMES`), double-buffered, so a step never
   shows an unprocessed frame. The bloom kernel scales with the level.
 
@@ -272,11 +263,42 @@ Inspect at runtime:
 ```js
 const e = window.game.engine
 console.log(e.getRenderWidth(), e.getRenderHeight(), e.getHardwareScalingLevel())
-window.game.renderer.getResolutionInfo() // { scale, maxScale, minScale, dynamic, source, devicePixelRatio, changes }
+window.game.renderer.getGraphicsInfo() // { level, step, reason, ceiling, minScale, maxScale, displayMs, source, … }
 ```
 
-The debug HUD's **Frame** panel shows the same, with the frame scheduler's per-phase CPU time. Or call
+The debug HUD's **Frame** panel shows the tier, scale, active step, its reason and the display rate, with the frame scheduler's per-phase CPU time. Or call
 `window.runVisibilityDiagnostic()` after the game loads.
+
+### The graphics governor (#671)
+
+One controller trades picture for frame rate: `GraphicsGovernor`
+([`graphics-governor.ts`](../src/engine/graphics-governor.ts), pure, `tests/graphics-governor.test.ts`), fed one
+sample per frame by `GraphicsQuality` in the `idle` phase. **Do not add a second fps watcher**: add a rung.
+
+```
+resolution (to half the ceiling) → heavy passes → shadow quality → MEDIUM → LOW → fewer effects → resolution to 0.5
+```
+
+- Steps up undo the same ladder in reverse. Image processing and anti-aliasing are not on it, so a slow device
+  never gets a picture with the wrong brightness.
+- **The ceiling** is the pause menu's Graphics quality: *Auto* (default) is the detected tier; Low / Medium / High
+  are never exceeded, though a slow device still steps below them. SSAO / SSR / motion blur run only when High is
+  picked by hand; Auto on a desktop is HIGH without them.
+- **Judging.** Windows of about 500 ms (at least 8 frames). Two late windows step down. Four good ones give a
+  resolution step back, sixteen a rung, and at least 12 s pass before a rung comes back. A step up that has to be
+  undone doubles the wait, up to 16×. Rungs taken down are at least 3 s apart.
+- **A capped display is not a slow GPU.** With `timestamp-query` the GPU time decides. Without it, a steady interval
+  at a real refresh rate (30 / 40 / 48 / 50 Hz) with a short CPU frame is taken as the display's own rate. If the
+  display has already shown a faster rate the reading is ambiguous: the ladder is tried, and if the interval has not
+  moved by the resolution floor everything is given back. **Known limit:** without a GPU timer, a GPU locked to
+  exactly 30 fps from the first judged window on looks the same as a 30 Hz display, and is left alone.
+- **Not judged:** the first 5 s, 3 s after a track or cabinet rebuild, 2 s after the tab comes back, and while the
+  scene graph compiles.
+- Every step that changes the scene goes through `StaticSceneGate.invalidate('quality-tier', …)`.
+- **Switches:** `?noopt=1` turns the rungs off, `?dynres=0` or a pinned `?renderScale=` the resolution steps. Under
+  automation (`navigator.webdriver`) both are off unless `?governor=1` / `?dynres=1`, because SwiftShader never makes
+  the frame rate.
+- By hand: `game.renderer.quality.step('down' | 'up')` in the console.
 
 ---
 
@@ -312,7 +334,7 @@ the plan, every node left out and why, and the built node list.
 `setMaximumLimits: true` is the first defense for WebGPU MRT. The geometry pass of the HIGH-only nodes writes four
 colour attachments; contexts with fewer draw buffers build none of them.
 
-**Mobile quality probe (#300):** `detectQualityTier()` in `material-core.ts` applies `applyMobileQualityCap()` using `isMobileUserAgent` from `engine-options.ts` — mobile caps at MEDIUM (LOW on low memory / Save-Data). SSAO/DoF are HIGH-only. Sustained frame time >22ms for 2s triggers a one-shot auto tier drop via `PerformanceMonitor`.
+**Mobile quality probe (#300):** `detectQualityTier()` in `material-core.ts` applies `applyMobileQualityCap()` using `isMobileDevice` from `engine-options.ts` (phones, Android tablets, and iPads, whose Mac user agent only `maxTouchPoints > 1` gives away) — mobile caps at MEDIUM (LOW on low memory / Save-Data). SSAO/DoF are HIGH-only. A device that is still too slow is handled by the graphics governor (above).
 
 ---
 
@@ -345,7 +367,7 @@ Each frame runs its phases in order, every system in registration order within i
 | `visuals` | `physicsController.updateVisuals()` (`visual-phase.ts`; camera, effects, trails, backbox), cabinet lighting, spinners |
 | `render` | `scene.render()` |
 | `hud` | countdown, perf monitor, debug HUD |
-| `idle` | dynamic resolution's frame-time sample |
+| `idle` | the graphics governor's frame-time sample |
 
 Cabinet lighting and spinners used to update **after** `scene.render()` (one frame late); the physics step ran
 inside `scene.render()` from `onBeforeRenderObservable`. Now everything a frame shows is computed before it is
@@ -446,7 +468,7 @@ Use `?renderer=webgl2` for automation-friendly WebGL2 canvas capture.
 - **#361** Worker + SharedArrayBuffer still needs COOP/COEP. Glue ENVIRONMENT is already `web,worker,node`.
 - **Ship degrade telemetry to a sink.** `window.bootstrapGpuDegrades` is the buffer; nothing drains it yet. Wire it to real analytics once one exists — the ring buffer is deliberately the only consumer today. Once it has run on the live demo for a week, revisit **with data**: if the compatibility-fallback and tier-downgrade rates are negligible, close this line of work; if one adapter family (Safari/Metal is the likeliest) degrades heavily, *that* is the justification for a targeted, adapter-conditional workaround — scoped to that adapter, never the default path.
 - **Babylon 9.** Done in #461: `@babylonjs/core` and `@babylonjs/loaders` are both `^9.30.0`, bumped together (see [`FRAME_GRAPH.md`](FRAME_GRAPH.md)). The engine options above are unchanged by the bump.
-- **GPU-time HUD.** `timestamp-query` is now requested where the adapter has it; a GPU-time HUD reads `resolveGpuCapabilities(engine).gpuTimer` and `EngineInstrumentation.gpuFrameTimeCounter` (dynamic resolution already does). Never assume it: Safari/Metal often lacks it.
+- **GPU-time HUD.** `timestamp-query` is now requested where the adapter has it; a GPU-time HUD reads `resolveGpuCapabilities(engine).gpuTimer` and `EngineInstrumentation.gpuFrameTimeCounter` (the graphics governor already does). Never assume it: Safari/Metal often lacks it.
 
 ---
 

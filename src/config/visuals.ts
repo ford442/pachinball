@@ -58,13 +58,10 @@ export const EffectsConfig = {
     maxOpacity: 0.6
   },
 
-  // Performance limits and auto-optimization
+  // Performance limits
   performance: {
     maxParticlesPerEffect: 30,
     maxConcurrentEffects: 15,
     enableLOD: true,
-    lowFpsThreshold: 55,
-    autoDisableOnLowFps: true,
-    fpsCheckInterval: 2.0  // seconds
   }
 } as const

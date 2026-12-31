@@ -94,3 +94,19 @@ describe('resolveHardwareScalingLevel', () => {
     expect(1 / resolveHardwareScalingLevel(mobileCtx('?renderScale=0.75'))).toBeCloseTo(0.75)
   })
 })
+
+describe('an iPad behind its Mac user agent', () => {
+  const mac = (maxTouchPoints: number): EngineOptionsContext => ({
+    search: '',
+    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15',
+    maxTouchPoints,
+    devicePixelRatio: 2,
+  })
+
+  it('gets the mobile power preference and render-scale cap; a Mac keeps the desktop ones', () => {
+    expect(resolveEngineOptions(mac(5)).powerPreference).toBe('default')
+    expect(1 / resolveHardwareScalingLevel(mac(5))).toBeCloseTo(1.5)
+    expect(resolveEngineOptions(mac(0)).powerPreference).toBe('high-performance')
+    expect(1 / resolveHardwareScalingLevel(mac(0))).toBeCloseTo(2)
+  })
+})

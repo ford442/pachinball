@@ -26,11 +26,12 @@ export async function registerStaticScene(game: Game, { scene }: InitContext, st
       scene,
       eventBus: game.eventBus,
       search: window.location.search,
-      userAgent: navigator.userAgent,
+      device: navigator,
       skyboxSize: GameConfig.visuals.skyboxSize,
       frozenMaterials: renderer?.frozenMaterials ?? [],
       applyLightBudget: renderer?.applyLightBudget,
       staticShadows: renderer?.staticShadows,
+      rebuildWatcher: renderer?.rebuildWatcher,
     })
     game.staticScene = install
     game.staticSceneGate = install.gate

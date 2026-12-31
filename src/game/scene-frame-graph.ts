@@ -247,6 +247,11 @@ export class SceneFrameGraph implements ScenePostOwner {
     })
   }
 
+  /** A new generation is compiling. */
+  get isBuilding(): boolean {
+    return this.building > 0
+  }
+
   getInfo(): SceneGraphInfo {
     const gen = this.current
     return {
@@ -291,9 +296,13 @@ export class SceneFrameGraph implements ScenePostOwner {
     if (this.disposed) return
     this.watchCanvasSize()
     const gen = this.current
-    // Post-process the camera this graph was made for, and only while the scene optimizer has not
-    // switched post-processing off; anything else renders straight to the canvas.
-    const active = gen !== null && this.cameraRenders() && this.scene.postProcessesEnabled
+    // Post-process the camera this graph was made for, and only while post-processing is on; anything
+    // else renders straight to the canvas.
+    const wanted = this.cameraRenders() && this.scene.postProcessesEnabled
+    const active = gen !== null && wanted
+    // A frame that skips the graph skips its image-processing node too, so the materials have to grade
+    // themselves. With no generation yet the manager has already set what the first one will need.
+    if (gen !== null || !wanted) this.syncMaterialsByPostProcess(active && gen.imageProcessing !== null)
     this.running = active
     this.bindCamera(active ? this.target : null)
   }
@@ -325,6 +334,11 @@ export class SceneFrameGraph implements ScenePostOwner {
     return scene.activeCameras && scene.activeCameras.length > 0
       ? scene.activeCameras.includes(camera)
       : scene.activeCamera === camera
+  }
+
+  /** `gen` would grade the next frame: it has the node, and the graph runs at all. */
+  private gradesThrough(gen: Generation): boolean {
+    return gen.imageProcessing !== null && this.cameraRenders() && this.scene.postProcessesEnabled
   }
 
   private bindCamera(target: RenderTargetTexture | null): void {
@@ -482,7 +496,7 @@ export class SceneFrameGraph implements ScenePostOwner {
     }
     const previous = this.current
     // Before the swap: the materials' state must match the nodes the next frame runs.
-    this.syncMaterialsByPostProcess(gen.imageProcessing !== null)
+    this.syncMaterialsByPostProcess(this.gradesThrough(gen))
     if (gen.staging) {
       try {
         this.adoptTarget(gen)
@@ -499,7 +513,7 @@ export class SceneFrameGraph implements ScenePostOwner {
     this.generations++
     if (previous) this.disposeGeneration(previous)
     // Disposing the old image-processing task cleared `applyByPostProcess`; the new one needs it.
-    this.syncMaterialsByPostProcess(gen.imageProcessing !== null)
+    this.syncMaterialsByPostProcess(this.gradesThrough(gen))
   }
 
   /**
@@ -682,8 +696,9 @@ export class SceneFrameGraph implements ScenePostOwner {
 
   /**
    * Whether materials leave image processing to the post-process. True exactly while an
-   * image-processing node exists; `ThinImageProcessingPostProcess` sets it on construction and
-   * clears it on dispose, so it is re-asserted whenever generations swap.
+   * image-processing node runs: left on while the graph is skipped, the canvas gets ungraded colour at
+   * about half the brightness (#671). `ThinImageProcessingPostProcess` sets it on construction and
+   * clears it on dispose, so it is re-asserted every frame and whenever generations swap.
    */
   private syncMaterialsByPostProcess(byPostProcess: boolean): void {
     const config = this.scene.imageProcessingConfiguration
@@ -696,6 +711,9 @@ export class SceneFrameGraph implements ScenePostOwner {
       config.contrast = 1
       config.toneMappingEnabled = false
       config.vignetteEnabled = false
+    } else if (this.current) {
+      // The node shares this configuration, so the reset above wiped its knobs: push them all again.
+      this.current.applied.imageProcessingVersion = -1
     }
     config.applyByPostProcess = byPostProcess
   }

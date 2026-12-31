@@ -14,7 +14,7 @@
 import type { Scene } from '@babylonjs/core/scene'
 import type { EventBus } from '../core/event-bus'
 import { StaticSceneGate, type StaticSceneTarget } from '../core/static-scene-gate'
-import { isMobileUserAgent } from '../engine/engine-options'
+import { isMobileDevice, type DeviceHints } from '../engine/engine-options'
 import {
   FrozenActiveMeshes,
   RenderStateWatcher,
@@ -28,7 +28,8 @@ export interface StaticSceneInstallInputs {
   eventBus: Pick<EventBus, 'on'>
   /** `window.location.search`; `?freezeMeshes=0` turns the active-mesh freeze off. */
   search: string
-  userAgent: string
+  /** `navigator`, in the game. */
+  device: DeviceHints
   skyboxSize: number
   /** The materials the renderer allowlisted for freezing, each with the reason it is safe. */
   frozenMaterials: ReadonlyArray<readonly [FreezableMaterial, string]>
@@ -36,6 +37,8 @@ export interface StaticSceneInstallInputs {
   applyLightBudget?: (materials: FreezableMaterial[]) => void
   /** The static shadow map: renders every frame until the first refreeze, then once per refreeze. */
   staticShadows?: StaticSceneTarget | null
+  /** Told about every invalidation; freezes nothing itself (the graphics governor). */
+  rebuildWatcher?: StaticSceneTarget
 }
 
 export interface StaticSceneInstall {
@@ -54,6 +57,7 @@ export function installStaticScene(inputs: StaticSceneInstallInputs): StaticScen
   for (const [material, why] of inputs.frozenMaterials) materials.add(material, why)
   const unregister: Array<() => void> = [gate.registerTarget(materials)]
   if (inputs.staticShadows) unregister.push(gate.registerTarget(inputs.staticShadows))
+  if (inputs.rebuildWatcher) unregister.push(gate.registerTarget(inputs.rebuildWatcher))
 
   // A frozen material never re-binds its fog uniforms or re-evaluates its fog define, and the
   // track themes lerp the scene's fog every frame (effects-atmosphere.ts), so fog is state the
@@ -89,7 +93,7 @@ export function installStaticScene(inputs: StaticSceneInstallInputs): StaticScen
         scene,
         skybox,
         inputs.skyboxSize,
-        isMobileUserAgent(inputs.userAgent),
+        isMobileDevice(inputs.device),
       )
     : null
 

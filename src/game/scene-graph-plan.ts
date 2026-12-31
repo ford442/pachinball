@@ -55,6 +55,8 @@ type SceneNodeOmitReason =
   | 'effect-intensity'
   /** The quality tier is too low for the node. */
   | 'quality-tier'
+  /** Not asked for: the tier is not an explicit High, or the graphics governor dropped them. */
+  | 'heavy-off'
   /** Software rasteriser, or too few draw buffers for the geometry pass. */
   | 'heavy-unavailable'
   /** FXAA is not needed: the scene colour target is multisampled. */
@@ -69,6 +71,8 @@ export interface SceneGraphFlags {
   effectIntensity: number
   /** `?nopp=1`. */
   noPostProcess: boolean
+  /** The HIGH-only passes are wanted (an explicit High the governor has not stepped below). */
+  heavyAllowed: boolean
   /** The caller's verdict on the HIGH-only passes' prerequisites (not a software rasteriser, enough draw buffers). */
   heavyAvailable: boolean
   /** Largest MSAA sample count the context's render targets support (`GpuCapabilities.maxMsaaSamples`). */
@@ -134,6 +138,7 @@ export function planSceneGraph(flags: SceneGraphFlags): SceneGraphPlan {
         else if (quality !== QualityTier.HIGH) skip(node, 'quality-tier')
         else if (reducedMotion) skip(node, 'reduced-motion')
         else if (!flags.heavyAvailable) skip(node, 'heavy-unavailable')
+        else if (!flags.heavyAllowed) skip(node, 'heavy-off')
         else nodes.push(node)
         break
       case 'bloom':

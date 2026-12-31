@@ -5,7 +5,6 @@ import type { LightRig } from './light-rig'
 import type { ShadowRig } from './shadow-rig'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
-import { SceneOptimizer } from '@babylonjs/core/Misc/sceneOptimizer'
 import type { SceneInstrumentation } from '@babylonjs/core/Instrumentation/sceneInstrumentation'
 import type { EngineInstrumentation } from '@babylonjs/core/Instrumentation/engineInstrumentation'
 import type { Engine } from '@babylonjs/core/Engines/engine'
@@ -168,7 +167,6 @@ export abstract class GameFields {
   // Rendering
   bloomPipeline: BloomPipelineController | null = null
   postProcessDegraded = false
-  sceneOptimizer: SceneOptimizer | null = null
   sceneInstrumentation: SceneInstrumentation | null = null
   engineInstrumentation: EngineInstrumentation | null = null
   /** Decides when the scene may be treated as static (shadow map, materials, active meshes). */
