@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { deflateRawSync } from 'node:zlib'
 import type { MachineDescriptor } from '../src/schemas/machine'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
+import type { QualityTier } from '../src/game-elements/visual-palette'
 
 // Babylon keeps thin-instance colours in this private CPU mirror of the GPU buffer.
 type LampMesh = Mesh & { _userThinInstanceBuffersStorage: { data: { instanceColor: Float32Array } } }
@@ -35,6 +36,8 @@ async function verifyInserts(page: Page, renderer: string, info: TestInfo): Prom
   await page.goto(`/?renderer=${renderer}&noopt=1${hash}`)
   await page.waitForFunction(() => window.game?.ready, undefined, { timeout: 90_000 })
   expect(await page.evaluate(() => window.currentRenderer)).toBe(renderer)
+  // HIGH compiles the adventure track's shaders for longer than the polls below on software WebGPU.
+  await page.evaluate(() => window.game!.renderer.applyQualityTier('medium' as QualityTier))
   await page.evaluate(async () => {
     const g = window.game!
     await g.startGame()

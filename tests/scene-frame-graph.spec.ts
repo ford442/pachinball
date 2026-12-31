@@ -346,7 +346,10 @@ test.describe('Scene Frame Graph', () => {
       controller: (window as ProbeWindow).game!.bloomPipeline,
     }))
     expect(state).toEqual({ camera: null, byPostProcess: false, controller: null })
-    expect(await canvasMean(page), 'the scene is drawn straight to the canvas').toBeGreaterThan(DRAWN)
+    // Nothing waits for a graph here, so the first frame can come before the materials have compiled.
+    await expect
+      .poll(() => canvasMean(page), { message: 'the scene is drawn straight to the canvas', timeout: 30_000 })
+      .toBeGreaterThan(DRAWN)
   })
 })
 
