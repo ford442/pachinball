@@ -49,13 +49,14 @@ import type { Observer } from '@babylonjs/core/Misc/observable'
 import { ThinImageProcessingPostProcess } from '@babylonjs/core/PostProcesses/thinImageProcessingPostProcess'
 import type { Scene } from '@babylonjs/core/scene'
 import {
+  bloomKernelForHeight,
   SCENE_HEAVY_NODES,
   sameSceneGraph,
   type SceneGraphNodeId,
   type SceneGraphPlan,
 } from './scene-graph-plan'
 import { addGeometryPass, createHeavyTask, type GeometryPass } from './scene-heavy-nodes'
-import type { ScenePostController, ScenePostOwner } from './scene-post-controller'
+import { applyBaseGrade, type ScenePostController, type ScenePostOwner } from './scene-post-controller'
 import { hdrTextureType, resolveGpuCapabilities, type HdrFormat } from '../engine/gpu-capabilities'
 
 /** Rendered frames a new canvas size must hold still before the graph is rebuilt for it. */
@@ -371,7 +372,7 @@ export class SceneFrameGraph implements ScenePostOwner {
         bloom.bloom.weight = controller.bloomWeight
         applied.bloomWeight = controller.bloomWeight
       }
-      const kernel = controller.bloomKernel / this.scene.getEngine().getHardwareScalingLevel()
+      const kernel = bloomKernelForHeight(controller.bloomKernel, gen.height)
       if (applied.bloomKernel !== kernel) {
         bloom.bloom.kernel = kernel
         applied.bloomKernel = kernel
@@ -637,7 +638,7 @@ export class SceneFrameGraph implements ScenePostOwner {
               'scene:bloom',
               graph,
               controller.bloomWeight,
-              controller.bloomKernel / engine.getHardwareScalingLevel(),
+              bloomKernelForHeight(controller.bloomKernel, request.height),
               controller.bloomThreshold,
               hdr,
               request.bloomScale,
@@ -704,13 +705,10 @@ export class SceneFrameGraph implements ScenePostOwner {
     const config = this.scene.imageProcessingConfiguration
     if (config.applyByPostProcess === byPostProcess) return
     this.options.onMaterialsInvalidated?.()
-    // Materials grade their own output again: with the neutral settings, not whatever the node was
-    // last given (a flash's exposure or vignette, or `?tonemap=`), which nothing would now restore.
+    // Materials grade their own output again: with the base grade, not whatever the node was last
+    // given (a flash's exposure or vignette), which nothing would now restore.
     if (!byPostProcess) {
-      config.exposure = 1
-      config.contrast = 1
-      config.toneMappingEnabled = false
-      config.vignetteEnabled = false
+      applyBaseGrade(config, this.options.controller.baseToneMapping)
     } else if (this.current) {
       // The node shares this configuration, so the reset above wiped its knobs: push them all again.
       this.current.applied.imageProcessingVersion = -1

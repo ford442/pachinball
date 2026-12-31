@@ -86,7 +86,11 @@ function makeHost(opts: { webgpuCap?: number; reducedMotion?: boolean } = {}) {
     getCaps: () => ({ maxDrawBuffers: 8, textureFloatRender: true }),
     getDeltaTime: () => 16,
   }
-  const imageProcessingConfiguration = { applyByPostProcess: false }
+  const imageProcessingConfiguration = {
+    applyByPostProcess: false,
+    toneMappingEnabled: false,
+    toneMappingType: 0,
+  }
   const scene = {
     onBeforeRenderObservable: { add: vi.fn() },
     imageProcessingConfiguration,
@@ -193,22 +197,27 @@ describe('PostProcessManager', () => {
     expect(getGpuProbe()).toMatchObject({ postProcessTier: 'full', maxUniformBuffersPerShaderStage: 12 })
   })
 
-  it('?tonemap= turns the grade\u2019s tone mapping on; without it there is none', async () => {
-    const off = makeHost()
-    const plain = new PostProcessManager(off.host as never)
-    plain.setup()
-    await settle(plain)
-    expect(off.host.bloomPipeline!.imageProcessingState.toneMappingEnabled).toBe(false)
+  it('tone maps with Khronos Neutral by default; ?tonemap=off and =aces override it (#672)', async () => {
+    const grade = async (query: string) => {
+      setQuery(query)
+      const { host, config } = makeHost()
+      const manager = new PostProcessManager(host as never)
+      manager.setup()
+      await settle(manager)
+      return { node: host.bloomPipeline!.imageProcessingState, materials: config }
+    }
+    expect((await grade('')).node).toMatchObject({ toneMappingEnabled: true, toneMappingType: 2 })
+    expect((await grade('?tonemap=aces')).node).toMatchObject({ toneMappingEnabled: true, toneMappingType: 1 })
+    const off = await grade('?tonemap=off')
+    expect(off.node.toneMappingEnabled).toBe(false)
+    expect(off.materials.toneMappingEnabled).toBe(false)
+  })
 
-    setQuery('?tonemap=neutral')
-    const on = makeHost()
-    const flagged = new PostProcessManager(on.host as never)
-    flagged.setup()
-    await settle(flagged)
-    expect(on.host.bloomPipeline!.imageProcessingState).toMatchObject({
-      toneMappingEnabled: true,
-      toneMappingType: 2,
-    })
+  it('tone maps in the materials too when post-processing is off', () => {
+    setQuery('?nopp=1')
+    const { host, config } = makeHost()
+    new PostProcessManager(host as never).setup()
+    expect(config).toMatchObject({ toneMappingEnabled: true, toneMappingType: 2 })
   })
 
   it('?nopp=1 builds nothing: no controller, no graph', async () => {

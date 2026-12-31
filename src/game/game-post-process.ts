@@ -35,12 +35,12 @@ import {
   type SceneGraphFlags,
   type SceneGraphPlan,
 } from './scene-graph-plan'
-import { parseToneMapping, ScenePostController } from './scene-post-controller'
+import { applyBaseGrade, parseToneMapping, ScenePostController } from './scene-post-controller'
 import { isSoftwareRasterizer } from '../engine/software-rasterizer'
 import { resolveGpuCapabilities } from '../engine/gpu-capabilities'
 import { isMobileDevice } from '../engine/engine-options'
 import type { SceneFrameGraph, SceneGraphInfo } from './scene-frame-graph'
-import { QualityTier, INTENSITY } from '../game-elements'
+import { QualityTier } from '../game-elements'
 import { getMaterialLibrary } from '../materials'
 import { GameConfig } from '../config'
 import type { RendererHost } from './game-renderer'
@@ -110,6 +110,10 @@ export class PostProcessManager {
     const { scene, tableCam, qualityTier } = this.host
     if (!scene || !tableCam) return
 
+    // Materials grade their own output until (and unless) the image-processing node takes over.
+    const toneMapping = parseToneMapping(window.location.search)
+    applyBaseGrade(scene.imageProcessingConfiguration, toneMapping)
+
     // Debug: skip all post-processing via URL flag. The camera renders straight to the canvas.
     if (this.noPostProcess) {
       console.log('[GameRenderer] Post-processing disabled via ?nopp=1')
@@ -120,8 +124,6 @@ export class PostProcessManager {
     // which calls CubeTexture.CreateFromPrefilteredData('textures/environment.env', scene)
     // and assigns it to scene.environmentTexture. PBR materials (ball, flippers, rails)
     // sample from that map so they get real reflections — here we layer bloom on top.
-    // (The image-processing node keeps ImageProcessingConfiguration's defaults: see the note on
-    // ScenePostImageProcessing for why there is no ACES grade here.)
 
     const { accessibility } = this.host
     const reducedMotion = accessibility?.reducedMotion ?? GameConfig.camera.reducedMotion
@@ -140,12 +142,7 @@ export class PostProcessManager {
     controller.bloomThreshold = 0.75
     this.applyBloomKnobs(qualityTier, effectIntensity)
 
-    // Review flag: off by default, see docs/FRAME_GRAPH.md "The cabinet grade".
-    const toneMapping = parseToneMapping(window.location.search)
-    if (toneMapping !== null) {
-      controller.imageProcessingState.toneMappingType = toneMapping
-      controller.imageProcessingState.toneMappingEnabled = true
-    }
+    controller.setBaseToneMapping(toneMapping)
 
     this._isSwiftShader = isSoftwareRasterizer(this.host.engine)
     this.replan()
@@ -272,7 +269,7 @@ export class PostProcessManager {
     const controller = this.controller
     if (!controller) return
     const profile = BLOOM_QUALITY_PROFILE[tier]
-    const baseWeight = 0.25 * effectIntensity * INTENSITY.ACTIVE
+    const baseWeight = 0.25 * effectIntensity
     controller.bloomKernel = profile.kernel
     controller.bloomScale = profile.scale
     controller.bloomWeight = Math.min(baseWeight, profile.maxWeight)
@@ -415,7 +412,9 @@ export class PostProcessManager {
     this.graph = null
     graph?.dispose()
     const config = this.host.scene?.imageProcessingConfiguration
-    if (config && config.applyByPostProcess) config.applyByPostProcess = false
+    if (!config || !config.applyByPostProcess) return
+    applyBaseGrade(config, parseToneMapping(window.location.search))
+    config.applyByPostProcess = false
   }
 
   private attachWebGPUUniformBufferGuard(): void {

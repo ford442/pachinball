@@ -68,10 +68,11 @@ describe('ScenePostController', () => {
     expect(ip.vignetteEnabled).toBe(true)
   })
 
-  it('defaults to the look the game ships: no tone mapping, contrast and exposure 1', () => {
+  it('defaults to the look the game ships: Neutral tone mapping, contrast and exposure 1', () => {
     const ip = new ScenePostController().imageProcessingState
     expect(ip).toMatchObject({
-      toneMappingEnabled: false,
+      toneMappingEnabled: true,
+      toneMappingType: 2,
       contrast: 1,
       exposure: 1,
       vignetteEnabled: false,
@@ -80,11 +81,11 @@ describe('ScenePostController', () => {
     })
   })
 
-  it('reads the ?tonemap= review flag: aces or neutral, and nothing otherwise', () => {
+  it('reads ?tonemap=: aces, off, and Neutral for anything else', () => {
     expect(parseToneMapping('?tonemap=aces')).toBe(1)
-    expect(parseToneMapping('?renderer=webgpu&tonemap=neutral')).toBe(2)
-    for (const off of ['', '?tonemap=off', '?tonemap=', '?tonemap=ACES', '?nopp=1']) {
-      expect(parseToneMapping(off)).toBeNull()
+    expect(parseToneMapping('?renderer=webgpu&tonemap=off')).toBeNull()
+    for (const neutral of ['', '?tonemap=neutral', '?tonemap=', '?tonemap=ACES', '?nopp=1']) {
+      expect(parseToneMapping(neutral)).toBe(2)
     }
   })
 

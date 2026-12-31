@@ -109,6 +109,17 @@ export const BLOOM_QUALITY_PROFILE: Record<QualityTier, { kernel: number; scale:
   [QualityTier.LOW]: { kernel: 16, scale: 0.2, maxWeight: 0.12 },
 }
 
+/** The render height `BLOOM_QUALITY_PROFILE.kernel` is written for: the canvas of a 1440×900 window. */
+export const BLOOM_REFERENCE_HEIGHT = 800
+
+/**
+ * The bloom blur, in render pixels, for a picture `height` pixels tall (#672). A fixed share of the
+ * picture, so the glow looks the same in a small window, on a large screen and at any render scale.
+ */
+export function bloomKernelForHeight(kernel: number, height: number): number {
+  return Math.max(4, Math.round((kernel * height) / BLOOM_REFERENCE_HEIGHT))
+}
+
 export function planSceneGraph(flags: SceneGraphFlags): SceneGraphPlan {
   const { tier, quality, reducedMotion } = flags
   const nodes: SceneGraphNodeId[] = []

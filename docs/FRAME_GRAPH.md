@@ -232,26 +232,22 @@ whole playfield). `FrameGraphDepthOfFieldTask` is the node to add once someone t
 `PostProcessManager.setup()` configured ACES tone mapping, contrast 1.1, a 0.4 vignette and colour curves
 (hue 5, saturation 15) inside `if (fullBloom.imageProcessingEnabled && fullBloom.imageProcessing)`. The
 pipeline was constructed with `automaticBuild = false`, so `imageProcessing` did not exist yet and the whole
-block was skipped; it never ran. The shipped look is therefore no tone mapping, contrast 1, and a vignette
-that only appears after a screen flash or a quality change. The image-processing node keeps those defaults
-(`ScenePostImageProcessing`), so this change is not a visual one: a same-frame A/B on one live scene (the old
-pipeline rebuilt beside the graph, the same knobs) differs by less than the graph differs from itself
-between two renders (mean abs 0.10 against a 0.10 noise floor, in the default state; and 0.05 against 0.07
-with strong bloom, a vignette and the ACES grade applied to both). If the grade is wanted, it is these
-assignments on `controller.imageProcessingState` in `setup()`, and the graph already matches the old
-pipeline when it is on:
+block was skipped; it never ran. The port to the Frame Graph kept that ungraded look.
 
-```ts
-ip.toneMappingEnabled = true; ip.toneMappingType = 1 /* ACES */; ip.contrast = 1.1
-ip.vignetteWeight = 0.4; ip.colorCurvesEnabled = true  // plus colorCurves hue 5 / saturation 15 on the node
-```
+**The grade now is Khronos PBR Neutral tone mapping, on by default (#672),** with contrast 1, exposure 1 and a
+vignette that only appears after a screen flash or a quality change. Ungraded, every bright colour clipped
+towards white: a quarter of the upper playfield was pure white at idle. Neutral passes values below about
+0.76 through unchanged and compresses and desaturates above that, so the emissive scale (`INTENSITY`,
+`visual-palette.ts`) and the materials are tuned for it: steady glows stay near or under 1.0.
+`?tonemap=aces` and `?tonemap=off` compare other looks.
 
-Expect the cabinet to look darker and more contrasty: the emissive palette was tuned by eye against the ungraded look.
+The operator is the node's (`controller.imageProcessingState`) when the image-processing node runs, and the
+materials' own (`applyBaseGrade`) when it does not (`?nopp=1`, tiers `none` and `bloom-only`, before the graph
+is built), so switching post-processing off does not change the colours.
 
-**Tone mapping is available behind a review flag:** `?tonemap=aces` or `?tonemap=neutral` (Khronos PBR Neutral);
-anything else, `off` included, is the shipped look. The flag turns on tone mapping alone (not the contrast,
-vignette or colour curves above) in the image-processing node, so it needs that node (tier `full` or
-`conservative`) and it applies to the backbox as well as the table. The default stays off until the owner picks.
+**The bloom blur follows the render height** (`bloomKernelForHeight`): `BLOOM_QUALITY_PROFILE.kernel` is in
+pixels of an 800 px tall picture. A fixed pixel blur made the glow twice as wide in a small window, and
+change with the dynamic-resolution scale.
 
 ### Uniform buffers per pass
 

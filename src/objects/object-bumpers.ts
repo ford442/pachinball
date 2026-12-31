@@ -8,9 +8,51 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder'
 import { Scene } from '@babylonjs/core/scene'
 import type { PhysicsApi, PhysicsBody, PhysicsWorldSink } from '../core/physics-api'
 import { getMaterialLibrary } from '../materials'
-import type { PhysicsBinding, BumperVisual } from '../game-elements/types'
+import type { PhysicsBinding, BumperVisual, BumperView } from '../game-elements/types'
 import { INTENSITY, STATE_PROFILES, PALETTE, color, emissive, stateEmissive } from '../game-elements/visual-language'
 import { authorBumper, BUMPER_HOLOGRAM_Y, VANILLA_BUMPERS } from '../table/table-colliders'
+
+/** The outer shell's footprint (cylinder radius plus the ball's) and top, for the see-through test. */
+const SHELL_RADIUS = 0.9
+const SHELL_HEIGHT = 4.0
+const SHELL_CENTER_Y = 2.0
+/** Share of the shell (and pillar) left when a ball is behind it. */
+const SHELL_SEE_THROUGH = 0.2
+
+/**
+ * Does the sight line from `eye` to `ball` pass through the upright cylinder at (x, z)? The part of
+ * the segment inside the cylinder's footprint must also come down below its top.
+ */
+export function shellHidesBall(
+  eye: { x: number; y: number; z: number },
+  ball: { x: number; y: number; z: number },
+  x: number,
+  z: number,
+  radius: number = SHELL_RADIUS,
+  height: number = SHELL_HEIGHT,
+): boolean {
+  const dx = ball.x - eye.x
+  const dz = ball.z - eye.z
+  const ox = eye.x - x
+  const oz = eye.z - z
+  const a = dx * dx + dz * dz
+  let from = 0
+  let to = 1
+  if (a > 1e-9) {
+    // |o + t·d|² = r², for the t range inside the footprint.
+    const b = 2 * (ox * dx + oz * dz)
+    const disc = b * b - 4 * a * (ox * ox + oz * oz - radius * radius)
+    if (disc <= 0) return false
+    const root = Math.sqrt(disc)
+    from = Math.max(0, (-b - root) / (2 * a))
+    to = Math.min(1, (-b + root) / (2 * a))
+    if (from > to) return false
+  } else if (ox * ox + oz * oz > radius * radius) {
+    return false
+  }
+  const dy = ball.y - eye.y
+  return Math.min(eye.y + dy * from, eye.y + dy * to) <= height
+}
 
 export class BumperBuilder {
   private scene: Scene
@@ -98,13 +140,11 @@ export class BumperBuilder {
       const innerMat = this.matLib.getHologramMaterial(colorHex, true)
       holoInner.material = innerMat
 
-      const holoOuter = MeshBuilder.CreateCylinder('holoOuter', { diameterTop: 0.9, diameterBottom: 1.4, height: 4.0, tessellation: 24 }, this.scene)
-      holoOuter.position.set(x, 2.0, z)
-
-      const outerMat = this.matLib.getHologramMaterial('#FFFFFF', true)
-      outerMat.alpha = 0.25
-      holoOuter.material = outerMat
+      const holoOuter = MeshBuilder.CreateCylinder('holoOuter', { diameterTop: 0.9, diameterBottom: 1.4, height: SHELL_HEIGHT, tessellation: 24 }, this.scene)
+      holoOuter.material = this.matLib.getBumperShellMaterial(colorHex)
       holoOuter.parent = holoInner
+      // Local to the pillar: setting `parent` does not rebase a position.
+      holoOuter.position.set(0, SHELL_CENTER_Y - BUMPER_HOLOGRAM_Y, 0)
 
       // Thin wireframe hologram ring floating above bumper
       const wireframeRing = MeshBuilder.CreateTorus('bump_wireframe', {
@@ -139,6 +179,7 @@ export class BumperBuilder {
         currentEmissive: initialEmissive.clone(),
         flashTimer: 0,
         color: colorHex,
+        ownColor: colorHex,
         wireframeRing: wireframeRing,
       })
       meshes.push(bumper, bumperCap, bumperRing, holoInner, holoOuter, wireframeRing)
@@ -160,8 +201,10 @@ export class BumperBuilder {
     }
   }
 
-  updateBumpers(dt: number, bumperVisuals: BumperVisual[]): void {
+  updateBumpers(dt: number, bumperVisuals: BumperVisual[], view?: BumperView): void {
     const time = performance.now() * 0.001
+    // No white flashes in photosensitive or reduced-motion mode.
+    const flash = view?.calm ? 0 : INTENSITY.ACTIVE
 
     bumperVisuals.forEach((vis) => {
       const mat = vis.mesh.material as PBRMaterial
@@ -173,8 +216,8 @@ export class BumperBuilder {
         // State entry flash - brief white flash on state transition
         if (vis.flashTimer && vis.flashTimer > 0) {
           vis.flashTimer -= dt
-          const flashIntensity = vis.flashTimer / 0.1
-          const flashColor = vis.currentEmissive.add(color(PALETTE.WHITE).scale(flashIntensity * INTENSITY.BURST))
+          const flashIntensity = Math.max(0, vis.flashTimer / 0.1)
+          const flashColor = vis.currentEmissive.add(color(PALETTE.WHITE).scale(flashIntensity * flash))
           mat.emissiveColor = flashColor
         } else {
           mat.emissiveColor = vis.currentEmissive
@@ -191,6 +234,8 @@ export class BumperBuilder {
         if (child) {
           child.rotation.y -= dt * 3.0
         }
+
+        if (view && vis.hologramAnchor) this.thinShell(dt, vis, child, view)
 
         // Hologram state sync - sync hologram emissive with bumper target
         if (vis.targetEmissive && vis.hologram.material) {
@@ -223,7 +268,7 @@ export class BumperBuilder {
 
         // Hit energy pulse - brief white flash on impact
         if (vis.currentEmissive) {
-          const flashIntensity = INTENSITY.BURST * (vis.hitTime / 0.2)
+          const flashIntensity = flash * Math.max(0, vis.hitTime / 0.2)
           mat.emissiveColor = vis.currentEmissive.add(color(PALETTE.WHITE).scale(flashIntensity))
         }
 
@@ -243,13 +288,32 @@ export class BumperBuilder {
     })
   }
 
+  /** Fade a bumper's pillar and shell while any ball is behind them, and back again. */
+  private thinShell(dt: number, vis: BumperVisual, shell: Mesh | undefined, view: BumperView): void {
+    const { x, z } = vis.hologramAnchor!
+    let target = 1
+    for (const ball of view.balls) {
+      if (shellHidesBall(view.eye, ball.translation(), x, z)) {
+        target = SHELL_SEE_THROUGH
+        break
+      }
+    }
+    const pillar = vis.hologram!
+    const visibility = pillar.visibility + (target - pillar.visibility) * Math.min(1, dt * 10)
+    pillar.visibility = visibility
+    if (shell) shell.visibility = visibility
+  }
+
   setBumperState(state: 'IDLE' | 'REACH' | 'FEVER' | 'JACKPOT' | 'ADVENTURE', bumperVisuals: BumperVisual[]): void {
-    const targetColor = stateEmissive(state, INTENSITY.ACTIVE)
+    const stateColor = stateEmissive(state, INTENSITY.ACTIVE)
     const profile = STATE_PROFILES[state]
 
     bumperVisuals.forEach(vis => {
+      // IDLE gives each bumper its own colour back.
+      const targetColor = state === 'IDLE' && vis.ownColor ? emissive(vis.ownColor, INTENSITY.ACTIVE) : stateColor
+      // Flash on entering a state only: the jackpot sequence re-applies its state every frame.
+      if (!vis.targetEmissive?.equals(targetColor)) vis.flashTimer = 0.1
       vis.targetEmissive = targetColor.clone()
-      vis.flashTimer = 0.1 // Trigger state entry flash
 
       // Apply state-specific surface properties
       const mat = vis.mesh.material as PBRMaterial
