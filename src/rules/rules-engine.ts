@@ -43,9 +43,9 @@ export type RulesTally = (typeof RULES_TALLIES)[number]
 
 /** What an event carries into the program. */
 export interface RulesEventContext {
-  /** Lane id, timer / mode name: what a handler's `id` matches. */
+  /** Lane or target id, bank, timer / mode name: what a handler's `id` matches. */
   readonly id?: string
-  /** Lane kind, gold ball type: what a handler's `kind` matches. */
+  /** Lane kind, a target's bank, gold ball type: what a handler's `kind` matches. */
   readonly kind?: string
   /** `event.<field>` values (`RULES_EVENT_FIELDS`). A missing field reads 0. */
   readonly values?: Readonly<Record<string, number>>
@@ -78,6 +78,8 @@ export interface RulesSink {
   /** Grant a ball save for `ticks` fixed steps from now. */
   ballSave(ticks: number): void
   kickback(impulse: readonly [number, number, number], ctx: RulesEventContext): void
+  /** Stand every downed target of a bank up again. */
+  resetBank(bank: string): void
   display(state: RulesDisplayState): void
   emit(event: RulesEmit): void
   cue(cue: RulesCue | RulesLampCue, ctx: RulesEventContext): void
@@ -335,6 +337,8 @@ export class RulesEngine {
       this.timers.set(a.startTimer, this.rules.program.timers?.[a.startTimer]?.ticks ?? 0)
     } else if ('stopTimer' in a) {
       this.timers.set(a.stopTimer, 0)
+    } else if ('resetBank' in a) {
+      this.sink.resetBank(a.resetBank)
     } else if ('multiplier' in a) {
       this.playfieldMultiplier = Math.min(100, Math.max(0, this.value(a.multiplier, ctx)))
     } else if ('multiball' in a) {

@@ -154,6 +154,30 @@ const TracksSchema = v.pipe(
   ),
 )
 
+/** A program that waits for, or resets, a target bank the playfield does not have can never do it. */
+function checkBanks(machine: Record<string, unknown>, issue: (keys: (string | number)[], message: string) => void): void {
+  const program = isRecord(machine.rules) ? machine.rules.program : undefined
+  if (!isRecord(program) || !Array.isArray(program.handlers)) return
+  const elements = isRecord(machine.playfield) && Array.isArray(machine.playfield.elements) ? machine.playfield.elements : []
+  const banks = new Set(elements.map((el: unknown) => (isRecord(el) && el.kind === 'target' ? el.bank : undefined)))
+  banks.delete(undefined)
+  const unknown = (bank: unknown) => `the playfield has no target bank ${JSON.stringify(bank)}`
+  program.handlers.forEach((handler: unknown, h) => {
+    if (!isRecord(handler)) return
+    const where = ['rules', 'program', 'handlers', h]
+    if (handler.on === 'bankComplete') {
+      if (handler.id !== undefined && !banks.has(handler.id)) issue([...where, 'id'], unknown(handler.id))
+      else if (banks.size === 0) issue([...where, 'on'], 'the playfield has no target bank')
+    }
+    if (!Array.isArray(handler.do)) return
+    handler.do.forEach((action: unknown, a) => {
+      if (isRecord(action) && 'resetBank' in action && !banks.has(action.resetBank)) {
+        issue([...where, 'do', a, 'resetBank'], unknown(action.resetBank))
+      }
+    })
+  })
+}
+
 /**
  * The machine's shape. `validateMachine` adds what a schema cannot say: the
  * table a weekly descriptor resolves to must pass the Daily Cascade layout
@@ -191,6 +215,7 @@ export const MachineDescriptorSchema = withCrossCheck(
     if (machine.playfield !== undefined && machine.seedPolicy !== 'vanilla') {
       issue(['playfield'], 'a seeded machine builds its table from its seed; use seedPolicy "vanilla" with a playfield')
     }
+    checkBanks(machine, issue)
     if (machine.seedPolicy !== 'weekly') return
     const rules = machine.rules
     if (!(isRecord(rules) && isRecord(rules.cascade) && rules.cascade.weekly !== undefined)) {

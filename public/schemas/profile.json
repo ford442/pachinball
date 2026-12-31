@@ -984,6 +984,19 @@
         {
           "type": "object",
           "properties": {
+            "resetBank": {
+              "type": "string",
+              "pattern": "^[a-z][a-zA-Z0-9_-]{0,31}$"
+            }
+          },
+          "required": [
+            "resetBank"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
             "multiplier": {
               "anyOf": [
                 {
@@ -1763,6 +1776,7 @@
                         "enum": [
                           "bumper",
                           "target",
+                          "bankComplete",
                           "spinner",
                           "lane",
                           "drain",

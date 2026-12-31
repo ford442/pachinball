@@ -200,9 +200,13 @@ export function handleTargetCollision(
     }
   }
 
-  if (ctx.host.gameObjects?.deactivateTarget(tgt)) {
+  const hit = ctx.host.gameObjects?.deactivateTarget(tgt)
+  if (hit) {
     const ballPos = ballBody.translation()
-    ctx.scoringBridge.dispatchRules('target', { ball: ballBody, position: { x: ballPos.x, y: ballPos.y, z: ballPos.z } })
+    const at = { ball: ballBody, position: { x: ballPos.x, y: ballPos.y, z: ballPos.z } }
+    // Same step, fixed order: every `target` handler has run before the bank's completion is raised.
+    ctx.scoringBridge.dispatchRules('target', { id: hit.id, kind: hit.bank, ...at })
+    if (hit.bankComplete) ctx.scoringBridge.dispatchRules('bankComplete', { id: hit.bank, ...at })
     ctx.host.updateHUD()
   }
 }

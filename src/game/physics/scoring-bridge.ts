@@ -91,6 +91,7 @@ export class ScoringBridge {
     kickback: (impulse, ctx) => {
       ctx.ball?.applyImpulse({ x: impulse[0], y: impulse[1], z: impulse[2] }, true)
     },
+    resetBank: (bank) => this.host.gameObjects?.resetTargetBank(bank),
     display: (state) => this.host.eventBus.emit('display:set', RULES_DISPLAY[state]),
     emit: (event) => this.emitRulesEvent(event),
     cue: (cue) => this.host.eventBus.emit('rules:cue', cue),

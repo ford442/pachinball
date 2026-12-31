@@ -100,6 +100,22 @@ describe('the playfield schema', () => {
     }
   })
 
+  it('a program may only wait for, or reset, a bank the playfield has', () => {
+    const withProgram = (handlers: object[], elements: PlayfieldElement[]) =>
+      errorsFor({ elements }, { rules: { ...defaultMachineRules(), program: { timers: {}, handlers } } })
+    const award = { award: { points: 1, source: 'bank' } }
+    const fire = [target({ bank: 'fire' })]
+    const good = [{ on: 'bankComplete', id: 'fire', do: [award, { resetBank: 'fire' }] }, { on: 'bankComplete', do: [award] }]
+    expect(withProgram(good, fire)).toEqual([])
+    expect(withProgram([{ on: 'bankComplete', id: 'ice', do: [{ resetBank: 'ice' }] }], fire)).toEqual([
+      'rules.program.handlers[0].id: the playfield has no target bank "ice"',
+      'rules.program.handlers[0].do[0].resetBank: the playfield has no target bank "ice"',
+    ])
+    expect(withProgram([{ on: 'bankComplete', do: [award] }], [target()])).toEqual([
+      'rules.program.handlers[0].on: the playfield has no target bank',
+    ])
+  })
+
   it('is only for a machine whose table is not seeded', () => {
     expect(errorsFor(labPlayfield, { seedPolicy: 'daily' })[0]).toMatch(/^playfield: a seeded machine/)
   })
