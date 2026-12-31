@@ -11,7 +11,7 @@ import { getMaterialLibrary } from '../materials'
 import type { PhysicsApi, PhysicsBody, PhysicsImpulseJoint, PhysicsWorldSink } from '../core/physics-api'
 import { GameConfig } from '../config'
 import type { PhysicsBinding, BumperVisual } from '../game-elements/types'
-import { TargetBank } from '../table/target-bank'
+import { CATCHER_TARGET_ID, TargetBank, type TargetHit } from '../table/target-bank'
 import { authorDeathZone, authorPlungerBody, PLUNGER_REST_Z, type PlayfieldPins } from '../table/table-colliders'
 import { playfieldBumpers, playfieldPins, type TablePlayfield } from '../table/playfield'
 import { FlipperBuilder } from './object-flippers'
@@ -271,7 +271,7 @@ export class GameObjects {
   ): void {
     const result = this.pachinkoBuilder.createPachinkoField(center, width, height, pinPositions, pinLattice, seededField, playfield)
     this.bindings.push(...result.bindings)
-    for (const body of result.targetBodies) this.targets.add(body)
+    for (const body of result.targetBodies) this.targets.add(body, { id: CATCHER_TARGET_ID })
     this.targetMeshes.push(...result.targetMeshes)
     this.pinballMeshes.push(...result.meshes)
     this.pinBodies.push(...result.pinBodies)
@@ -280,9 +280,16 @@ export class GameObjects {
 
   /** A machine playfield's elements that are neither bumpers nor pins (#658). */
   private createPlayfieldElements(playfield: TablePlayfield): void {
-    const result = this.playfieldBuilder.createWalls(playfield)
-    this.bindings.push(...result.bindings)
-    this.pinballMeshes.push(...result.meshes)
+    const walls = this.playfieldBuilder.createWalls(playfield)
+    const targets = this.playfieldBuilder.createTargets(playfield)
+    for (const { binding, spec } of targets) {
+      this.targets.add(binding.rigidBody, spec)
+      this.targetMeshes.push(binding.mesh)
+    }
+    // Bound like the walls: a binding is what puts a table body in the C++ export.
+    const bindings = [...walls, ...targets.map((t) => t.binding)]
+    this.bindings.push(...bindings)
+    this.pinballMeshes.push(...bindings.map((b) => b.mesh))
   }
 
   /**
@@ -346,8 +353,9 @@ export class GameObjects {
   updateTargets(dt: number): void {
     this.targets.update(
       dt,
-      (i) => { this.targetMeshes[i]!.isVisible = true },
+      (i) => this.showTarget(i, true),
       (i) => {
+        if (this.targets.drops(i)) return
         const pulse = Math.sin(performance.now() * 0.005) * 0.1 + 1
         this.targetMeshes[i]!.scaling.set(pulse, pulse, pulse)
       },
@@ -369,19 +377,29 @@ export class GameObjects {
     this.bumperBuilder.updateBumperColors(mapColorHex, this.bumperVisuals)
   }
 
-  deactivateTarget(body: PhysicsBody): boolean {
-    const idx = this.targets.deactivate(body)
-    if (idx === -1) return false
-    this.targetMeshes[idx]!.isVisible = false
-    return true
+  deactivateTarget(body: PhysicsBody): TargetHit | null {
+    const hit = this.targets.deactivate(body)
+    if (hit) this.showTarget(hit.index, false)
+    return hit
+  }
+
+  resetTargetBank(bank: string): void {
+    this.targets.resetBank(bank, (i) => this.showTarget(i, true))
   }
 
   resetTargets(): void {
     this.targets.reset()
-    this.targetMeshes.forEach(m => {
-      m.isVisible = true
+    this.targetMeshes.forEach((m, i) => {
+      this.showTarget(i, true)
       m.scaling.set(1, 1, 1)
     })
+  }
+
+  /** A playfield target drops into the deck and goes dark; the catcher disappears. */
+  private showTarget(index: number, up: boolean): void {
+    const mesh = this.targetMeshes[index]!
+    if (this.targets.drops(index)) this.playfieldBuilder.showTarget(mesh, up)
+    else mesh.isVisible = up
   }
 
   getBindings(): PhysicsBinding[] {
@@ -461,9 +479,11 @@ export class GameObjects {
     for (const body of this.railBodies) {
       bodies.add(body)
     }
+    // Targets know which of them are down.
     for (const body of this.targets.bodies) {
-      bodies.add(body)
+      bodies.delete(body)
     }
+    this.targets.setTableEnabled(enabled)
     for (const flipper of this.refs.flippers.values()) {
       bodies.add(flipper.body)
     }

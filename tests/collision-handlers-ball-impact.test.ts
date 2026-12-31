@@ -29,7 +29,7 @@ function makeCtx(overrides: { bumpers?: Map<PhysicsBody, unknown> } = {}) {
     host: {
       ballAnimator,
       soundSystem: { playImpact: vi.fn() },
-      gameObjects: { getBindings: scanned, deactivateTarget: vi.fn(() => false) },
+      gameObjects: { getBindings: scanned, deactivateTarget: vi.fn(() => null) },
       ballManager: { getBindings: scanned },
       effects: null,
       hapticManager: null,
