@@ -42,7 +42,7 @@ import type { TableMapManager } from './game-maps'
 import type { GameUIManager } from './game-ui'
 import { GAME_TUNING } from '../config'
 import { DEFAULT_TABLE_MAP_ID, TABLE_MAPS } from '../config/table-maps'
-import { isMobileUserAgent } from '../engine/engine-options'
+import { isMobileDevice } from '../engine/engine-options'
 import type { GameScreens } from './game-screens'
 import { profileStore } from '../profile/profile-store'
 
@@ -313,7 +313,7 @@ export class GameLifecycle {
   /** Best-effort fullscreen on mobile; silent no-op when unsupported (e.g. iOS Safari). */
   private requestMobileFullscreen(): void {
     if (typeof document === 'undefined' || typeof navigator === 'undefined') return
-    if (!isMobileUserAgent(navigator.userAgent)) return
+    if (!isMobileDevice()) return
     if (!document.fullscreenEnabled) return
     if (document.fullscreenElement) return
     const el = document.documentElement

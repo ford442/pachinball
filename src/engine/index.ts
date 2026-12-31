@@ -54,7 +54,7 @@ export {
   resolveEngineOptions,
   resolveHardwareScalingLevel,
   shouldForceLowQualityMobile,
-  isMobileUserAgent,
+  isMobileDevice,
   type PowerPreference,
   type GpuFeatureLevel,
   type ResolvedEngineOptions,

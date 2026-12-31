@@ -15,7 +15,12 @@ export function formatFramePanel(
     panel[phase] = `${timings.phases[phase].toFixed(2)} ms`
   }
   if (graphics) {
-    panel['render scale'] = `${graphics.level.scale.toFixed(3)}x (${graphics.minScale.toFixed(2)}–${graphics.maxScale.toFixed(2)})`
+    const { level, ceiling } = graphics
+    panel['quality tier'] = level.tier === ceiling.tier ? level.tier : `${level.tier} (of ${ceiling.tier})`
+    panel['quality step'] = graphics.step
+    panel['step reason'] = graphics.reason
+    panel['render scale'] = `${level.scale.toFixed(3)}x (${graphics.minScale.toFixed(2)}–${graphics.maxScale.toFixed(2)})`
+    panel.display = graphics.displayMs === null ? 'unknown' : `${Math.round(1000 / graphics.displayMs)} Hz`
     panel['frame times'] = graphics.source
     panel.DPR = graphics.devicePixelRatio
   }

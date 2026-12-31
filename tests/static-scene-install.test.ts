@@ -61,7 +61,7 @@ function inputs(scene: unknown, over: Partial<StaticSceneInstallInputs> = {}): S
     scene: scene as never,
     eventBus: new EventBus(),
     search: '',
-    userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/141',
+    device: { userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/141' },
     skyboxSize: 200,
     frozenMaterials: [],
     ...over,
@@ -127,7 +127,7 @@ describe('installStaticScene', () => {
     expect(desktop.scene.autoClear).toBe(false)
 
     const phone = makeScene()
-    installStaticScene(inputs(phone.scene, { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148' }))
+    installStaticScene(inputs(phone.scene, { device: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148' } }))
     phone.frames(1)
     expect(phone.scene.autoClear).toBe(true)
 

@@ -38,7 +38,7 @@ import {
 import { parseToneMapping, ScenePostController } from './scene-post-controller'
 import { isSoftwareRasterizer } from '../engine/software-rasterizer'
 import { resolveGpuCapabilities } from '../engine/gpu-capabilities'
-import { isMobileUserAgent } from '../engine/engine-options'
+import { isMobileDevice } from '../engine/engine-options'
 import type { SceneFrameGraph, SceneGraphInfo } from './scene-frame-graph'
 import { QualityTier, INTENSITY } from '../game-elements'
 import { getMaterialLibrary } from '../materials'
@@ -289,7 +289,7 @@ export class PostProcessManager {
       heavyAllowed: this.heavyAllowed,
       heavyAvailable: this.heavyAvailable(),
       maxMsaaSamples: resolveGpuCapabilities(this.host.engine).maxMsaaSamples,
-      mobile: isMobileUserAgent(typeof navigator !== 'undefined' ? navigator.userAgent : ''),
+      mobile: isMobileDevice(),
     }
   }
 

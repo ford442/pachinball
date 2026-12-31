@@ -24,7 +24,7 @@ import {
   resolveRenderScale,
   type RenderScaleTier,
 } from '../engine/resolution-policy'
-import { isMobileUserAgent } from '../engine/engine-options'
+import { isMobileDevice } from '../engine/engine-options'
 import { resolveGpuCapabilities } from '../engine/gpu-capabilities'
 import type { FrameScheduler, FrameSystem } from '../core/frame-scheduler'
 import type { StaticSceneInvalidation, StaticSceneTarget } from '../core/static-scene-gate'
@@ -166,7 +166,7 @@ export class GraphicsQuality implements StaticSceneTarget {
     const scaleAt = (quality: RenderScaleTier): number =>
       resolveRenderScale({
         devicePixelRatio: window.devicePixelRatio || 1,
-        mobile: isMobileUserAgent(navigator.userAgent),
+        mobile: isMobileDevice(),
         quality,
         search: location.search,
       })

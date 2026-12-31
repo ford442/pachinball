@@ -14,7 +14,7 @@
 import type { Scene } from '@babylonjs/core/scene'
 import type { EventBus } from '../core/event-bus'
 import { StaticSceneGate, type StaticSceneTarget } from '../core/static-scene-gate'
-import { isMobileUserAgent } from '../engine/engine-options'
+import { isMobileDevice, type DeviceHints } from '../engine/engine-options'
 import {
   FrozenActiveMeshes,
   RenderStateWatcher,
@@ -28,7 +28,8 @@ export interface StaticSceneInstallInputs {
   eventBus: Pick<EventBus, 'on'>
   /** `window.location.search`; `?freezeMeshes=0` turns the active-mesh freeze off. */
   search: string
-  userAgent: string
+  /** `navigator`, in the game. */
+  device: DeviceHints
   skyboxSize: number
   /** The materials the renderer allowlisted for freezing, each with the reason it is safe. */
   frozenMaterials: ReadonlyArray<readonly [FreezableMaterial, string]>
@@ -92,7 +93,7 @@ export function installStaticScene(inputs: StaticSceneInstallInputs): StaticScen
         scene,
         skybox,
         inputs.skyboxSize,
-        isMobileUserAgent(inputs.userAgent),
+        isMobileDevice(inputs.device),
       )
     : null
 

@@ -266,7 +266,7 @@ console.log(e.getRenderWidth(), e.getRenderHeight(), e.getHardwareScalingLevel()
 window.game.renderer.getGraphicsInfo() // { level, step, reason, ceiling, minScale, maxScale, displayMs, source, … }
 ```
 
-The debug HUD's **Frame** panel shows the same, with the frame scheduler's per-phase CPU time. Or call
+The debug HUD's **Frame** panel shows the tier, scale, active step, its reason and the display rate, with the frame scheduler's per-phase CPU time. Or call
 `window.runVisibilityDiagnostic()` after the game loads.
 
 ### The graphics governor (#671)
@@ -334,7 +334,7 @@ the plan, every node left out and why, and the built node list.
 `setMaximumLimits: true` is the first defense for WebGPU MRT. The geometry pass of the HIGH-only nodes writes four
 colour attachments; contexts with fewer draw buffers build none of them.
 
-**Mobile quality probe (#300):** `detectQualityTier()` in `material-core.ts` applies `applyMobileQualityCap()` using `isMobileUserAgent` from `engine-options.ts` — mobile caps at MEDIUM (LOW on low memory / Save-Data). SSAO/DoF are HIGH-only. A device that is still too slow is handled by the graphics governor (above).
+**Mobile quality probe (#300):** `detectQualityTier()` in `material-core.ts` applies `applyMobileQualityCap()` using `isMobileDevice` from `engine-options.ts` (phones, Android tablets, and iPads, whose Mac user agent only `maxTouchPoints > 1` gives away) — mobile caps at MEDIUM (LOW on low memory / Save-Data). SSAO/DoF are HIGH-only. A device that is still too slow is handled by the graphics governor (above).
 
 ---
 
