@@ -106,6 +106,10 @@ test.describe('Portrait phone layout', () => {
       page.evaluate(() => (window as BootedGameWindow).game!.tableCam.position.y)
     await boot(page)
     await expect.poll(cameraHeight).toBeGreaterThan(40)
+    // Start goes fullscreen on a phone, and the headless shell refuses to resize a fullscreen window.
+    await page.evaluate(async () => {
+      if (document.fullscreenElement) await document.exitFullscreen()
+    })
     await page.setViewportSize({ width: HEIGHT, height: WIDTH })
     await expect.poll(cameraHeight, { timeout: 30_000 }).toBeLessThan(20)
     await page.setViewportSize({ width: WIDTH, height: HEIGHT })
