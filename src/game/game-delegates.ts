@@ -20,6 +20,8 @@ import { GameFields } from './game-fields'
 export abstract class GameDelegates extends GameFields {
   /** Take the live run off the boards, with the reason shown to the player. */
   abstract disqualifyRun(notice: string): void
+  /** A party match keeps to its table: no campaign or holo-deck while one is on. */
+  abstract readonly party: { isActive(): boolean }
 
   // --------------------------------------------------------------------------
   // Public API
@@ -165,6 +167,7 @@ export abstract class GameDelegates extends GameFields {
 
   /** H: leave the holo-deck, or enter the campaign at its current stage. */
   toggleAdventure(): void {
+    if (this.party.isActive()) return
     if (this.adventureMode?.isActive()) {
       this.slotAdventure?.endAdventureMode()
     } else {
@@ -182,6 +185,7 @@ export abstract class GameDelegates extends GameFields {
    * which is persisted, so Play Again and the next session resume there.
    */
   async startCampaign(trackId?: string): Promise<void> {
+    if (this.party.isActive()) return
     const progression = this.adventureTrackProgression
     if (trackId && progression) {
       if (!progression.isTrackUnlocked(trackId)) return
@@ -202,6 +206,7 @@ export abstract class GameDelegates extends GameFields {
 
   /** L / Levels / Stage Map: the campaign stage map (loaded on first use). */
   async toggleCampaignMap(): Promise<void> {
+    if (this.party.isActive()) return
     const map = await this.ensureCampaignMap()
     map?.toggle()
   }
@@ -233,6 +238,7 @@ export abstract class GameDelegates extends GameFields {
    * toggle has been applied, so callers that need `freeMapTestMode` afterwards can await it.
    */
   async toggleFreeMapTestMode(): Promise<void> {
+    if (this.party.isActive()) return
     if (!this.levelLoader) {
       this.levelLoader = this.createLevelLoader()
     }

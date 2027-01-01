@@ -35,6 +35,8 @@ export class DisplayLcdOverlayLayer {
   private storyText = ''
   private trackText = ''
   private temporaryText = ''
+  /** A big call over everything else on the LCD (party mode: who is up, what to beat). */
+  private callout = ''
   private trackThemePrimary: string = PALETTE.CYAN
   private trackThemeAccent: string = PALETTE.GOLD
 
@@ -132,6 +134,15 @@ export class DisplayLcdOverlayLayer {
     this.redraw()
   }
 
+  getCallout(): string {
+    return this.callout
+  }
+
+  setCallout(text: string): void {
+    this.callout = text
+    this.redraw()
+  }
+
   setTemporaryText(text: string): void {
     this.temporaryText = text
     this.redraw()
@@ -226,6 +237,12 @@ export class DisplayLcdOverlayLayer {
 
     // Default upload (invertY): upright on the plane, like every other layer's canvas. The backbox
     // graph shows all layers through one camera, so they have to agree (this was upside down).
+    if (this.callout) {
+      this.drawCallout(ctx, canvas.width, canvas.height)
+      this.texture.update()
+      return
+    }
+
     if (this.drainMode) {
       this.drawDrainOverlay(ctx, canvas.width, canvas.height)
       this.texture.update()
@@ -471,6 +488,19 @@ export class DisplayLcdOverlayLayer {
     ctx.shadowColor = PALETTE.CYAN
     ctx.shadowBlur = 24
     ctx.fillText(this.temporaryText, w / 2, h / 2)
+  }
+
+  private drawCallout(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+    ctx.fillStyle = 'rgba(5, 5, 20, 0.9)'
+    ctx.fillRect(0, h * 0.14, w, h * 0.72)
+    ctx.fillStyle = '#ffffff'
+    ctx.font = 'bold 96px "Courier New", monospace'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.shadowColor = PALETTE.CYAN
+    ctx.shadowBlur = 16
+    this.wrapText(ctx, this.callout, w / 2, h / 2, w * 0.94, 112)
+    ctx.shadowBlur = 0
   }
 
   private drawStoryText(ctx: CanvasRenderingContext2D, w: number, h: number): void {

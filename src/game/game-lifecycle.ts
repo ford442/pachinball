@@ -44,6 +44,7 @@ import { GAME_TUNING } from '../config'
 import { DEFAULT_TABLE_MAP_ID, TABLE_MAPS } from '../config/table-maps'
 import { isMobileDevice } from '../engine/engine-options'
 import type { GameScreens } from './game-screens'
+import type { PartyMenu } from '../party/party-menu'
 import { profileStore } from '../profile/profile-store'
 
 /** Caller-owned out-vector for `getBallPosition`; consumers clone what they keep. */
@@ -78,6 +79,8 @@ export interface LifecycleHost {
   readonly machine: MachineDescriptor | null
   /** The machine's best-score key (#658). */
   readonly machineMenu: { readonly bestKey: string }
+  /** Local party matches: which starts are turns, and whose a game over was. */
+  readonly party: Pick<PartyMenu, 'claimStart' | 'endTurn' | 'isActive' | 'confirmLeave' | 'refresh'>
   /** Where a run's rules program goes (`ScoringBridge.setRules`). */
   readonly physicsController: { readonly scoringBridge: NonNullable<RunRulesTarget['scoringBridge']> } | null
   accessibility: import('../game-elements').AccessibilityConfig
@@ -146,12 +149,19 @@ export class GameLifecycle {
         if (pauseOverlay) pauseOverlay.classList.remove('hidden')
         this.host.uiManager?.showPauseMenu(this.buildPauseMenuSettings(), {
           onResume: () => this.togglePause(),
-          onRestart: () => { void this.startGame() },
+          ...(this.host.party.isActive()
+            ? { restartLabel: 'Leave Match', onRestart: () => this.host.party.confirmLeave() }
+            : { onRestart: () => { void this.startGame() } }),
           onSettingsChange: (next) => this.applyPauseSettings(next),
         })
         void peekAudioEngine()?.suspend()
         break
       case GameState.GAME_OVER:
+        // A party turn: the match keeps the score. No best, breakdown, board or game-over screen.
+        if (this.host.party.endTurn(this.host.score)) {
+          this.host.updateHUD()
+          break
+        }
         {
           // A replay or live run someone else played is not this player's game (#444 Slice E).
           const ownGame = this.host.replayRecorder?.isRecording() ?? false
@@ -176,6 +186,7 @@ export class GameLifecycle {
         }
         break
     }
+    this.host.party.refresh()
   }
 
   private focusGameplayCanvas(): void {
@@ -213,6 +224,9 @@ export class GameLifecycle {
   }
 
   async startGame(): Promise<void> {
+    // Asked first, and synchronously: while a match is on, only its own turns start.
+    const party = this.host.party.claimStart()
+    if (party === 'refused') return
     // A `?challenge=<id>` link sets this game's seed and table (#444 Slice D).
     await getChallengeSystem().whenReady()
     if (this.host.signal.aborted) return
@@ -227,8 +241,9 @@ export class GameLifecycle {
     // Machine, seed and table are shared with the headless replay runner (`run-start.ts`, #528).
     const runStart: RunStartInput = {
       replay: replayPayload ? { seed: replayPayload.seed, machine: replayPayload.machine, cascade: replayPayload.cascade ?? null } : null,
-      challengeSeed: isReplaying ? null : getChallengeSystem().getActiveChallenge()?.seed ?? null,
-      campaign: this.host.campaignStartSelected,
+      challengeSeed: isReplaying || party ? null : getChallengeSystem().getActiveChallenge()?.seed ?? null,
+      party,
+      campaign: !party && this.host.campaignStartSelected,
       playfield: rules.playfield !== undefined,
     }
     const machine = resolveRunStart(runStart)
@@ -291,10 +306,10 @@ export class GameLifecycle {
 
     // Leaderboard context is set by the caller (Game)
     this.host.setGameState(GameState.PLAYING)
-    if (!isReplaying) this.host.ghostRace?.begin?.()
+    if (!isReplaying && !party) this.host.ghostRace?.begin?.()
 
     // Campaign rides on the vanilla table: the stage builds once the table is live.
-    if (this.host.campaignStartSelected && !isReplaying) {
+    if (runStart.campaign && !isReplaying) {
       this.host.enterCampaignStage()
     }
   }

@@ -42,9 +42,22 @@ const EMPTY_BREAKDOWN: MutableBreakdown = {
 
 export class ScoringBreakdownManager {
   private breakdown: MutableBreakdown = { ...EMPTY_BREAKDOWN }
+  /** The profile owner's numbers while a party match borrows the counter. */
+  private owners: MutableBreakdown | null = null
 
   constructor() {
     this.breakdown = this.loadFromStorage()
+  }
+
+  /** Count in memory only until `giveBack`: other people's party turns are not the profile's. */
+  borrow(): void {
+    this.owners ??= { ...this.breakdown }
+  }
+
+  giveBack(): void {
+    if (!this.owners) return
+    this.breakdown = this.owners
+    this.owners = null
   }
 
   reset(): void {
@@ -110,6 +123,7 @@ export class ScoringBreakdownManager {
   }
 
   private persist(): void {
+    if (this.owners) return
     try {
       profileStore.writeText('scoringBreakdown', JSON.stringify(this.breakdown))
     } catch (error) {

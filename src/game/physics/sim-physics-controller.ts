@@ -30,7 +30,7 @@ import { FIXED_TIMESTEP, GameSimClock } from '../../core/sim-clock'
 import type { InputFrame, ReplayRecorder, ReplayRunner } from '../../game-elements'
 import { createTimerScope } from '../../core/timers'
 import { isFixedStepReplay } from '../../replay/replay-recorder'
-import type { ReplaySnapshotResult } from '../../replay/replay-snapshot'
+import type { ReplaySnapshotResult, ReplayWorldFingerprint } from '../../replay/replay-snapshot'
 
 export type StepInputActions = {
   handleFlipperLeft: (p: boolean) => void
@@ -210,6 +210,15 @@ export class SimPhysicsController {
   /** Outcome of the last replay's frame-0 snapshot check (null until a replay plays). */
   getLastReplaySnapshotResult(): ReplaySnapshotResult | null {
     return this.replaySnapshots.getLast()
+  }
+
+  /**
+   * A party turn starts: nothing is held over from the last player, and after the first turn the
+   * world goes back to the first turn's frame 0, so every player's run starts identically.
+   */
+  prepareSharedStart(start: ReplayWorldFingerprint | null): void {
+    this.wasmOwner?.releaseFlippers()
+    this.replaySnapshots.primeStart(start)
   }
 
   /** Flippers and plunger are driven by the input actions; only the nudge is applied here. */

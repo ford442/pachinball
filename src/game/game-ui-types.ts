@@ -48,5 +48,7 @@ export interface PauseMenuSettings {
 export interface PauseMenuHandlers {
   onResume: () => void
   onRestart: () => void
+  /** What the restart button says instead ("Leave Match" in party mode). */
+  restartLabel?: string
   onSettingsChange: (next: PauseMenuSettings) => void
 }

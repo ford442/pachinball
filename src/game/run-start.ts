@@ -15,6 +15,7 @@ import { LEGACY_RULES_HASH, VANILLA_RULES_HASH, runRulesOf, vanillaRunRules, typ
 import type { MachineDescriptor } from '../schemas/machine'
 import { playfieldFeeders, type TablePlayfield } from '../table/playfield'
 import { freshNudgeState, type NudgeState } from './physics/types'
+import type { PartyMatch } from '../party/party-match'
 
 /** What `resolveRunStart` needs to know about the run being started. */
 export interface RunStartInput {
@@ -22,6 +23,8 @@ export interface RunStartInput {
   replay: { seed: number; machine?: 'weekly'; cascade?: Parameters<ReturnType<typeof getDailyCascadeState>['beginReplay']>[0] } | null
   /** A `?challenge=` link's seed (live games only). */
   challengeSeed: number | null
+  /** A party match's turn (live games only): the seed and table every player of the match gets. */
+  party?: Pick<PartyMatch, 'seed' | 'table'> | null
   /** The campaign was selected from the menu (live games only). */
   campaign: boolean
   /** The run's rules carry a playfield (#658): the machine's table, whatever the menu or a link selects. */
@@ -38,7 +41,12 @@ export function resolveRunStart(input: RunStartInput): StartMachine {
   // A replay plays on the cascade table it was recorded on, whatever this
   // player has selected; their own next game gets their selection back (#444).
   if (input.replay) dailyState.beginReplay(input.replay.cascade ?? null)
-  else {
+  else if (input.party) {
+    // The match's table, borrowed the same way for each of its turns; the match gives it back when it ends.
+    const { table, seed } = input.party
+    dailyState.beginReplay(table.kind === 'cascade' ? table.cascade : null)
+    return table.kind === 'weekly' ? { kind: 'weekly', seed } : { kind: table.kind }
+  } else {
     dailyState.endReplay()
     // Back to vanilla before the run is named: its tape and its board must not cite a seeded table it never played.
     if (input.playfield) dailyState.setMode('vanilla')
@@ -57,6 +65,7 @@ export function resolveRunStart(input: RunStartInput): StartMachine {
 export function startSeed(machine: StartMachine, input: RunStartInput): number {
   const dailyState = getDailyCascadeState()
   if (input.replay) return input.replay.seed ?? randomU32Seed()
+  if (input.party) return input.party.seed
   if (machine.kind === 'weekly') return machine.seed
   if (machine.kind === 'cascade' && dailyState.getMode() === 'daily') {
     const layout = dailyState.ensureLayout()

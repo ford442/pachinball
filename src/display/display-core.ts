@@ -366,6 +366,16 @@ export class DisplaySystem {
     return this.lcdOverlayLayer.getStoryText()
   }
 
+  /** The big call on the LCD (party mode); empty when none. */
+  get callout(): string {
+    return this.lcdOverlayLayer.getCallout()
+  }
+
+  /** Put a big call over the LCD until it is cleared with ''. */
+  setCallout(text: string): void {
+    this.lcdOverlayLayer.setCallout(text)
+  }
+
   /** Set story text for adventure mode */
   setStoryText(text: string): void {
     this.lcdOverlayLayer.setStoryText(text)
