@@ -84,6 +84,7 @@ export interface PhysicsWorld extends ClassHandle {
   addPinField(_0: number, _1: number, _2: number, _3: number, _4: number, _5: number, _6: number, _7: number, _8: number, _9: number, _10: number, _11: number, _12: number, _13: number, _14: number, _15: number, _16: number, _17: number, _18: number, _19: number, _20: number, _21: number): number;
   addForceField(_0: number, _1: number, _2: number, _3: number, _4: number, _5: number, _6: number, _7: number, _8: number, _9: number, _10: number, _11: number, _12: number, _13: number, _14: boolean): number;
   addAxisPullField(_0: number, _1: number, _2: number, _3: number, _4: number, _5: number, _6: boolean): number;
+  addPointPullField(_0: number, _1: number, _2: number, _3: number, _4: number, _5: number, _6: number, _7: boolean): number;
   setForceFieldVector(_0: number, _1: number, _2: number, _3: number): void;
   addKinematicMover(_0: number, _1: number, _2: number, _3: number, _4: number, _5: number, _6: number, _7: number, _8: number, _9: number, _10: number, _11: number): number;
   addKinematicMoverShaped(_0: number, _1: number, _2: number, _3: number, _4: number, _5: number, _6: number, _7: number, _8: number, _9: number, _10: number, _11: number, _12: number): number;

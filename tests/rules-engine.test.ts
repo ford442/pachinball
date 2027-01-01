@@ -27,6 +27,7 @@ function recordingSink() {
     ballSave: (ticks) => calls.push(['ballSave', ticks]),
     kickback: (impulse) => calls.push(['kickback', impulse]),
     resetBank: (bank) => calls.push(['resetBank', bank]),
+    setMagnet: (magnet, ticks) => calls.push(['setMagnet', magnet, ticks]),
     display: (state) => {
       display = state
       calls.push(['display', state])
@@ -226,6 +227,23 @@ describe('RulesEngine: a machine program', () => {
     expect(calls).toEqual([['award', 250, 'fire-target:f', 1, null], ['award', 5000, 'bank:fire', 1, null]])
     engine.tick()
     expect(calls.at(-1)).toEqual(['resetBank', 'fire'])
+  })
+
+  it('switches magnets by name, and hears of a captured ball by the magnet\'s id', () => {
+    const { sink, calls } = recordingSink()
+    const engine = new RulesEngine(rulesWith({
+      handlers: [
+        { on: 'target', do: [{ magnetPulse: { magnet: 'forge', ticks: 90 } }, { magnetOn: 'ice' }] },
+        { on: 'magnetCapture', id: 'forge', do: [{ magnetOff: 'forge' }, { award: { points: 100, source: 'hold:{id}' } }, { kickback: { impulse: [1, 0, -5] } }] },
+      ],
+    }), sink)
+    engine.dispatch('target', { id: 'f' })
+    engine.dispatch('magnetCapture', { id: 'ice' })
+    engine.dispatch('magnetCapture', { id: 'forge' })
+    expect(calls).toEqual([
+      ['setMagnet', 'forge', 90], ['setMagnet', 'ice', null],
+      ['setMagnet', 'forge', 0], ['award', 100, 'hold:forge', 1, null], ['kickback', [1, 0, -5]],
+    ])
   })
 
   it('an ended mode raises modeEnd at once; a ruleset that loops throws instead of hanging', () => {

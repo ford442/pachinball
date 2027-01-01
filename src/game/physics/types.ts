@@ -19,6 +19,7 @@ import type { PhysicsBody } from '../../core/physics-api'
 import type { Vec3Like } from '../../core/vec3-scalar'
 import type { BumperRef, PhysicsBinding } from '../../game-elements/types'
 import type { LaneSensorDef } from '../../objects/object-lane-sensors'
+import type { MagnetCapture } from '../../table/magnet-bank'
 import type { TargetHit } from '../../table/target-bank'
 import type { BallType } from '../../config'
 import type { CameraMode } from '../../game-elements'
@@ -93,6 +94,10 @@ export interface TableObjectsSim {
   deactivateTarget(body: PhysicsBody): TargetHit | null
   /** Stand a target bank up again (the rules' `resetBank`). */
   resetTargetBank(bank: string): void
+  /** Switch a magnet (the rules' `magnetOn` / `magnetOff` / `magnetPulse`): null = on, N = for N ticks, 0 = off. */
+  setMagnet(id: string, ticks: number | null): void
+  /** Count this step's holds; returns the ones it completed (valid until the next call). */
+  updateMagnets(balls: readonly PhysicsBody[]): readonly MagnetCapture[]
   activateBumperHit(body: PhysicsBody): void
 }
 

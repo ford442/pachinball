@@ -133,6 +133,7 @@ uint64_t digestField(const ForceFieldDesc& f) {
     // Only for the newer modes, so a world of plain directional fields hashes
     // exactly as it did before the mode existed.
     if (f.mode != ForceMode::Directional) { h.u32(static_cast<uint32_t>(f.mode)); h.f32(f.strength); }
+    if (f.mode == ForceMode::Point) { h.f32(f.maxPull); h.f32(f.damping); }
   });
 }
 

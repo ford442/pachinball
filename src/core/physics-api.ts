@@ -204,6 +204,33 @@ export function supportsAxisPullFields(world: PhysicsWorldSink): world is Physic
   return typeof (world as Partial<AxisPullWorldSink>).createAxisPullField === 'function'
 }
 
+/**
+ * A magnet: a sphere that pulls every dynamic ball inside toward `center`, by
+ * min(strength × (1 − d / radius), maxPull), and brakes it by the same falloff. The pull alone
+ * would let a passing ball out as fast as it came in; the braking is what catches it.
+ */
+export interface PointPullFieldSpec {
+  /** Where a caught ball comes to rest: its centre, not the deck under it. */
+  center: PhysicsVector
+  radius: number
+  /** Slope of the falloff, m/s². */
+  strength: number
+  /** The most it pulls with, m/s². */
+  maxPull: number
+  /** Braking at the centre, 1/s. */
+  damping: number
+}
+
+/** Optional capability, like `AxisPullWorldSink`: Rapier has no force fields, so a magnet is dead there. */
+export interface PointPullWorldSink {
+  /** The returned fixed body owns the field: disabling it disables the pull. */
+  createPointPullField(spec: PointPullFieldSpec): PhysicsBody
+}
+
+export function supportsPointPullFields(world: PhysicsWorldSink): world is PhysicsWorldSink & PointPullWorldSink {
+  return typeof (world as Partial<PointPullWorldSink>).createPointPullField === 'function'
+}
+
 /** The value namespace builders construct descriptors from (`typeof RAPIER` satisfies it). */
 export interface PhysicsApi {
   readonly RigidBodyDesc: {

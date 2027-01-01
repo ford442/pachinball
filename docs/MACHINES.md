@@ -43,7 +43,8 @@ share descriptor containing `lamps` because machine schemas reject unknown keys.
   "elements": [
     { "kind": "bumper", "x": 0, "z": 12, "scale": 1.2, "color": "#ff5a1f" },
     { "kind": "wall", "from": { "x": -9.9, "z": 4 }, "to": { "x": -6.5, "z": 0.5 } },
-    { "kind": "target", "from": { "x": -3, "z": 0.4 }, "to": { "x": -1, "z": 0 }, "id": "i", "bank": "fire" }
+    { "kind": "target", "from": { "x": -3, "z": 0.4 }, "to": { "x": -1, "z": 0 }, "id": "i", "bank": "fire" },
+    { "kind": "magnet", "x": 0, "z": 2.5, "id": "forge" }
   ]
 }
 ```
@@ -51,7 +52,7 @@ share descriptor containing `lamps` because machine schemas reject unknown keys.
 Absent, the table is today's, so older machines, share links and tapes are unchanged. Present, its
 `elements` are added to today's table minus what `omit` names. Schema and limits:
 `src/schemas/playfield.ts`; colliders: `src/table/playfield.ts`, called by the builders and by the
-headless replay table in one order (bumpers, pachinko field, walls, targets).
+headless replay table in one order (bumpers, pachinko field, walls, targets, magnets).
 
 | Part | Meaning |
 |------|---------|
@@ -59,6 +60,7 @@ headless replay table in one order (bumpers, pachinko field, walls, targets).
 | `bumper` | `x` in [-9, 8], `z` in [-1, 19], optional `scale` in [0.6, 1.6] (default 1) and `color` |
 | `wall` | a straight wall between two ends, `x` in [-9.9, 8.4], `z` in [-1.5, 19.9], at least 0.5 long, optional `color` |
 | `target` | a drop target: a plate between two ends in a wall's range, 0.5 to 3 long, optional `id`, `bank` and `color` |
+| `magnet` | `x` in [-9, 7.4], `z` in [-1, 19], a unique `id`, optional `radius` in [1, 4] (default 2.5), `pull` in [10, 80] m/s² (default 40), `holdTicks` in [1, 240] (default 45) and `color`; `x + radius` ≤ 8.4, so none reaches into the launch lane |
 
 A **target** goes down when a ball hits it: it sinks into the deck, goes dark, and its collider is off, so
 the next ball rolls over it. In a `bank` it stays down until the rules' `resetBank` or the next run;
@@ -66,13 +68,20 @@ without one it comes back after `GameConfig.gameplay.targetRespawnTime` (5 s), l
 raises `target` and the last one down raises `bankComplete` (docs/RULES.md "Targets and banks"). Ids are
 unique, and `catcher` is taken. A program that names a bank the playfield does not have is rejected.
 
+A **magnet** is a ring in the deck that does nothing until the rules switch it on (`magnetOn`, `magnetPulse`);
+then the ring lights and every ball within `radius` is pulled to its middle and braked, so it stays there.
+`pull` is the most it pulls with, and the table's own tilt is 5.7 m/s², so a weak magnet only bends a ball's
+path. A ball inside 0.6 of the middle for `holdTicks` steps in a row raises `magnetCapture`
+(docs/RULES.md "Magnets"). Every magnet is off at the start of a run. Rapier has no force fields: on the degrade
+path a magnet never pulls, so a program should not depend on a capture to go on.
+
 - At most 32 elements. +z is up the table; the launch lane (x ≥ 8.5) is out of reach.
-- Pins give way: the pachinko field leaves a ball's width free around every element.
+- Pins give way: the pachinko field leaves a ball's width free around every element, and around a ball a magnet holds.
 - **A tape verifies without Chromium only if `omit` names `nanoLoom` and `prismCore`**: the headless
   runner has no nano loom or prism core and reports a table where one is in play as skipped
   (docs/HEADLESS_REPLAY.md).
 - The geometry is part of the run rules: two machines with the same rules and different tables have
-  different `rulesHash`es (a target's `id` and `bank` count too), so they never share a leaderboard, and a tape carries its table inline
+  different `rulesHash`es (a target's `id` and `bank` and everything about a magnet but its colour count too), so they never share a leaderboard, and a tape carries its table inline
   (docs/RULES.md "`rulesHash`"). `color` is presentation and does not change the hash.
 - A playfield needs `seedPolicy: "vanilla"`. Its table is the machine's own, so Daily Cascade, the
   weekly machine, Free Play and "Table of the Week" are not offered on it.
@@ -106,23 +115,31 @@ that fails to load or validate boots the vanilla table with a `bootWarn`.
 
 `public/machines/weeks-on-fire.json` is the first machine that is data only: no table-specific
 TypeScript. It is the classic cabinet with the `NEON_HELIX` track, an orange border (`#ff5a1f`), and
-since #658 slice 2 its own playfield and program:
+its own playfield and program (#658, #673):
 
 - **Table.** The vanilla bumpers, the mag spin, the nano loom and the prism core are out. Six bumpers climb
-  around a big one in the catcher's ring, two walls feed the middle, and the pins stand between them.
+  around a big one in the catcher's ring, two long walls feed the middle, and the pins stand between them.
   Without those three feeders most runs verify in Node; the ball trap, a jackpot and FEVER still
   need Chromium.
 - **FIRE**, four drop targets above the flippers (250 each). Completing them pays 2,500 × the number of
-  completions this run and starts **On Fire**: every award doubled for 900 ticks (15 s). The bank stands
-  up again when the fire goes out, by the clock or on a drain. The third completion adds a ball.
+  completions this run, turns the cabinet orange and wakes **the forge**, a magnet in the middle of the
+  table. The bank stays down. The third completion adds a ball.
+- **The forge** catches the next ball that comes near, holds it for ¾ s and throws it at the bank, which has
+  just stood up again, now worth double. Each throw before the ball drains raises the multiplier on
+  everything by one, up to 4×; a drain puts it back to 1×. A forge that catches nothing for 60 s goes cold:
+  the bank stands up and the streak does not grow (this is also what keeps the table playable on Rapier,
+  where a magnet is dead).
 - **Embers**, two targets under the big bumper (100 each): 1,000 and a 10 s ball save. They come back
   after 15 s.
-- The rest is the vanilla program, its `target` handler narrowed to the catcher. Five lamps show
-  what is down.
+- The rest is the vanilla program, its `target` handler narrowed to the catcher. Nine lamps show what is
+  down, whether the forge is lit and the multiplier.
 
-`tests/replays/weeks-on-fire.json` is its golden tape: both banks, the mode, and a target hit again after
-its reset. The new rules have a new `rulesHash`, so its board starts empty; `profile.bests` is kept by
-machine id, so a player's best from the old table still shows on the start screen until it is beaten.
+`tests/replays/weeks-on-fire-magnet.json` is its golden tape: a bank, a capture, the throw, letters at double
+value and the drain that ends the streak. `tests/replays/weeks-on-fire.json` was recorded on the table as it
+was before the magnet; it carries that table inline and still replays to the same result
+(`tests/fixtures/machines/weeks-on-fire-2026.json` is the machine, for re-recording). New rules have a new
+`rulesHash`, so the board started empty again; `profile.bests` is kept by machine id, so a player's best from
+an older table still shows on the start screen until it is beaten.
 
 **Placeholder clips:** its `backbox` reuses the default
 `public/backbox/{attract,reach,fever}` clips until the real Weeks on Fire clips

@@ -90,7 +90,7 @@ type HandlePlumbing = 'isAliasOf' | 'deleteLater' | 'isDeleted' | 'clone'
  */
 export type LegacyOptionalBinding =
   | 'setBodyType' | 'getBodyType'
-  | 'addStaticCone' | 'addPinField' | 'getPinFieldPinCount' | 'addAxisPullField'
+  | 'addStaticCone' | 'addPinField' | 'getPinFieldPinCount' | 'addAxisPullField' | 'addPointPullField'
   | 'getNaNQuarantineCount' | 'getNaNQuarantineBodyId'
 
 /**

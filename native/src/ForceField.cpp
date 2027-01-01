@@ -8,6 +8,7 @@
 #include "PhysicsWorld.h"
 #include "Boundary.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace pachinball {
@@ -28,6 +29,21 @@ int forceFieldIndex(int fieldId, std::size_t count) {
   return idx < count ? static_cast<int>(idx) : -1;
 }
 
+/** A Point parameter: finite and not negative (a negative strength or damping would throw the ball out). */
+float magnitude(float value) {
+  return std::isfinite(value) && value > 0.f ? value : 0.f;
+}
+
+/** ForceMode::Point's push on a body at `offset` from the centre, d = |offset| < radius. */
+Vec3 pointPull(const ForceFieldDesc& field, const Vec3& offset, float d, const Vec3& velocity, float mass, float dt) {
+  const float falloff = 1.f - d / field.halfExtents.x;
+  const float pull = std::min(field.strength * falloff, field.maxPull);
+  // Braking that would do more than stop the body within the substep would turn it around.
+  const float stop = (field.acceleration ? 1.f : mass) / dt;
+  const float brake = std::min(field.damping * falloff, stop);
+  return offset * (-pull / std::max(d, POINT_PULL_CORE)) - velocity * brake;
+}
+
 } // namespace
 
 int PhysicsWorld::addForceField(const ForceFieldDesc& desc) {
@@ -38,6 +54,11 @@ int PhysicsWorld::addForceField(const ForceFieldDesc& desc) {
   d.rotation = sanitizedRotation(desc.rotation);
   // The vector is runtime state (snapshotted): it must stay finite.
   if (!isFiniteVec3(d.force)) d.force = Vec3::zero();
+  if (d.mode == ForceMode::Point) {
+    d.strength = magnitude(d.strength);
+    d.maxPull = magnitude(d.maxPull);
+    d.damping = magnitude(d.damping);
+  }
   fields_.push_back(d);
   return FORCE_FIELD_ID_BASE - (static_cast<int>(fields_.size()) - 1);
 }
@@ -55,7 +76,7 @@ void PhysicsWorld::setForceFieldVector(int fieldId, float fx, float fy, float fz
   fields_[static_cast<std::size_t>(idx)].force = force;
 }
 
-void PhysicsWorld::applyForceFields() {
+void PhysicsWorld::applyForceFields(float dt) {
   if (fields_.empty()) return;
 
   for (int i = 0; i < bodies_.denseCount(); ++i) {
@@ -71,10 +92,15 @@ void PhysicsWorld::applyForceFields() {
       if (!groupsInteract(body.getMembership(), body.getFilter(),
                           field.membership, field.filter)) continue;
 
-      const Vec3 local = field.rotation.conjugate().rotate(body.getPosition() - field.center);
+      const Vec3 offset = body.getPosition() - field.center;
+      const Vec3 local = field.rotation.conjugate().rotate(offset);
 
       Vec3 dir;
-      if (field.mode == ForceMode::AxisPull) {
+      if (field.mode == ForceMode::Point) {
+        const float d = offset.length();
+        if (!(d < field.halfExtents.x)) continue;
+        dir = pointPull(field, offset, d, body.getVelocity(), mass, dt);
+      } else if (field.mode == ForceMode::AxisPull) {
         const float radius = field.halfExtents.x;
         const float d = std::sqrt(local.x * local.x + local.z * local.z);
         if (std::fabs(local.y) > field.halfExtents.y) continue;

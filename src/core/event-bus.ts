@@ -171,20 +171,6 @@ export interface PachinballEventMap {
     isOpen: boolean
   }
 
-  // Drop Target events
-  'drop-target:hit': {
-    targetId: string
-    bankId: string
-    position: { x: number; y: number; z: number }
-  }
-  'drop-target:bank-complete': {
-    bankId: string
-    targetCount: number
-  }
-  'drop-target:bank-reset': {
-    bankId: string
-  }
-
   // Adventure Goal events
   'goal:progress': {
     goalId: string

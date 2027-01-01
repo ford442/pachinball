@@ -257,7 +257,7 @@ void PhysicsWorld::substep(float dt, int substepIndex) {
     substepStartRotations_[static_cast<std::size_t>(i)] = bodies_.view(i).getRotation();
   }
 
-  applyForceFields();
+  applyForceFields(dt);
 
   bodies_.integrateAll(dt, params_.gravity);
   quarantineNonFinite(substepIndex);

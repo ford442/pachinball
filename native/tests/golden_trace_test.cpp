@@ -309,6 +309,42 @@ uint64_t sleepTrace() {
   return h.value();
 }
 
+/**
+ * Magnets (#673): a tilted deck with two of them. Balls roll in at speed, one
+ * magnet pulses, and both let go of what they hold.
+ */
+uint64_t magnetTrace() {
+  PhysicsWorld w;
+  w.setGravity(0.f, -9.81f, -5.7f);
+  w.addStaticBox(0.f, -0.5f, 0.f, 9.f, 0.5f, 12.f, 0.f, 0.f, 0.f, 1.f, 0.4f, 0.14f);
+  w.addStaticBox(0.f, 0.5f, -10.5f, 9.f, 1.f, 0.5f, 0.f, 0.f, 0.f, 1.f, 0.4f, 0.2f);
+
+  ForceFieldDesc magnet;
+  magnet.mode = ForceMode::Point;
+  magnet.center = {-2.f, 0.2f, 0.f};
+  magnet.halfExtents = {2.5f, 2.5f, 2.5f};
+  magnet.strength = 120.f;
+  magnet.maxPull = 40.f;
+  magnet.damping = 6.f;
+  magnet.acceleration = true;
+  w.addForceField(magnet);
+  magnet.center = {2.5f, 0.2f, -2.f};
+  magnet.maxPull = 25.f;
+  magnet.damping = 3.f;
+  magnet.acceleration = false;
+  const int weak = w.addForceField(magnet);
+
+  for (int i = 0; i < 8; ++i) {
+    const float fi = static_cast<float>(i);
+    w.createRigidBody(ball(-4.f + 1.1f * fi, 0.2f, 6.f + 0.3f * static_cast<float>(i % 3), 0.4f * static_cast<float>((i % 3) - 1), 0.f, -5.f - fi));
+  }
+  return runTrace(w, 240, [&](int f) {
+    const uint32_t groups = (f / 50) % 2 == 0 ? COLLISION_GROUPS_ALL : 0u;
+    w.setCollisionGroups(weak, groups, groups);
+    if (f == 180) w.setForceFieldEnabled(FORCE_FIELD_ID_BASE, false);
+  });
+}
+
 bool printGolden() {
   const char* v = std::getenv("PACHINBALL_PRINT_GOLDEN");
   return v && *v && std::strcmp(v, "0") != 0;
@@ -339,8 +375,13 @@ TEST_CASE("golden trace: sleep", "[golden]") {
   checkGolden("sleep", sleepTrace(), 0x6a6c28ba67eddba5ull);
 }
 
+TEST_CASE("golden trace: magnets", "[golden]") {
+  checkGolden("magnet", magnetTrace(), 0x85c6b925a4446154ull);
+}
+
 TEST_CASE("golden traces are reproducible within one build", "[golden]") {
   CHECK(tableTrace() == tableTrace());
   CHECK(fastTrace() == fastTrace());
   CHECK(sleepTrace() == sleepTrace());
+  CHECK(magnetTrace() == magnetTrace());
 }

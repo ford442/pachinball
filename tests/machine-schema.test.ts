@@ -29,7 +29,7 @@ const shipped = (id: string): MachineDescriptor => readJson(join(machineDir, `${
 
 /** Machines that play their own rules or table, and the board they own. The others play vanilla's. */
 const OWN_RULES_HASH: Record<string, string> = {
-  'weeks-on-fire': 'daca8837116347883503c679831e192c60d33b70e7060a0f6ecf1f1c6cfd4358',
+  'weeks-on-fire': '0f42f0fb6ea3d86703702a5ca034e0faff27e0e0fc1644d560d8f5694e2a4026',
 }
 
 const errorsOf = (raw: unknown): string[] => {
@@ -63,9 +63,12 @@ describe('shipped machines (public/machines)', () => {
     })
   }
 
-  it('the Weeks on Fire tape was recorded on the machine that ships, and omits the feeders Node cannot replay', () => {
-    const tape = readJson(join(root, 'tests/replays/weeks-on-fire.json')) as { replay: { rulesHash: string } }
-    expect(tape.replay.rulesHash).toBe(OWN_RULES_HASH['weeks-on-fire'])
+  it('the Weeks on Fire tapes name the machine they were recorded on, and it omits the feeders Node cannot replay', () => {
+    const tapeHash = (name: string) => (readJson(join(root, `tests/replays/${name}.json`)) as { replay: { rulesHash: string } }).replay.rulesHash
+    expect(tapeHash('weeks-on-fire-magnet')).toBe(OWN_RULES_HASH['weeks-on-fire'])
+    // The table as it was before its magnet (#673): its tape keeps replaying, on a board of its own.
+    const old = validateMachine(readJson(join(root, 'tests/fixtures/machines/weeks-on-fire-2026.json')))
+    expect(old.ok && rulesHash(runRulesOf(old.descriptor))).toBe(tapeHash('weeks-on-fire'))
     expect(shipped('weeks-on-fire').playfield?.omit).toEqual(expect.arrayContaining(['nanoLoom', 'prismCore']))
   })
 

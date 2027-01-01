@@ -359,6 +359,10 @@ std::vector<uint8_t> run(PhysicsWorld& w, const uint8_t* data, std::size_t size)
         f.acceleration = in.flag();
         f.mode = static_cast<ForceMode>(in.u8() % 4);
         f.strength = in.range(20.f);
+        if (f.mode == ForceMode::Point) {
+          f.maxPull = in.rangeOrNonFinite(50.f);
+          f.damping = in.rangeOrNonFinite(50.f);
+        }
         const int id = w.addForceField(f);
         ++ids.staticCount;
         if (id != STATIC_HANDLE_OVERFLOW) {

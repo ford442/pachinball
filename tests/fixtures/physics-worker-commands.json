@@ -38,6 +38,7 @@
     "addPinField": "addPinField",
     "addForceField": "addForceField",
     "addAxisPullField": "addForceField",
+    "addPointPullField": "addForceField",
     "setForceFieldEnabled": "setForceFieldEnabled",
     "setForceFieldVector": "setForceFieldVector",
     "addKinematicMover": "addKinematicMover",

@@ -28,6 +28,7 @@ import {
 } from '../objects/feeders/feeder-triggers'
 import type { BallTrapSim, BallTrapSimState, FeederSim, TableObjectsSim } from '../game/physics/types'
 import type { ZoneTriggerSystem } from '../game-elements/zone-trigger-system'
+import { MagnetBank, type MagnetCapture } from '../table/magnet-bank'
 import { CATCHER_TARGET_ID, TargetBank, type TargetHit } from '../table/target-bank'
 import {
   authorBallTrapBody,
@@ -54,9 +55,12 @@ import {
   type BumperSpec,
 } from '../table/table-colliders'
 import {
+  authorPlayfieldMagnet,
   authorPlayfieldTarget,
   authorPlayfieldWall,
+  magnetSpecOf,
   playfieldBumpers,
+  playfieldMagnets,
   playfieldPins,
   playfieldTargets,
   playfieldWalls,
@@ -71,6 +75,7 @@ const NO_BINDINGS: PhysicsBinding[] = []
 /** `GameObjects`' gameplay half: the bodies and state the tick and the input actions read. */
 export class HeadlessTable implements TableObjectsSim {
   private readonly targets = new TargetBank(() => GameConfig.gameplay.targetRespawnTime)
+  private readonly magnets = new MagnetBank()
   /** Slingshots first, then bumpers (as `GameObjects` keeps them across a rebuild). */
   private bumperRefs: BumperRef[] = []
   private bumperBodies: PhysicsBody[] = []
@@ -167,6 +172,16 @@ export class HeadlessTable implements TableObjectsSim {
     }
   }
 
+  /** `PlayfieldBuilder.createMagnets`. */
+  createPlayfieldMagnets(playfield: TablePlayfield): void {
+    for (const magnet of playfieldMagnets(playfield)) {
+      const body = authorPlayfieldMagnet(this.world, magnet)
+      if (!body) continue
+      this.magnets.add(body, magnetSpecOf(magnet))
+      this.mutableBodies.push(body)
+    }
+  }
+
   createRailColliders(): void {
     const rails = authorRailColliders(this.world, this.api)
     this.railBodies = [rails.left, rails.right, rails.leftFlipper, rails.rightFlipper]
@@ -186,11 +201,13 @@ export class HeadlessTable implements TableObjectsSim {
     this.bumperBodies = this.bumperBodies.filter((b) => !dropped.has(b))
     this.pinBodies = []
     this.targets.clear()
+    this.magnets.clear()
     this.createBumpers(layout?.bumpers ?? (playfield ? playfieldBumpers(playfield) : VANILLA_BUMPERS))
     this.createPachinkoField(layout, playfield)
     if (playfield) {
       this.createPlayfieldWalls(playfield)
       this.createPlayfieldTargets(playfield)
+      this.createPlayfieldMagnets(playfield)
     }
   }
 
@@ -220,9 +237,9 @@ export class HeadlessTable implements TableObjectsSim {
 
   updateBumpers(): void {}
 
-  /** `GameObjects.getWasmExportBodies`: the bound bodies, pins, rails, lanes and the drain. */
+  /** `GameObjects.getWasmExportBodies`: the bound bodies, pins, rails, lanes, magnets and the drain. */
   getWasmExportBodies(): PhysicsBody[] {
-    const bodies = [...this.bound, ...this.pinBodies, ...this.railBodies, ...this.laneSensors.getBodies()]
+    const bodies = [...this.bound, ...this.pinBodies, ...this.railBodies, ...this.laneSensors.getBodies(), ...this.magnets.bodies()]
     if (this.deathZone) bodies.push(this.deathZone)
     return bodies
   }
@@ -247,10 +264,19 @@ export class HeadlessTable implements TableObjectsSim {
     this.targets.resetBank(bank)
   }
 
+  setMagnet(id: string, ticks: number | null): void {
+    this.magnets.set(id, ticks)
+  }
+
+  updateMagnets(balls: readonly PhysicsBody[]): readonly MagnetCapture[] {
+    return this.magnets.update(balls)
+  }
+
   activateBumperHit(): void {}
 
-  resetTargets(): void {
+  resetPlayfield(): void {
     this.targets.reset()
+    this.magnets.reset()
   }
 
   // ---- Input actions' view ----

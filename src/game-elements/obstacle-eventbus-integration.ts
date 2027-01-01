@@ -68,19 +68,6 @@ export class ObstacleEventBusIntegration {
     this.eventBus.emit('gate:state-changed', { gateId, isOpen })
   }
 
-  // Drop Target Events
-  emitDropTargetHit(targetId: string, bankId: string, position: { x: number; y: number; z: number }): void {
-    this.eventBus.emit('drop-target:hit', { targetId, bankId, position })
-  }
-
-  emitDropTargetBankComplete(bankId: string, targetCount: number): void {
-    this.eventBus.emit('drop-target:bank-complete', { bankId, targetCount })
-  }
-
-  emitDropTargetBankReset(bankId: string): void {
-    this.eventBus.emit('drop-target:bank-reset', { bankId })
-  }
-
   // Scoring and Feedback Events
   emitPointsAwarded(amount: number, source: string, position?: { x: number; y: number; z: number }, multiplier?: number): void {
     this.eventBus.emit('points:awarded', { amount, source, position, multiplier })

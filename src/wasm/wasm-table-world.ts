@@ -32,6 +32,8 @@ import {
   type AxisPullFieldSpec,
   type AxisPullWorldSink,
   type PinFieldWorldSink,
+  type PointPullFieldSpec,
+  type PointPullWorldSink,
 } from '../core/physics-api'
 import type { PinFieldSpec } from '../core/pin-field'
 import type { WasmSimEngine } from './wasm-sim-engine'
@@ -104,7 +106,7 @@ export function volumeOf(desc: TableColliderDesc): { kind: VolumeKind; halfExten
   }
 }
 
-export class WasmTableWorld implements PhysicsWorldSink, PinFieldWorldSink, AxisPullWorldSink, WasmBodyHost {
+export class WasmTableWorld implements PhysicsWorldSink, PinFieldWorldSink, AxisPullWorldSink, PointPullWorldSink, WasmBodyHost {
   private readonly bodies = new Map<number, WasmBody>()
   private readonly colliders = new Map<number, WasmCollider>()
   private readonly joints = new Map<number, WasmRevoluteJoint>()
@@ -192,6 +194,14 @@ export class WasmTableWorld implements PhysicsWorldSink, PinFieldWorldSink, Axis
     const body = this.createRigidBody(new WasmRigidBodyDesc(PhysicsBodyType.Fixed))
     const field: AxisPullFieldSpec = { ...spec, center: { ...spec.center } }
     this.createCollider(new WasmColliderDesc({ kind: 'axisPullField', field }), body)
+    return body
+  }
+
+  /** A magnet, the same way: one fixed body that gates one C++ point-pull force field. */
+  createPointPullField(spec: PointPullFieldSpec): WasmBody {
+    const body = this.createRigidBody(new WasmRigidBodyDesc(PhysicsBodyType.Fixed))
+    const field: PointPullFieldSpec = { ...spec, center: { ...spec.center } }
+    this.createCollider(new WasmColliderDesc({ kind: 'pointPullField', field }), body)
     return body
   }
 

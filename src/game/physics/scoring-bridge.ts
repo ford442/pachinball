@@ -89,9 +89,13 @@ export class ScoringBridge {
       this.host.ballManager?.ballSaveSystem.grant(simClockMs(), ticks * FIXED_TIMESTEP * 1000)
     },
     kickback: (impulse, ctx) => {
-      ctx.ball?.applyImpulse({ x: impulse[0], y: impulse[1], z: impulse[2] }, true)
+      if (!ctx.ball) return
+      // The program means a standard ball: a light one (a small gold ball) leaves as fast, not three times faster.
+      const scale = ctx.ball.mass() / GameConfig.ball.mass
+      ctx.ball.applyImpulse({ x: impulse[0] * scale, y: impulse[1] * scale, z: impulse[2] * scale }, true)
     },
     resetBank: (bank) => this.host.gameObjects?.resetTargetBank(bank),
+    setMagnet: (magnet, ticks) => this.host.gameObjects?.setMagnet(magnet, ticks),
     display: (state) => this.host.eventBus.emit('display:set', RULES_DISPLAY[state]),
     emit: (event) => this.emitRulesEvent(event),
     cue: (cue) => this.host.eventBus.emit('rules:cue', cue),

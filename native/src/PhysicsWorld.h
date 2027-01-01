@@ -346,7 +346,7 @@ private:
 
   // ---- Force fields (ForceField.cpp) ------------------------------------
   /** Accumulate every enabled field's contribution; runs just before integration. */
-  void applyForceFields();
+  void applyForceFields(float dt);
 
   // ---- Kinematic bodies (KinematicBody.cpp) -----------------------------
   struct KinematicBodyTarget {

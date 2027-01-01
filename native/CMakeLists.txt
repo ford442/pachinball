@@ -290,6 +290,7 @@ if(NOT EMSCRIPTEN)
     tests/snapshot_test.cpp
     tests/sleeper_contact_test.cpp
     tests/axis_pull_field_test.cpp
+    tests/point_pull_field_test.cpp
     tests/state_hash_test.cpp
     tests/golden_trace_test.cpp
     tests/broadphase_test.cpp
