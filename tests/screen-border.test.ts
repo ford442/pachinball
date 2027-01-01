@@ -77,6 +77,7 @@ import { QualityTier } from '../src/game-elements/visual-language'
 import { CabinetLighting } from '../src/effects/cabinet-lighting'
 import { EventBus } from '../src/core/event-bus'
 import { DEFAULT_ACCESSIBILITY } from '../src/game-elements/accessibility-config'
+import { frameSchedules } from './helpers/frame-schedules'
 
 const DEFAULT: ScreenBorderAccessibility = { reducedMotion: false, photosensitiveMode: false, flashFrequencyMax: 2 }
 const PHOTOSENSITIVE: ScreenBorderAccessibility = { reducedMotion: false, photosensitiveMode: true, flashFrequencyMax: 1 }
@@ -199,6 +200,23 @@ describe('ScreenBorderModel', () => {
       expect(luminance(m.colors[0]!)).toBeLessThan(0.2)
     })
   })
+
+  it.each([['default', DEFAULT], ['photosensitive', PHOTOSENSITIVE]] as const)(
+    '%s fade to a steady state ends in the same place at every frame rate (#677)',
+    (_name, accessibility) => {
+      const ends = frameSchedules(0.5).map(({ frames }) => {
+        const m = modelIn(accessibility, DisplayState.IDLE, 0)
+        m.setDisplayState(DisplayState.ADVENTURE) // no pulse: the target holds still
+        for (const dt of frames) m.update(dt)
+        return [...m.colors[0]!]
+      })
+      const settled = modelIn(REDUCED, DisplayState.ADVENTURE, 0).colors[0]!
+      expect(Math.abs(ends[0]![2]! - settled[2])).toBeGreaterThan(0.01) // still on its way
+      for (const end of ends.slice(1)) {
+        end.forEach((v, c) => expect(Math.abs(v - ends[0]![c]!)).toBeLessThan(1e-6))
+      }
+    },
+  )
 
   describe('flash cap', () => {
     it('clamps the nominal 4 Hz and 10 Hz pulses to flashFrequencyMax', () => {

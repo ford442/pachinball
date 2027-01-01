@@ -292,7 +292,7 @@ export class EffectsSystem {
     this.jackpotSequenceController.updateSolidGoldPulse(dt)
   }
 
-  updateCabinetLighting(): void {
+  updateCabinetLighting(dt: number): void {
     const state: CabinetState = {
       cabinetLights: this.cabinetLights,
       decorativeLights: this.decorativeLights,
@@ -310,7 +310,7 @@ export class EffectsSystem {
       scene: this.scene,
     }
 
-    updateCabinetLighting(state)
+    updateCabinetLighting(state, dt)
 
     this.lightingMode = state.lightingMode
     this.lightingTimer = state.lightingTimer
@@ -354,7 +354,7 @@ export class EffectsSystem {
     this.slotLightTimer = 0
   }
 
-  updateSlotLighting(): void {
+  updateSlotLighting(dt: number): void {
     const state: CabinetState = {
       cabinetLights: this.cabinetLights,
       decorativeLights: this.decorativeLights,
@@ -371,7 +371,7 @@ export class EffectsSystem {
       accessibility: this.accessibility,
       scene: this.scene,
     }
-    updateSlotLighting(state)
+    updateSlotLighting(state, dt)
     this.slotLightTimer = state.slotLightTimer
   }
 
@@ -489,8 +489,8 @@ export class EffectsSystem {
     this.updateShards(dt)
     this.updateBloom()
     this.updateSolidGoldPulse(dt)
-    this.updateCabinetLighting()
-    this.updateSlotLighting()
+    this.updateCabinetLighting(dt)
+    this.updateSlotLighting(dt)
 
     this.screenEffectsController.updateScreenShake()
     this.updateRippleRings(dt)

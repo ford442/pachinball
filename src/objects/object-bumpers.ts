@@ -7,6 +7,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder'
 import { Scene } from '@babylonjs/core/scene'
 import type { PhysicsApi, PhysicsBody, PhysicsWorldSink } from '../core/physics-api'
+import { smoothingFactor } from '../core/smoothing'
 import { getMaterialLibrary } from '../materials'
 import type { PhysicsBinding, BumperVisual, BumperView } from '../game-elements/types'
 import { INTENSITY, STATE_PROFILES, PALETTE, color, emissive, stateEmissive } from '../game-elements/visual-language'
@@ -18,6 +19,11 @@ const SHELL_HEIGHT = 4.0
 const SHELL_CENTER_Y = 2.0
 /** Share of the shell (and pillar) left when a ball is behind it. */
 const SHELL_SEE_THROUGH = 0.2
+
+/** How fast a bumper eases toward its state colour, its hologram's, and a see-through shell's visibility (1/s). */
+const BODY_RATE = 5
+const HOLOGRAM_RATE = 8
+const SHELL_RATE = 10
 
 /**
  * Does the sight line from `eye` to `ball` pass through the upright cylinder at (x, z)? The part of
@@ -205,13 +211,15 @@ export class BumperBuilder {
     const time = performance.now() * 0.001
     // No white flashes in photosensitive or reduced-motion mode.
     const flash = view?.calm ? 0 : INTENSITY.ACTIVE
+    const bodyEase = smoothingFactor(BODY_RATE, dt)
+    const hologramEase = smoothingFactor(HOLOGRAM_RATE, dt)
 
     bumperVisuals.forEach((vis) => {
       const mat = vis.mesh.material as PBRMaterial
 
       // ---- Smooth emissive interpolation (lerp toward target) ----
       if (vis.currentEmissive && vis.targetEmissive) {
-        Color3.LerpToRef(vis.currentEmissive, vis.targetEmissive, dt * 5, vis.currentEmissive)
+        Color3.LerpToRef(vis.currentEmissive, vis.targetEmissive, bodyEase, vis.currentEmissive)
 
         // State entry flash - brief white flash on state transition
         if (vis.flashTimer && vis.flashTimer > 0) {
@@ -243,7 +251,7 @@ export class BumperBuilder {
           Color3.LerpToRef(
             holoMat.emissiveColor,
             vis.targetEmissive.scale(1.2),
-            dt * 8,
+            hologramEase,
             holoMat.emissiveColor
           )
         }
@@ -299,7 +307,7 @@ export class BumperBuilder {
       }
     }
     const pillar = vis.hologram!
-    const visibility = pillar.visibility + (target - pillar.visibility) * Math.min(1, dt * 10)
+    const visibility = pillar.visibility + (target - pillar.visibility) * smoothingFactor(SHELL_RATE, dt)
     pillar.visibility = visibility
     if (shell) shell.visibility = visibility
   }

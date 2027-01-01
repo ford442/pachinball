@@ -4,11 +4,17 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Scene } from '@babylonjs/core/scene'
 import type { DirectionalLight } from '@babylonjs/core/Lights/directionalLight'
 import type { BloomPipelineController } from './bloom-pipeline-types'
+import { smoothingFactor } from '../core/smoothing'
 import { GameConfig } from '../config'
 import type { AccessibilityConfig } from '../game-elements/accessibility-config'
 import type { TrackThemeProfile } from '../adventure/track-theme-profiles'
 import { LIGHTING, SURFACES, fogStateFor, lightingStateFor, TEMPERATURE, color, pulse } from '../game-elements/visual-language'
 import { TrackAmbientEffects } from './track-ambient-effects'
+
+/** How fast fog, lights, bloom and vignette ease toward the state or track theme (1/s). */
+const ATMOSPHERE_RATE = 2
+/** The bounce light follows the ball, so it eases faster. */
+const BOUNCE_RATE = 5
 
 export class AtmosphereController {
   private scene: Scene
@@ -123,44 +129,38 @@ export class AtmosphereController {
   }
 
   updateAtmosphere(dt: number, ballPos?: Vector3): void {
-    const lerpSpeed = dt * 2 // Smooth 0.5s transitions
+    const ease = smoothingFactor(ATMOSPHERE_RATE, dt)
     const time = performance.now() * 0.001
 
     // 1. State-based fog density & color (smooth lerp)
     if (this.scene.fogMode !== 0) {
-      this.scene.fogDensity += (this.targetFogDensity - this.scene.fogDensity) * lerpSpeed
-      this.scene.fogColor.r += (this.targetFogColor.r - this.scene.fogColor.r) * lerpSpeed
-      this.scene.fogColor.g += (this.targetFogColor.g - this.scene.fogColor.g) * lerpSpeed
-      this.scene.fogColor.b += (this.targetFogColor.b - this.scene.fogColor.b) * lerpSpeed
+      this.scene.fogDensity += (this.targetFogDensity - this.scene.fogDensity) * ease
+      Color3.LerpToRef(this.scene.fogColor, this.targetFogColor, ease, this.scene.fogColor)
     }
 
     // 2. Light temperature shift on key light
     if (this.keyLight) {
-      this.keyLight.diffuse.r += (this.targetKeyColor.r - this.keyLight.diffuse.r) * lerpSpeed
-      this.keyLight.diffuse.g += (this.targetKeyColor.g - this.keyLight.diffuse.g) * lerpSpeed
-      this.keyLight.diffuse.b += (this.targetKeyColor.b - this.keyLight.diffuse.b) * lerpSpeed
+      Color3.LerpToRef(this.keyLight.diffuse, this.targetKeyColor, ease, this.keyLight.diffuse)
 
       const lightState = lightingStateFor(this.currentAtmosphereState)
       const targetKey = this.trackAtmosphereActive
         ? this.targetTrackKeyIntensity * this.trackFlickerScale
         : lightState.key
-      this.keyLight.intensity += (targetKey - this.keyLight.intensity) * lerpSpeed
+      this.keyLight.intensity += (targetKey - this.keyLight.intensity) * ease
     }
 
     // 3. Rim light drama: intensity and color modulation per state
     if (this.rimLight) {
-      this.rimLight.intensity += (this.targetRimIntensity - this.rimLight.intensity) * lerpSpeed
-      this.rimLight.diffuse.r += (this.targetRimColor.r - this.rimLight.diffuse.r) * lerpSpeed
-      this.rimLight.diffuse.g += (this.targetRimColor.g - this.rimLight.diffuse.g) * lerpSpeed
-      this.rimLight.diffuse.b += (this.targetRimColor.b - this.rimLight.diffuse.b) * lerpSpeed
+      this.rimLight.intensity += (this.targetRimIntensity - this.rimLight.intensity) * ease
+      Color3.LerpToRef(this.rimLight.diffuse, this.targetRimColor, ease, this.rimLight.diffuse)
     }
 
     if (this.trackAtmosphereActive && this.bloomPipeline) {
       const bloomTarget = this.targetTrackBloom * this.trackFlickerScale
-      this.bloomPipeline.bloomWeight += (bloomTarget - this.bloomPipeline.bloomWeight) * lerpSpeed
+      this.bloomPipeline.bloomWeight += (bloomTarget - this.bloomPipeline.bloomWeight) * ease
       if (this.bloomPipeline.imageProcessing) {
         this.bloomPipeline.imageProcessing.vignetteWeight +=
-          (this.targetTrackVignette - this.bloomPipeline.imageProcessing.vignetteWeight) * lerpSpeed
+          (this.targetTrackVignette - this.bloomPipeline.imageProcessing.vignetteWeight) * ease
       }
     }
 
@@ -169,7 +169,7 @@ export class AtmosphereController {
       const distToBounce = Vector3.Distance(ballPos, this.bounceLight.position)
       const proximityBoost = Math.max(0, 1 - distToBounce / 15) * 0.4
       const targetIntensity = LIGHTING.BOUNCE.intensity + proximityBoost
-      this.bounceLight.intensity += (targetIntensity - this.bounceLight.intensity) * dt * 5
+      this.bounceLight.intensity += (targetIntensity - this.bounceLight.intensity) * smoothingFactor(BOUNCE_RATE, dt)
     }
 
     // 5. Breathing clear color: subtle pulsing in idle state

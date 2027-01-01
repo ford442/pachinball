@@ -8,6 +8,13 @@ import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import type { CabinetLight } from '../game-elements/types'
 import { PALETTE, INTENSITY, STATE_COLORS, emissive, pulse, lerpColor } from '../game-elements/visual-language'
 import type { AccessibilityConfig } from '../game-elements/accessibility-config'
+import { smoothingFactor } from '../core/smoothing'
+
+/** How fast the LED strips ease toward their colour, and toward the slot machine's (1/s). */
+const STRIP_RATE = 10
+const SLOT_STRIP_RATE = 15
+/** The mode, hit-flash and slot timers still count frames, as 60 fps ones. */
+const TIMER_FRAME = 0.016
 
 export type CabinetState = {
   cabinetLights: CabinetLight[]
@@ -93,7 +100,7 @@ export function createCabinetLighting(scene: Scene, cabinetLights: CabinetLight[
   })
 }
 
-export function updateCabinetLighting(state: CabinetState): void {
+export function updateCabinetLighting(state: CabinetState, dt: number): void {
   const { cabinetLights, decorativeLights, accessibility } = state
   const time = performance.now() * 0.001
 
@@ -102,13 +109,13 @@ export function updateCabinetLighting(state: CabinetState): void {
   } else if (state.isSolidGoldPulseActive) {
     // handled elsewhere (bloom/time)
   } else if (state.lightingTimer > 0) {
-    const dt = 0.016
-    state.lightingTimer -= dt
+    state.lightingTimer -= TIMER_FRAME
     if (state.lightingTimer <= 0) {
       state.lightingMode = 'normal'
     }
   }
 
+  const ease = smoothingFactor(STRIP_RATE, dt)
   cabinetLights.forEach((light, idx) => {
     let targetColor: Color3
 
@@ -137,8 +144,7 @@ export function updateCabinetLighting(state: CabinetState): void {
     } else {
       switch (state.lightingMode) {
         case 'hit': {
-          const dt = 0.016
-          state.hitFlashIntensity = Math.max(0, state.hitFlashIntensity - dt * 5)
+          state.hitFlashIntensity = Math.max(0, state.hitFlashIntensity - TIMER_FRAME * 5)
           const flashBoost = 1 + state.hitFlashIntensity * 2
           const flashColor = lerpColor(state.currentCabinetColor, PALETTE.WHITE, 0.5).toHexString()
           targetColor = emissive(flashColor, INTENSITY.FLASH * flashBoost)
@@ -161,7 +167,7 @@ export function updateCabinetLighting(state: CabinetState): void {
       }
     }
 
-    light.material.emissiveColor = Color3.Lerp(light.material.emissiveColor, targetColor, 0.016 * 10)
+    Color3.LerpToRef(light.material.emissiveColor, targetColor, ease, light.material.emissiveColor)
   })
 
   decorativeLights.forEach((mat) => {
@@ -188,12 +194,12 @@ export function updateCabinetLighting(state: CabinetState): void {
   })
 }
 
-export function updateSlotLighting(state: CabinetState): void {
+export function updateSlotLighting(state: CabinetState, dt: number): void {
   if (state.slotLightMode === 'idle') return
 
-  const dt = 0.016
-  state.slotLightTimer += dt
+  state.slotLightTimer += TIMER_FRAME
   const time = performance.now() * 0.001
+  const ease = smoothingFactor(SLOT_STRIP_RATE, dt)
 
   state.cabinetLights.forEach((light, idx) => {
     let targetColor: Color3
@@ -226,7 +232,7 @@ export function updateSlotLighting(state: CabinetState): void {
         targetColor = emissive(PALETTE.CYAN, INTENSITY.NORMAL)
     }
 
-    light.material.emissiveColor = Color3.Lerp(light.material.emissiveColor, targetColor, dt * 15)
+    Color3.LerpToRef(light.material.emissiveColor, targetColor, ease, light.material.emissiveColor)
   })
 }
 

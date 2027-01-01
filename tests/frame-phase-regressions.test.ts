@@ -56,6 +56,9 @@ describe('B1: visuals phase advances each effect once per frame', () => {
     for (const name of ['updateShards', 'updateBloom', 'updateCabinetLighting', 'updateSlotLighting'] as const) {
       expect(effects[name], name).toHaveBeenCalledTimes(1)
     }
+    // #677: the LED strips ease by the frame's own dt, not by an assumed 60 fps frame.
+    expect(effects.updateCabinetLighting).toHaveBeenCalledWith(1 / 60)
+    expect(effects.updateSlotLighting).toHaveBeenCalledWith(1 / 60)
   })
 })
 
