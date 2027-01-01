@@ -66,32 +66,39 @@ export interface WasmBoxBodyDesc {
 
 /**
  * A force region: an oriented box that pushes along `force` (updraft, conveyor,
- * solar wind), or — with `mode: 'axis-pull'` — a vertical well.
+ * solar wind), a vertical well (`mode: 'axis-pull'`) or a magnet (`mode: 'point'`).
  */
 export interface WasmForceFieldDesc {
   center:       Vec3
   /**
    * Box half-extents. In `axis-pull` mode `x` is the well's radius and `y` its
-   * half-height (`z` is unused).
+   * half-height (`z` is unused); in `point` mode `x` is the magnet's radius.
    */
   halfExtents:  Vec3
-  /** Ignored by `axis-pull`: the well's axis is always world Y. */
+  /** Directional mode only: a well's axis is always world Y, a magnet has none. */
   rotation?:    Quat
   /**
    * Acceleration in m/s² when `acceleration` is set, otherwise force in newtons.
-   * Required for the directional mode; ignored by `axis-pull`.
+   * Required for the directional mode; ignored by the others.
    */
   force?:       Vec3
   space?:       WasmForceSpace
   /** Mass-independent form — a light ball and a heavy one drift alike. */
   acceleration?: boolean
-  /** `directional` (default) pushes along `force`; `axis-pull` draws bodies toward the well's axis. */
-  mode?:        'directional' | 'axis-pull'
   /**
-   * `axis-pull` only: the pull at the axis (m/s² when `acceleration`, else
-   * newtons). It fades linearly to zero at the rim and acts horizontally only.
+   * `directional` (default) pushes along `force`; `axis-pull` draws bodies toward the well's axis;
+   * `point` draws them toward `center` and brakes them.
+   */
+  mode?:        'directional' | 'axis-pull' | 'point'
+  /**
+   * `axis-pull`: the pull at the axis (m/s² when `acceleration`, else newtons). It fades linearly
+   * to zero at the rim and acts horizontally only. `point`: the same falloff, toward the centre.
    */
   strength?:    number
+  /** `point` only: the most it pulls with. */
+  maxPull?:     number
+  /** `point` only: braking at the centre (1/s when `acceleration`), by the same falloff. */
+  damping?:     number
 }
 
 /** HEAPF32 view, rebuilt from `wasmMemory` when the runtime method is not exported. */
@@ -307,6 +314,15 @@ export function addForceField(world: World, desc: WasmForceFieldDesc): number {
       desc.center.x, desc.center.y, desc.center.z,
       desc.halfExtents.x, desc.halfExtents.y,
       desc.strength ?? 0,
+      desc.acceleration ?? false
+    )
+  }
+  if (desc.mode === 'point') {
+    if (!world?.addPointPullField) return -1
+    return world.addPointPullField(
+      desc.center.x, desc.center.y, desc.center.z,
+      desc.halfExtents.x,
+      desc.strength ?? 0, desc.maxPull ?? 0, desc.damping ?? 0,
       desc.acceleration ?? false
     )
   }

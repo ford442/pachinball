@@ -81,7 +81,7 @@ if (tapes === 0) throw new Error('no golden tape carries replay.initialSnapshot 
 
 // Opcodes of fuzz_command_stream.cpp (enum Op) that a table session is made of.
 const Op = { CreateBody: 0, CreateHinge: 10, SetHingeMotor: 11, AddStaticPlane: 13, AddStaticBox: 14, AddPinField: 19,
-  AddKinematicMover: 22, SetNextKinematicTransform: 23, Step: 31, SerializeSnapshot: 32, RestoreSnapshot: 33 }
+  AddKinematicMover: 22, SetNextKinematicTransform: 23, AddForceField: 26, Step: 31, SerializeSnapshot: 32, RestoreSnapshot: 33 }
 /** Deterministic filler (xorshift32): each op's arguments come from the bytes after it. */
 function stream(seed, ops) {
   let x = seed >>> 0 || 1
@@ -97,6 +97,7 @@ const sessions = {
   'plane-balls-steps': [Op.AddStaticPlane, Op.AddStaticBox, Op.CreateBody, Op.CreateBody, Op.Step, Op.Step, Op.Step, Op.SerializeSnapshot],
   'flipper-motor': [Op.AddStaticPlane, Op.CreateBody, Op.CreateHinge, Op.SetHingeMotor, Op.Step, Op.Step, Op.SerializeSnapshot, Op.RestoreSnapshot],
   'pins-mover': [Op.AddPinField, Op.AddKinematicMover, Op.CreateBody, Op.SetNextKinematicTransform, Op.Step, Op.SerializeSnapshot, Op.Step],
+  'fields-hold': [Op.AddStaticPlane, Op.AddForceField, Op.AddForceField, Op.AddForceField, Op.CreateBody, Op.CreateBody, Op.Step, Op.SerializeSnapshot, Op.Step, Op.RestoreSnapshot, Op.Step],
 }
 Object.entries(sessions).forEach(([name, ops], i) => {
   writeFileSync(join(corpus('fuzz_command_stream'), `seed-${name}.bin`), stream(0x9e3779b9 + i, ops))

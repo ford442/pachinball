@@ -1001,6 +1001,60 @@
         {
           "type": "object",
           "properties": {
+            "magnetOn": {
+              "type": "string",
+              "pattern": "^[a-z][a-zA-Z0-9_-]{0,31}$"
+            }
+          },
+          "required": [
+            "magnetOn"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "magnetOff": {
+              "type": "string",
+              "pattern": "^[a-z][a-zA-Z0-9_-]{0,31}$"
+            }
+          },
+          "required": [
+            "magnetOff"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "magnetPulse": {
+              "type": "object",
+              "properties": {
+                "magnet": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-zA-Z0-9_-]{0,31}$"
+                },
+                "ticks": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 216000
+                }
+              },
+              "required": [
+                "magnet",
+                "ticks"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "magnetPulse"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
             "multiplier": {
               "anyOf": [
                 {
@@ -1781,6 +1835,7 @@
                           "bumper",
                           "target",
                           "bankComplete",
+                          "magnetCapture",
                           "spinner",
                           "lane",
                           "drain",
@@ -2018,6 +2073,54 @@
                       "kind",
                       "from",
                       "to"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "magnet"
+                      },
+                      "x": {
+                        "type": "number",
+                        "minimum": -9,
+                        "maximum": 7.4
+                      },
+                      "z": {
+                        "type": "number",
+                        "minimum": -1,
+                        "maximum": 19
+                      },
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-zA-Z0-9_-]{0,31}$"
+                      },
+                      "radius": {
+                        "type": "number",
+                        "minimum": 1,
+                        "maximum": 4
+                      },
+                      "pull": {
+                        "type": "number",
+                        "minimum": 10,
+                        "maximum": 80
+                      },
+                      "holdTicks": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 240
+                      },
+                      "color": {
+                        "type": "string",
+                        "pattern": "^#[0-9a-f]{6}$"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "x",
+                      "z",
+                      "id"
                     ],
                     "additionalProperties": false
                   }

@@ -89,6 +89,7 @@ export class StepGameplay {
     ballManager?.updateSmallGoldBallLifetimes(dt)
 
     this.scoringBridge.updateCombo(dt)
+    this.tickMagnets()
     // The rules program's timers and modes count fixed steps (#556).
     this.scoringBridge.tickRules()
     this.nudgeTilt.tickTilt(dt)
@@ -97,6 +98,21 @@ export class StepGameplay {
       this.host.powerupTimer -= dt
       if (this.host.powerupTimer <= 0) this.host.powerupActive = false
     }
+  }
+
+  /**
+   * Holds and pulses, once per fixed step and ahead of the program's own timers. The balls are read
+   * again: the stuck check above may have removed one.
+   */
+  private tickMagnets(): void {
+    const { ballManager, gameObjects } = this.host
+    const captures = gameObjects?.updateMagnets(ballManager?.getBallBodies() ?? NO_BODIES)
+    if (!captures) return
+    for (const { id, ball } of captures) {
+      const { x, y, z } = ball.translation()
+      this.scoringBridge.dispatchRules('magnetCapture', { id, ball, position: { x, y, z } })
+    }
+    if (captures.length > 0) this.host.updateHUD()
   }
 
   /** Gates, traps, launchers and adventure clocks: once per physics tick, at that tick's dt. */

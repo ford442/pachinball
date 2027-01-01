@@ -8,6 +8,7 @@
  *   fixed body, solid    box / capsule / cylinder / sphere / cone → addStatic*
  *   fixed body           pin field (a whole lattice)      → addPinField (one id)
  *   fixed body           axis-pull well (MagSpin)         → addForceField, mode 'axis-pull'
+ *   fixed body           point pull (a playfield magnet)  → addForceField, mode 'point'
  *   any body, sensor     box / cylinder / sphere          → addSensorVolume
  *   kinematic body       box / cylinder                   → addKinematicMover
  *
@@ -203,6 +204,22 @@ function exportCollider(
       if (accepted !== null) {
         result.debug.push({ kind: 'cylinder', center: { ...f.center }, radius: f.radius, halfHeight: f.halfHeight, rotation: { x: 0, y: 0, z: 0, w: 1 } })
       }
+      return accepted
+    }
+    case 'pointPullField': {
+      const f = shape.field
+      const id = engine.addForceField({
+        center: { ...f.center },
+        halfExtents: { x: f.radius, y: f.radius, z: f.radius },
+        mode: 'point',
+        strength: f.strength,
+        maxPull: f.maxPull,
+        damping: f.damping,
+        acceleration: true,
+      })
+      if (id === -1) return refuse('this C++ bundle has no point-pull force field')
+      const accepted = accept(id)
+      if (accepted !== null) result.debug.push({ kind: 'sphere', center: { ...f.center }, radius: f.radius })
       return accepted
     }
     case 'convexHull':

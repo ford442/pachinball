@@ -47,6 +47,7 @@ when it is reached — after the earlier handlers' actions. Order is behaviour.
 | `bumper` | a ball hits a pop bumper (low; a high ball is a hologram catch) | — | `combo`, `chainMultiplier`, `chainBonus` |
 | `target` | a target goes down | target id (`catcher`: the pachinko catcher) / its bank | — |
 | `bankComplete` | the last standing target of a bank goes down | bank | — |
+| `magnetCapture` | a magnet has held a ball for its `holdTicks` | magnet id | — |
 | `spinner` | a ball hits a spinner | — | — |
 | `lane` | a ball rolls over a lane (once per lane per launch) | lane id / lane kind | — |
 | `drain` | a ball drains | — | `primary` (1 / 0) |
@@ -58,8 +59,8 @@ when it is reached — after the earlier handlers' actions. Order is behaviour.
 | `timer` | a program timer reaches zero | timer name | — |
 | `modeEnd` | a program mode ends (its ticks, or `endMode`) | mode name | — |
 
-The other playfield primitives (#556 Slice 2: `magnetCapture`, `launch`,
-spinner revolutions) are not built yet.
+The other playfield primitives (#556 Slice 2: `launch`, spinner revolutions)
+are not built yet.
 
 #### Targets and banks
 
@@ -95,6 +96,34 @@ The **vanilla program** answers every `target` with 500 points, an extra ball
 and REACH, whichever target it was, and has no `bankComplete` handler. A
 machine with targets will usually want its own program.
 
+#### Magnets
+
+A machine's playfield places magnets, each with an `id` (docs/MACHINES.md).
+They are off until an action switches one on:
+
+- `{ "magnetOn": "forge" }` until told otherwise, `{ "magnetOff": "forge" }`;
+- `{ "magnetPulse": { "magnet": "forge", "ticks": 1800 } }` for 1800 fixed
+  steps. The last word wins: a pulse on a running magnet restarts its clock.
+
+A magnet holds on to a ball until it is switched off, so `magnetCapture` is
+the program's cue to let go. It is raised once per hold, on the step the ball
+has been inside the hold radius for `holdTicks` steps in a row, and the same
+ball can raise it again only after leaving or after the magnet was off. Its
+ball is the one a `kickback` pushes:
+
+```json
+{ "on": "magnetCapture", "id": "forge", "do": [
+  { "magnetOff": "forge" }, { "resetBank": "fire" }, { "kickback": { "impulse": [-9, 0, -10.5] } }
+] }
+```
+
+Magnets run before the program's timers on each step: a timer as long as a
+pulse, started with it, expires on the step the pulse ends, and a capture on
+that last step still comes first.
+
+A program that leaves a magnet on and never answers the capture does not hang
+the game: a ball that has not moved for 5 s is reset, like any stuck ball.
+
 ### Values
 
 A value is a number or a reference: `event.<field>`, `counter.<name>`,
@@ -122,7 +151,8 @@ One-key objects: `eq` / `ne` / `gt` / `gte` / `lt` / `lte` `[value, value]`,
 | `multiplier` | the playfield multiplier (× every active mode's) |
 | `multiball { balls, reason }`, `addBalls` | start a chain multiball / add balls |
 | `ballSave { ticks }` | one ball save, good for `ticks` fixed steps |
-| `kickback { impulse }` | push the event's ball |
+| `magnetOn` / `magnetOff`, `magnetPulse { magnet, ticks }` | switch a magnet (the machine schema requires the playfield to have it) |
+| `kickback { impulse }` | push the event's ball: `[x, y, z]`, the speed it gains; a lighter ball (a small gold one) gains the same |
 | `display` | set the backbox state |
 | `emit` | `fever:start` / `fever:end` / `reach:start` / `jackpot:start` on the EventBus |
 | `cue` | presentation only: `lighting`, `atmosphere`, `beep`, `bloom`, `goldPulse`, `haptic`, `message` |

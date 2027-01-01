@@ -364,6 +364,9 @@ jobs:
       - name: Axis-pull force field (MagSpin well) on the compiled bundle
         run: RUN_WASM_PARITY=1 WASM_MODULE_PATH=native/build-assert/PhysicsModule.js npx vitest run tests/axis-pull-field.test.ts
 
+      - name: Drop targets and magnets, a hold surviving snapshot and restore, on the compiled bundle (#658, #673)
+        run: RUN_WASM_PARITY=1 WASM_MODULE_PATH=native/build-assert/PhysicsModule.js npx vitest run tests/playfield-targets-wasm.test.ts tests/playfield-magnets-wasm.test.ts
+
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 

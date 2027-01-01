@@ -38,6 +38,7 @@ export function makeGameObjectsStub(overrides: GameObjectsStubOverrides = {}) {
     getWasmExportBodies: overrides.getWasmExportBodies ?? vi.fn(() => []),
     updateBumpers: overrides.updateBumpers ?? vi.fn(),
     updateTargets: overrides.updateTargets ?? vi.fn(),
+    updateMagnets: vi.fn(() => []),
     activateBumperHit: overrides.activateBumperHit ?? vi.fn(),
   }
 }

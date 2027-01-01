@@ -34,6 +34,8 @@ const RULES_EVENTS = [
   'target',
   /** The last standing target of a bank went down; raised right after that hit's `target`. `id` = the bank. */
   'bankComplete',
+  /** A magnet has held a ball for its `holdTicks`. `id` = the magnet; `kickback` throws the held ball. */
+  'magnetCapture',
   /** A ball hit a spinner. */
   'spinner',
   /** A ball rolled over a lane sensor (once per lane per ball launch). `id` = lane id, `kind` = lane kind. */
@@ -64,6 +66,7 @@ const RULES_EVENT_FIELDS = {
   bumper: ['combo', 'chainMultiplier', 'chainBonus'],
   target: [],
   bankComplete: [],
+  magnetCapture: [],
   spinner: [],
   lane: [],
   drain: ['primary'],
@@ -231,6 +234,9 @@ const actionBranches = [
   strict({ startTimer: name('timer') }),
   strict({ stopTimer: name('timer') }),
   strict({ resetBank: name('bank') }),
+  strict({ magnetOn: name('magnet') }),
+  strict({ magnetOff: name('magnet') }),
+  strict({ magnetPulse: strict({ magnet: name('magnet'), ticks: intInRange(L.ticks) }) }),
   strict({ multiplier: RulesValueSchema }),
   strict({ multiball: strict({ balls: intInRange(L.balls), reason: enumOf(RULES_MULTIBALL_REASONS) }) }),
   strict({ addBalls: intInRange(L.balls) }),
@@ -249,7 +255,7 @@ export type RulesAction = v.InferOutput<(typeof actionBranches)[number]>
 
 const RulesHandlerSchema = strict({
   on: enumOf(RULES_EVENTS),
-  /** Only the event with this id (lane or target id, bank, timer / mode name). */
+  /** Only the event with this id (lane or target id, bank, magnet, timer / mode name). */
   id: v.optional(v.pipe(v.string('must be a string'), v.regex(L.idPattern, 'an id: letters, digits, _ : -'))),
   /** Only the event with this kind (lane kind, a target's bank, gold ball type). */
   kind: v.optional(v.pipe(v.string('must be a string'), v.regex(L.idPattern, 'a kind: letters, digits, _ : -'))),

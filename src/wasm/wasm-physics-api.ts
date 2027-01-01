@@ -26,6 +26,7 @@ import {
   type PhysicsRigidBodyDesc,
   type PhysicsRotation,
   type PhysicsVector,
+  type PointPullFieldSpec,
 } from '../core/physics-api'
 import type { PinFieldSpec } from '../core/pin-field'
 
@@ -47,6 +48,8 @@ export type TableColliderShape =
   | { kind: 'pinField'; field: PinFieldSpec }
   /** A MagSpin-style well — only `WasmTableWorld.createAxisPullField` builds one. */
   | { kind: 'axisPullField'; field: AxisPullFieldSpec }
+  /** A playfield magnet — only `WasmTableWorld.createPointPullField` builds one. */
+  | { kind: 'pointPullField'; field: PointPullFieldSpec }
 
 /** One table collider as a builder authored it, before any engine sees it. */
 export interface TableColliderDesc {
@@ -278,6 +281,7 @@ function shapeVolume(shape: TableColliderShape): number | null {
     case 'convexHull':
     case 'pinField':
     case 'axisPullField':
+    case 'pointPullField':
       return null
   }
 }

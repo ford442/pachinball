@@ -1,7 +1,7 @@
 /**
  * A machine's playfield (`src/schemas/playfield.ts`, #658) as table colliders: what the builders
  * (`GameObjects.rebuildMutableToys`) and the headless replay table author, from the same functions
- * in the same order — bumpers, then the pachinko field, then walls, then targets.
+ * in the same order — bumpers, then the pachinko field, then walls, then targets, then magnets.
  *
  * Everything here is `+ - * /` and `sqrt`, never `sin` / `cos` / `hypot`: a machine's numbers are
  * arbitrary, and a tape recorded in one browser is verified in Node.
@@ -10,11 +10,12 @@
  */
 
 import { COLLISION_GROUP_PRESETS } from '../core/collision-groups'
-import type { PhysicsApi, PhysicsBody, PhysicsRotation, PhysicsWorldSink } from '../core/physics-api'
+import { supportsPointPullFields, type PhysicsApi, type PhysicsBody, type PhysicsRotation, type PhysicsWorldSink } from '../core/physics-api'
 import type { PinKeepOut } from '../core/pin-field'
 import type { FeederKey } from '../cascade/daily-cascade-layout'
-import { GameConfig } from '../config'
+import { GameConfig, WASM_PHYSICS } from '../config'
 import type { Playfield, PlayfieldElement, RunPlayfield } from '../schemas/playfield'
+import { DEFAULT_MAGNET, MAGNET_HOLD_RADIUS, type MagnetSpec } from './magnet-bank'
 import type { TargetSpec } from './target-bank'
 import { VANILLA_BUMPERS, type BumperSpec, type PlayfieldPins } from './table-colliders'
 
@@ -23,6 +24,7 @@ export type TablePlayfield = Playfield | RunPlayfield
 
 type WallElement = Extract<PlayfieldElement, { kind: 'wall' }>
 type TargetElement = Extract<PlayfieldElement, { kind: 'target' }>
+type MagnetElement = Extract<PlayfieldElement, { kind: 'magnet' }>
 
 const DEFAULT_BUMPER_SCALE = 1
 const DEFAULT_BUMPER_COLOR = '#ffaa00'
@@ -44,11 +46,20 @@ export function runPlayfieldOf(playfield: Playfield | undefined): RunPlayfield |
 
 function runElementOf(el: PlayfieldElement): RunPlayfield['elements'][number] {
   if (el.kind === 'bumper') return { kind: el.kind, x: el.x, z: el.z, scale: el.scale ?? DEFAULT_BUMPER_SCALE }
+  if (el.kind === 'magnet') {
+    return { kind: el.kind, x: el.x, z: el.z, id: el.id, ...magnetNumbers(el) }
+  }
   const ends = { from: { x: el.from.x, z: el.from.z }, to: { x: el.to.x, z: el.to.z } }
   if (el.kind === 'wall') return { kind: el.kind, ...ends }
   // Absent names stay absent: canonical JSON has no `undefined`, and a run without them is another run.
   return { kind: el.kind, ...ends, ...(el.id === undefined ? {} : { id: el.id }), ...(el.bank === undefined ? {} : { bank: el.bank }) }
 }
+
+const magnetNumbers = (el: MagnetElement) => ({
+  radius: el.radius ?? DEFAULT_MAGNET.radius,
+  pull: el.pull ?? DEFAULT_MAGNET.pull,
+  holdTicks: el.holdTicks ?? DEFAULT_MAGNET.holdTicks,
+})
 
 /** The table's bumpers: the vanilla ones unless omitted, then the playfield's own. */
 export function playfieldBumpers(playfield: TablePlayfield): BumperSpec[] {
@@ -81,6 +92,10 @@ export function playfieldTargets(playfield: TablePlayfield): TargetElement[] {
   return playfield.elements.filter((el): el is TargetElement => el.kind === 'target')
 }
 
+export function playfieldMagnets(playfield: TablePlayfield): MagnetElement[] {
+  return playfield.elements.filter((el): el is MagnetElement => el.kind === 'magnet')
+}
+
 // ---------------------------------------------------------------------------
 // The pachinko field around the elements
 // ---------------------------------------------------------------------------
@@ -104,6 +119,11 @@ export function playfieldPins(playfield: TablePlayfield): PlayfieldPins {
       keepOuts.push(box(el.x, el.z, el.x, el.z, 0.4 * (el.scale ?? DEFAULT_BUMPER_SCALE) + PIN_CLEARANCE))
       continue
     }
+    // Clear of pins as far as a ball is held; what it is pulled through on the way in is the machine's choice.
+    if (el.kind === 'magnet') {
+      keepOuts.push(box(el.x, el.z, el.x, el.z, MAGNET_HOLD_RADIUS + PIN_CLEARANCE))
+      continue
+    }
     const dx = el.to.x - el.from.x
     const dz = el.to.z - el.from.z
     const steps = Math.ceil(Math.sqrt(dx * dx + dz * dz) / WALL_CLEAR_STEP)
@@ -119,7 +139,7 @@ export function playfieldPins(playfield: TablePlayfield): PlayfieldPins {
 }
 
 // ---------------------------------------------------------------------------
-// Walls and targets
+// Walls, targets and magnets
 // ---------------------------------------------------------------------------
 
 /** A playfield wall's cross-section: from just under the deck to well above a ball. */
@@ -190,4 +210,32 @@ export function authorPlayfieldWall(world: PhysicsWorldSink, api: PhysicsApi, po
     body,
   )
   return body
+}
+
+/**
+ * How every magnet catches, whatever its reach and pull. Two thirds of the radius pull at full strength
+ * and the rest fades in; the braking stops a ball that crosses the middle at table speed.
+ */
+const PLAYFIELD_MAGNET = { falloffSlope: 3, damping: 10 } as const
+/** The centre of a resting ball: balls roll on the C++ ground plane, above the deck that is drawn. */
+const REST_Y = WASM_PHYSICS.tunables.groundPlane.distance + GameConfig.ball.radius
+
+/** A magnet element as `MagnetBank` keeps it. */
+export const magnetSpecOf = (el: MagnetElement): MagnetSpec => ({
+  id: el.id,
+  center: { x: el.x, y: REST_Y, z: el.z },
+  holdTicks: magnetNumbers(el).holdTicks,
+})
+
+/** The magnet's pull, as a body that owns one C++ force field. Null on an engine without fields (Rapier): a dead magnet. */
+export function authorPlayfieldMagnet(world: PhysicsWorldSink, el: MagnetElement): PhysicsBody | null {
+  if (!supportsPointPullFields(world)) return null
+  const { radius, pull } = magnetNumbers(el)
+  return world.createPointPullField({
+    center: magnetSpecOf(el).center,
+    radius,
+    strength: pull * PLAYFIELD_MAGNET.falloffSlope,
+    maxPull: pull,
+    damping: PLAYFIELD_MAGNET.damping,
+  })
 }

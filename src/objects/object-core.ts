@@ -11,6 +11,7 @@ import { getMaterialLibrary } from '../materials'
 import type { PhysicsApi, PhysicsBody, PhysicsImpulseJoint, PhysicsWorldSink } from '../core/physics-api'
 import { GameConfig } from '../config'
 import type { PhysicsBinding, BumperVisual, BumperView } from '../game-elements/types'
+import { MagnetBank, type MagnetCapture } from '../table/magnet-bank'
 import { CATCHER_TARGET_ID, TargetBank, type TargetHit } from '../table/target-bank'
 import { authorDeathZone, authorPlungerBody, PLUNGER_REST_Z, type PlayfieldPins } from '../table/table-colliders'
 import { playfieldBumpers, playfieldPins, type TablePlayfield } from '../table/playfield'
@@ -36,6 +37,8 @@ export class GameObjects {
   private bumperBodies: PhysicsBody[] = []
   /** Targets' up / respawn state (`TargetBank`, shared with the headless replay table, #528). */
   private readonly targets = new TargetBank(() => this.config.gameplay.targetRespawnTime)
+  /** Magnets' pulses and holds (`MagnetBank`, shared the same way). */
+  private readonly magnets = new MagnetBank((i, on) => this.playfieldBuilder.showMagnet(this.magnetMeshes[i]!, on))
   /**
    * Every pachinko pin collider's body. The lattice mesh is bound to the first only (one binding
    * per lattice), so the table enable/disable and the C++ export walk this list for the rest.
@@ -48,6 +51,7 @@ export class GameObjects {
    */
   private railBodies: PhysicsBody[] = []
   private targetMeshes: Mesh[] = []
+  private magnetMeshes: Mesh[] = []
   private flipperLeftJoint: PhysicsImpulseJoint | null = null
   private flipperRightJoint: PhysicsImpulseJoint | null = null
   private deathZoneBody: PhysicsBody | null = null
@@ -290,6 +294,13 @@ export class GameObjects {
     const bindings = [...walls, ...targets.map((t) => t.binding)]
     this.bindings.push(...bindings)
     this.pinballMeshes.push(...bindings.map((b) => b.mesh))
+    // Nothing to sync on a ring, so no binding: `getWasmExportBodies` asks the magnets for their bodies.
+    for (const { mesh, rigidBody, spec } of this.playfieldBuilder.createMagnets(playfield)) {
+      this.pinballMeshes.push(mesh)
+      if (!rigidBody) continue
+      this.magnets.add(rigidBody, spec)
+      this.magnetMeshes.push(mesh)
+    }
   }
 
   /**
@@ -322,6 +333,8 @@ export class GameObjects {
     this.refs.bumpers.clear()
     this.targets.clear()
     this.targetMeshes = []
+    this.magnets.clear()
+    this.magnetMeshes = []
     this.pinBodies = []
     this.refs.pins = []
 
@@ -387,7 +400,17 @@ export class GameObjects {
     this.targets.resetBank(bank, (i) => this.showTarget(i, true))
   }
 
-  resetTargets(): void {
+  setMagnet(id: string, ticks: number | null): void {
+    this.magnets.set(id, ticks)
+  }
+
+  updateMagnets(balls: readonly PhysicsBody[]): readonly MagnetCapture[] {
+    return this.magnets.update(balls)
+  }
+
+  /** A run starts: targets up, magnets off. */
+  resetPlayfield(): void {
+    this.magnets.reset()
     this.targets.reset()
     this.targetMeshes.forEach((m, i) => {
       this.showTarget(i, true)
@@ -440,6 +463,7 @@ export class GameObjects {
     bodies.push(...this.pinBodies)
     bodies.push(...this.railBodies)
     bodies.push(...this.laneSensorBuilder.getBodies())
+    bodies.push(...this.magnets.bodies())
     if (this.deathZoneBody) bodies.push(this.deathZoneBody)
     return bodies
   }
@@ -484,6 +508,7 @@ export class GameObjects {
       bodies.delete(body)
     }
     this.targets.setTableEnabled(enabled)
+    this.magnets.setTableEnabled(enabled)
     for (const flipper of this.refs.flippers.values()) {
       bodies.add(flipper.body)
     }
@@ -562,6 +587,8 @@ export class GameObjects {
     this.bumperBodies = []
     this.targets.clear()
     this.targetMeshes = []
+    this.magnets.clear()
+    this.magnetMeshes = []
     this.pinBodies = []
     this.railBodies = []
     this.pinballMeshes = []

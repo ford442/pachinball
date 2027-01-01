@@ -291,6 +291,21 @@ EMSCRIPTEN_BINDINGS(physics_world) {
           desc.acceleration = acceleration;
           return self.addForceField(desc);
         }))
+    // A magnet: a sphere that pulls bodies toward its centre and brakes them.
+    .function("addPointPullField", optional_override([](PhysicsWorld& self,
+        float px, float py, float pz,
+        float radius, float strength, float maxPull, float damping,
+        bool acceleration) -> int {
+          ForceFieldDesc desc;
+          desc.center = {px, py, pz};
+          desc.halfExtents = {radius, radius, radius};
+          desc.mode = ForceMode::Point;
+          desc.strength = strength;
+          desc.maxPull = maxPull;
+          desc.damping = damping;
+          desc.acceleration = acceleration;
+          return self.addForceField(desc);
+        }))
     .function("setForceFieldEnabled", &PhysicsWorld::setForceFieldEnabled)
     .function("setForceFieldVector", &PhysicsWorld::setForceFieldVector)
 

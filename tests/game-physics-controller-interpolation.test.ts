@@ -81,6 +81,7 @@ function makeHost(opts: {
       getDeathZoneBody: vi.fn(() => null),
       updateBumpers: vi.fn(),
       updateTargets: vi.fn(),
+      updateMagnets: vi.fn(() => []),
     },
     effects: null,
     display: null,

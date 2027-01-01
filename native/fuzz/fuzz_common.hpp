@@ -158,7 +158,12 @@ inline bool buildTableWithCounts(PhysicsWorld& w, const uint32_t counts[SNAPSHOT
     field.halfExtents = {0.7f, 0.7f, 0.7f};
     field.force = {0.f, 2.f, -1.f};
     field.acceleration = true;
-    if (i % 2 == 1) {
+    if (i % 3 == 2) {
+      field.mode = ForceMode::Point;
+      field.strength = 30.f;
+      field.maxPull = 20.f;
+      field.damping = 6.f;
+    } else if (i % 2 == 1) {
       field.mode = ForceMode::AxisPull;
       field.strength = 3.f;
     }

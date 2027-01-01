@@ -46,6 +46,7 @@ const MANIFEST: Record<string, Route> = {
   getDroppedStaticCount: 'read-back',
   addForceField: 'addForceField',
   addAxisPullField: 'addForceField',
+  addPointPullField: 'addForceField',
   setForceFieldEnabled: 'setForceFieldEnabled',
   setForceFieldVector: 'setForceFieldVector',
   addKinematicMover: 'addKinematicMover',

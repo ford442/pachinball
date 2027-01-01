@@ -154,25 +154,38 @@ const TracksSchema = v.pipe(
   ),
 )
 
-/** A program that waits for, or resets, a target bank the playfield does not have can never do it. */
-function checkBanks(machine: Record<string, unknown>, issue: (keys: (string | number)[], message: string) => void): void {
+/** A program that waits for, resets or switches a target bank or a magnet the playfield does not have can never do it. */
+function checkPlayfieldNames(machine: Record<string, unknown>, issue: (keys: (string | number)[], message: string) => void): void {
   const program = isRecord(machine.rules) ? machine.rules.program : undefined
   if (!isRecord(program) || !Array.isArray(program.handlers)) return
   const elements = isRecord(machine.playfield) && Array.isArray(machine.playfield.elements) ? machine.playfield.elements : []
   const banks = new Set(elements.map((el: unknown) => (isRecord(el) && el.kind === 'target' ? el.bank : undefined)))
   banks.delete(undefined)
-  const unknown = (bank: unknown) => `the playfield has no target bank ${JSON.stringify(bank)}`
+  const magnets = new Set(elements.flatMap((el: unknown) => (isRecord(el) && el.kind === 'magnet' ? [el.id] : [])))
+  const unknownBank = (bank: unknown) => `the playfield has no target bank ${JSON.stringify(bank)}`
+  const unknownMagnet = (id: unknown) => `the playfield has no magnet ${JSON.stringify(id)}`
   program.handlers.forEach((handler: unknown, h) => {
     if (!isRecord(handler)) return
     const where = ['rules', 'program', 'handlers', h]
     if (handler.on === 'bankComplete') {
-      if (handler.id !== undefined && !banks.has(handler.id)) issue([...where, 'id'], unknown(handler.id))
+      if (handler.id !== undefined && !banks.has(handler.id)) issue([...where, 'id'], unknownBank(handler.id))
       else if (banks.size === 0) issue([...where, 'on'], 'the playfield has no target bank')
+    }
+    if (handler.on === 'magnetCapture') {
+      if (handler.id !== undefined && !magnets.has(handler.id)) issue([...where, 'id'], unknownMagnet(handler.id))
+      else if (magnets.size === 0) issue([...where, 'on'], 'the playfield has no magnet')
     }
     if (!Array.isArray(handler.do)) return
     handler.do.forEach((action: unknown, a) => {
-      if (isRecord(action) && 'resetBank' in action && !banks.has(action.resetBank)) {
-        issue([...where, 'do', a, 'resetBank'], unknown(action.resetBank))
+      if (!isRecord(action)) return
+      if ('resetBank' in action && !banks.has(action.resetBank)) {
+        issue([...where, 'do', a, 'resetBank'], unknownBank(action.resetBank))
+      }
+      for (const key of ['magnetOn', 'magnetOff'] as const) {
+        if (key in action && !magnets.has(action[key])) issue([...where, 'do', a, key], unknownMagnet(action[key]))
+      }
+      if (isRecord(action.magnetPulse) && !magnets.has(action.magnetPulse.magnet)) {
+        issue([...where, 'do', a, 'magnetPulse', 'magnet'], unknownMagnet(action.magnetPulse.magnet))
       }
     })
   })
@@ -215,7 +228,7 @@ export const MachineDescriptorSchema = withCrossCheck(
     if (machine.playfield !== undefined && machine.seedPolicy !== 'vanilla') {
       issue(['playfield'], 'a seeded machine builds its table from its seed; use seedPolicy "vanilla" with a playfield')
     }
-    checkBanks(machine, issue)
+    checkPlayfieldNames(machine, issue)
     if (machine.seedPolicy !== 'weekly') return
     const rules = machine.rules
     if (!(isRecord(rules) && isRecord(rules.cascade) && rules.cascade.weekly !== undefined)) {

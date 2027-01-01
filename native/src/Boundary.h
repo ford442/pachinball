@@ -52,7 +52,7 @@ constexpr ForceSpace forceSpaceFromInt(int v) {
   return enumFromInt(v, ForceSpace::Local, ForceSpace::World);
 }
 constexpr ForceMode forceModeFromInt(int v) {
-  return enumFromInt(v, ForceMode::AxisPull, ForceMode::Directional);
+  return enumFromInt(v, ForceMode::Point, ForceMode::Directional);
 }
 
 /** An enum value that arrived through a struct (native callers, Embind value_objects). */

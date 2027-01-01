@@ -17,6 +17,7 @@ import { PLAYFIELD_LIMITS, type Playfield, type PlayfieldElement } from '../src/
 import { RunRulesSchema, defaultMachineRules } from '../src/schemas/rules'
 import { parseWith } from '../src/schemas/schema-kit'
 import { HeadlessTable } from '../src/sim/headless-table'
+import { DEFAULT_MAGNET } from '../src/table/magnet-bank'
 import { playfieldBumpers, playfieldFeeders, playfieldPins, runPlayfieldOf, wallPose } from '../src/table/playfield'
 import { VANILLA_BUMPERS } from '../src/table/table-colliders'
 import { WASM_PHYSICS_API as api } from '../src/wasm/wasm-physics-api'
@@ -34,6 +35,7 @@ const wall = (from: [number, number], to: [number, number]): PlayfieldElement =>
 })
 type TargetElement = Extract<PlayfieldElement, { kind: 'target' }>
 const target = (over: Partial<TargetElement> = {}): TargetElement => ({ kind: 'target', from: { x: -1, z: 8 }, to: { x: 1, z: 8 }, ...over })
+const magnet = (over: Partial<Extract<PlayfieldElement, { kind: 'magnet' }>> = {}): PlayfieldElement => ({ kind: 'magnet', x: 0, z: 5, id: 'm', ...over })
 const hashOf = (playfield?: Playfield): string => rulesHash(runRulesOf({ rules: defaultMachineRules(), playfield }))
 
 afterEach(() => resetDailyCascadeState())
@@ -76,6 +78,22 @@ describe('the playfield schema', () => {
     expect(errorsFor({ elements: [{ ...target(), points: 5 }] })).toEqual(['playfield.elements[0].points: unknown field'])
   })
 
+  it('takes magnets, which are named, and keeps them out of the launch lane', () => {
+    const { magnet: m } = PLAYFIELD_LIMITS
+    expect(errorsFor({ elements: [magnet(), magnet({ id: 'n', x: m.maxReach - m.radius.max, radius: m.radius.max, pull: m.pull.max, holdTicks: m.holdTicks.max, color: '#ff7a00' })] })).toEqual([])
+    const reach = `playfield.elements[0].x: x + radius is at most ${m.maxReach}: a magnet does not reach into the launch lane`
+    expect(errorsFor({ elements: [magnet({ x: 7 })] })).toEqual([reach]) // the default radius counts
+    expect(errorsFor({ elements: [magnet({ x: 7, radius: 1.4 })] })).toEqual([])
+    expect(errorsFor({ elements: [magnet(), magnet({ z: 9 })] })).toEqual(['playfield.elements[1].id: duplicate magnet id "m"'])
+    // A target and a magnet are named apart: nothing takes one for the other.
+    expect(errorsFor({ elements: [magnet(), target({ id: 'm' })] })).toEqual([])
+    const { id: _, ...anonymous } = magnet() as Extract<PlayfieldElement, { kind: 'magnet' }>
+    expect(errorsFor({ elements: [anonymous] })[0]).toMatch(/^playfield\.elements\[0\]\.id:/)
+    expect(errorsFor({ elements: [magnet({ holdTicks: 0 })] })[0]).toMatch(/^playfield\.elements\[0\]\.holdTicks:/)
+    expect(errorsFor({ elements: [magnet({ holdTicks: 1.5 })] })[0]).toMatch(/^playfield\.elements\[0\]\.holdTicks:/)
+    expect(errorsFor({ elements: [magnet({ pull: 500 })] })[0]).toMatch(/^playfield\.elements\[0\]\.pull:/)
+  })
+
   it('fits in a share link when it is full', async () => {
     const full: Playfield = {
       omit: ['bumpers', 'pins', 'magSpin', 'nanoLoom', 'prismCore', 'gaussCannon', 'quantumTunnel'],
@@ -93,7 +111,15 @@ describe('the playfield schema', () => {
       })),
     }
     expect(errorsFor(targets)).toEqual([])
-    for (const playfield of [full, targets]) {
+    const magnets: Playfield = {
+      ...full,
+      elements: full.elements.map((_, i) => ({
+        kind: 'magnet', x: -8.877 + i * 0.3137, z: -0.457 + i * 0.411, id: `magnet-number-${i}-${'x'.repeat(14)}`,
+        radius: 1.113 + i * 0.0137, pull: 10.37 + i * 1.713, holdTicks: 7 * i + 1, color: `#${(i * 520_193).toString(16).padStart(6, '0')}`,
+      })),
+    }
+    expect(errorsFor(magnets)).toEqual([])
+    for (const playfield of [full, targets, magnets]) {
       const payload = await encodeMachineShare({ ...lab, playfield })
       expect(payload.length).toBeLessThan(SHARE_LINK_MAX_BYTES)
       expect(await decodeMachineShare(payload)).toMatchObject({ ok: true, descriptor: { playfield } })
@@ -114,6 +140,22 @@ describe('the playfield schema', () => {
     expect(withProgram([{ on: 'bankComplete', do: [award] }], [target()])).toEqual([
       'rules.program.handlers[0].on: the playfield has no target bank',
     ])
+  })
+
+  it('a program may only switch, or hear of, a magnet the playfield has', () => {
+    const withProgram = (handlers: object[], elements: PlayfieldElement[]) =>
+      errorsFor({ elements }, { rules: { ...defaultMachineRules(), program: { timers: {}, handlers } } })
+    const award = { award: { points: 1, source: 'magnet' } }
+    const actions = (id: string) => [{ magnetOn: id }, { magnetOff: id }, { magnetPulse: { magnet: id, ticks: 60 } }]
+    expect(withProgram([{ on: 'drain', do: actions('m') }, { on: 'magnetCapture', id: 'm', do: [award] }, { on: 'magnetCapture', do: [award] }], [magnet()])).toEqual([])
+    const at = 'rules.program.handlers[0]'
+    expect(withProgram([{ on: 'magnetCapture', id: 'n', do: actions('n') }], [magnet()])).toEqual([
+      `${at}.id: the playfield has no magnet "n"`,
+      `${at}.do[0].magnetOn: the playfield has no magnet "n"`,
+      `${at}.do[1].magnetOff: the playfield has no magnet "n"`,
+      `${at}.do[2].magnetPulse.magnet: the playfield has no magnet "n"`,
+    ])
+    expect(withProgram([{ on: 'magnetCapture', do: [award] }], [target({ id: 'm' })])).toEqual([`${at}.on: the playfield has no magnet`])
   })
 
   it('is only for a machine whose table is not seeded', () => {
@@ -151,6 +193,12 @@ describe('leaderboard identity: the playfield is part of rulesHash', () => {
       { elements: [target({ bank: 'b' })] },
       { elements: [target({ bank: 'a' }), target({ bank: 'a', from: { x: 2, z: 8 }, to: { x: 4, z: 8 } })] },
       { elements: [target({ bank: 'a' }), target({ bank: 'b', from: { x: 2, z: 8 }, to: { x: 4, z: 8 } })] },
+      { elements: [magnet()] },
+      { elements: [magnet({ id: 'n' })] },
+      { elements: [magnet({ x: 0.001 })] },
+      { elements: [magnet({ radius: 2 })] },
+      { elements: [magnet({ pull: 41 })] },
+      { elements: [magnet({ holdTicks: 46 })] },
     ]
     const hashes = [VANILLA_RULES_HASH, ...tables.map(hashOf)]
     expect(new Set(hashes).size).toBe(tables.length + 1)
@@ -173,6 +221,7 @@ describe('leaderboard identity: the playfield is part of rulesHash', () => {
   it('colour, a spelled-out default and the order of `omit` do not split a board', () => {
     expect(hashOf({ elements: [bumper({ color: '#ff0000' })] })).toBe(hashOf({ elements: [bumper()] }))
     expect(hashOf({ elements: [bumper({ scale: 1 })] })).toBe(hashOf({ elements: [bumper()] }))
+    expect(hashOf({ elements: [magnet({ ...DEFAULT_MAGNET, color: '#00ff00' })] })).toBe(hashOf({ elements: [magnet()] }))
     expect(hashOf({ omit: ['pins', 'bumpers', 'pins'].slice(0, 2) as Playfield['omit'], elements: [] })).toBe(hashOf({ omit: ['bumpers', 'pins'], elements: [] }))
   })
 

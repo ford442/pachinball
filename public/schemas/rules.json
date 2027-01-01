@@ -202,6 +202,7 @@
                   "bumper",
                   "target",
                   "bankComplete",
+                  "magnetCapture",
                   "spinner",
                   "lane",
                   "drain",
@@ -965,6 +966,60 @@
           },
           "required": [
             "resetBank"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "magnetOn": {
+              "type": "string",
+              "pattern": "^[a-z][a-zA-Z0-9_-]{0,31}$"
+            }
+          },
+          "required": [
+            "magnetOn"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "magnetOff": {
+              "type": "string",
+              "pattern": "^[a-z][a-zA-Z0-9_-]{0,31}$"
+            }
+          },
+          "required": [
+            "magnetOff"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "magnetPulse": {
+              "type": "object",
+              "properties": {
+                "magnet": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-zA-Z0-9_-]{0,31}$"
+                },
+                "ticks": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 216000
+                }
+              },
+              "required": [
+                "magnet",
+                "ticks"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "magnetPulse"
           ],
           "additionalProperties": false
         },

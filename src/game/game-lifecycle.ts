@@ -274,7 +274,7 @@ export class GameLifecycle {
     this.host.resetRunFaults?.()
     resetRunState(this.host)
     this.host.ballStackVisual?.clear()
-    this.host.gameObjects?.resetTargets()
+    this.host.gameObjects?.resetPlayfield()
     this.host.ballManager?.removeExtraBalls()
     this.host.updateHUD()
     this.host.resetBall()

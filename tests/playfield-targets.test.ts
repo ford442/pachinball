@@ -1,6 +1,6 @@
 /**
- * Drop targets and banks (#658, slice 2): the state in `TargetBank`, and the same targets on the
- * game's table (`GameObjects`, Babylon stubbed) and on the headless one. The C++ owner exports a
+ * Drop targets and banks (#658, slice 2): the state in `TargetBank`, and the same targets — and
+ * magnets (#673; their state is in tests/playfield-magnets.test.ts) — on the game's table (`GameObjects`, Babylon stubbed) and on the headless one. The C++ owner exports a
  * table's statics in world creation order, and a snapshot refuses a table whose statics differ, so
  * the two builders have to author the same bodies in the same order.
  * On the compiled engine: tests/playfield-targets-wasm.test.ts.
@@ -84,6 +84,16 @@ const PLAYFIELD: Playfield = {
     { kind: 'wall', from: { x: -9.9, z: 4 }, to: { x: -6.5, z: 0.5 } },
     { kind: 'target', from: { x: 5, z: 6 }, to: { x: 6.5, z: 6 }, id: 'solo' },
     { kind: 'bumper', x: 4, z: 14 },
+  ],
+}
+
+/** The same table with two magnets, one of them ahead of everything in the file. */
+const MAGNET_PLAYFIELD: Playfield = {
+  ...PLAYFIELD,
+  elements: [
+    { kind: 'magnet', x: -2, z: 6, id: 'left', color: '#ff0000' },
+    ...PLAYFIELD.elements,
+    { kind: 'magnet', x: 2, z: 6, id: 'right', radius: 1.5, pull: 30, holdTicks: 2 },
   ],
 }
 
@@ -197,7 +207,7 @@ describe('TargetBank', () => {
 })
 
 describe('a playfield\'s targets on both tables', () => {
-  it.each([['a playfield with targets', PLAYFIELD], ['the vanilla table', null]])(
+  it.each([['a playfield with targets', PLAYFIELD], ['one with magnets', MAGNET_PLAYFIELD], ['the vanilla table', null]])(
     'the game and the headless table export the same statics in the same order: %s',
     (_, playfield) => {
       const game = exported(gameTable(playfield))
@@ -235,6 +245,67 @@ describe('a playfield\'s targets on both tables', () => {
   })
 })
 
+describe('a playfield\'s magnets on both tables', () => {
+  const magnetsOf = (objects: GameObjects | HeadlessTable) =>
+    (objects.getWasmExportBodies() as WasmBody[]).filter((b) => b.colliders[0]?.desc.shape.kind === 'pointPullField')
+  const ballAt = (x: number) => ({ translation: () => ({ x, y: GameConfig.ball.radius, z: 6 }), isDynamic: () => true }) as unknown as PhysicsBody
+
+  it('are authored last, in the file\'s order, and add nothing else', () => {
+    const table = exported(headlessTable(MAGNET_PLAYFIELD))
+    expect(table.slice(-2).map((b) => b.colliders[0]!.shape)).toMatchObject([
+      { kind: 'pointPullField', field: { center: { x: -2, z: 6 }, radius: 2.5, maxPull: 40 } },
+      { kind: 'pointPullField', field: { center: { x: 2, z: 6 }, radius: 1.5, maxPull: 30 } },
+    ])
+    // The pins stand clear of a held ball, so the lattice is the one thing that may differ.
+    const solids = (t: typeof table) => t.filter((b) => !['pinField', 'pointPullField'].includes(b.colliders[0]!.shape.kind))
+    expect(solids(table)).toEqual(solids(exported(headlessTable(PLAYFIELD))))
+  })
+
+  it.each([['game', gameTable], ['headless', headlessTable]])('switch, hold, and stop at a new run: %s', (_, table) => {
+    const { objects } = table(MAGNET_PLAYFIELD)
+    const [left, right] = magnetsOf(objects)
+    expect([left!.isEnabled(), right!.isEnabled()]).toEqual([false, false])
+    objects.setMagnet('right', null)
+    expect([left!.isEnabled(), right!.isEnabled()]).toEqual([false, true])
+    const ball = ballAt(2.1)
+    expect(objects.updateMagnets([ball])).toEqual([])
+    expect(objects.updateMagnets([ball])).toEqual([{ id: 'right', ball }])
+    objects.resetPlayfield()
+    expect(right!.isEnabled()).toBe(false)
+  })
+
+  it('adventure switches a running magnet off and on again, and leaves one that is off alone', () => {
+    const { objects } = gameTable(MAGNET_PLAYFIELD)
+    const [left, right] = magnetsOf(objects)
+    objects.setMagnet('left', null)
+    objects.setTableBodiesEnabled(false)
+    expect([left!.isEnabled(), right!.isEnabled()]).toEqual([false, false])
+    objects.setTableBodiesEnabled(true)
+    expect([left!.isEnabled(), right!.isEnabled()]).toEqual([true, false])
+  })
+
+  it('a rebuild forgets the old table\'s magnets', () => {
+    for (const { world, objects } of [gameTable(MAGNET_PLAYFIELD), headlessTable(MAGNET_PLAYFIELD)]) {
+      const old = magnetsOf(objects)
+      objects.rebuildMutableToys(null, null)
+      objects.setMagnet('left', null)
+      expect(magnetsOf(objects)).toEqual([])
+      for (const body of old) expect(world.getRigidBody(body.handle)).toBeNull()
+    }
+  })
+
+  it('the ring lights while the magnet is on (a material swap, which thaws the frozen scene)', () => {
+    const { objects } = gameTable(MAGNET_PLAYFIELD)
+    const ring = objects.getPinballMeshes().find((m) => m.name === 'playfieldMagnet') as unknown as StubMesh
+    const material = () => (ring.material as { name: string }).name
+    expect(material()).toBe('getEnergyMaterial:#1f0000')
+    objects.setMagnet('left', 1)
+    expect(material()).toBe('getEnergyMaterial:#ff0000')
+    objects.updateMagnets([])
+    expect(material()).toBe('getEnergyMaterial:#1f0000')
+  })
+})
+
 describe('target meshes', () => {
   const targetMeshes = (objects: GameObjects) =>
     objects.getPinballMeshes().filter((m) => m.name === 'playfieldTarget') as unknown as StubMesh[]
@@ -254,7 +325,7 @@ describe('target meshes', () => {
     objects.resetTargetBank('fire')
     expect(look(a!)).toEqual(up)
     objects.deactivateTarget(body)
-    objects.resetTargets()
+    objects.resetPlayfield()
     expect(look(a!)).toEqual(up)
   })
 

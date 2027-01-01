@@ -626,6 +626,17 @@ failed ||= !runScenario('wasm axis-pull field draws ball toward its axis', (w) =
   && Math.abs(w.getPosZ(0)) < 1e-3
   && Math.abs(w.getPosX(1) - 5) < 1e-6)
 
+// Magnet: a ball crossing a point-pull field is caught and held near its centre;
+// one that passes outside the radius is untouched.
+failed ||= !runScenario('wasm point-pull field catches and holds a ball', (w) => {
+  w.setGravity(0, 0, 0)
+  // px,py,pz, radius, strength, maxPull, damping, acceleration
+  w.addPointPullField(0, 0.5, 0, 2.5, 120, 40, 6, true)
+  w.createRigidBody(2, 0.5, 0.4, -6, 0, 0, 1, 0.2, 0.1, 0, 0, 0, 0.5, 0.2, 0.1)
+  w.createRigidBody(5, 0.5, 0.4, -1, 0, 0, 1, 0.2, 0.1, 0, 0, 0, 0.5, 0.2, 0.1)
+}, (w) => Math.hypot(w.getPosX(0), w.getPosY(0) - 0.5, w.getPosZ(0)) < 0.2
+  && w.getVelX(1) === -1)
+
 // Dynamic box: a crate settles on a static box instead of sinking or exploding.
 failed ||= !runScenario('wasm dynamic box rests on a static box', (w) => {
   w.setGravity(0, -9.81, 0)
@@ -1007,6 +1018,7 @@ const DENSE_FIELD = {
     const piston = w.addKinematicMover(0.75, 0.25, -1.5, 0.5, 0.2, 0.5, 0, 0, 0, 1, 0.4, 0.2)
     w.addSensorVolume(0, 0.5, -5, 6, 0.5, 0.4, 0, 0, 0, 1)
     w.addForceField(-3, 0.5, 0, 1, 1, 1, 0, 0, 0, 1, 0, 0, -3, 0, true)
+    w.setCollisionGroups(w.addPointPullField(-1.5, 0.2, 3.5, 2, 120, 40, 6, true), 0, 0)
     if (extraBox) w.addStaticBox(4, 0.5, 4, 0.2, 0.2, 0.2, 0, 0, 0, 1, 0.4, 0.2)
     return piston
   }
@@ -1029,6 +1041,9 @@ const DENSE_FIELD = {
     if (frame === 50) w.setBodyType(ball, 2)
     if (frame >= 50 && frame < 110) w.setNextKinematicTransform(ball, -1.5, 1, 2 - (frame - 50) / 32, 0, 0, 0, 1)
     if (frame === 110) w.setBodyType(ball, 0)
+    // The magnet (second force field): on for [40, 130), so the snapshot lands in the middle of a hold.
+    if (frame === 40) w.setCollisionGroups(-7001, 0xffffffff, 0xffffffff)
+    if (frame === 130) w.setCollisionGroups(-7001, 0, 0)
   }
   const trace = (w, s, from, to) => {
     const out = []

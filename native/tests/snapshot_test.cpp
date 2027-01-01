@@ -36,6 +36,11 @@ constexpr int SNAPSHOT_AT = 90;
 constexpr int RUN_FRAMES  = 180;
 constexpr int BALLS       = 5;
 
+/** The magnet is on for frames [MAGNET_ON, MAGNET_OFF), so SNAPSHOT_AT falls in the middle of a hold. */
+constexpr int MAGNET_ON  = 40;
+constexpr int MAGNET_OFF = 130;
+const Vec3 MAGNET_CENTER{-1.5f, 0.2f, 3.5f};
+
 struct Scene {
   int balls[BALLS] = {};
   int flipper = -1;
@@ -86,6 +91,16 @@ int buildStatics(PhysicsWorld& w, bool extraBox = false) {
   wind.acceleration = true;
   w.addForceField(wind);
 
+  ForceFieldDesc magnet;
+  magnet.mode = ForceMode::Point;
+  magnet.center = MAGNET_CENTER;
+  magnet.halfExtents = {2.f, 2.f, 2.f};
+  magnet.strength = 120.f;
+  magnet.maxPull = 40.f;
+  magnet.damping = 6.f;
+  magnet.acceleration = true;
+  w.setCollisionGroups(w.addForceField(magnet), 0u, 0u);
+
   if (extraBox) w.addStaticBox(4.f, 0.5f, 4.f, 0.2f, 0.2f, 0.2f, 0.f, 0.f, 0.f, 1.f, 0.4f, 0.2f);
   return pistonId;
 }
@@ -135,6 +150,10 @@ void driveParityScene(PhysicsWorld& w, const Scene& s, int frame) {
     w.setNextKinematicTransform(ball, -1.5f, 1.f, 2.f - k / 32.f, 0.f, 0.f, 0.f, 1.f);
   }
   if (frame == 110) w.setBodyType(ball, BodyType::Dynamic);
+
+  const int magnet = FORCE_FIELD_ID_BASE - 1;
+  if (frame == MAGNET_ON) w.setCollisionGroups(magnet, COLLISION_GROUPS_ALL, COLLISION_GROUPS_ALL);
+  if (frame == MAGNET_OFF) w.setCollisionGroups(magnet, 0u, 0u);
 }
 
 uint32_t bits(float f) {
@@ -195,6 +214,9 @@ TEST_CASE("snapshot rewind reproduces the run bit-for-bit", "[snapshot]") {
   Touches before;
   run(world, s, 0, SNAPSHOT_AT, nullptr, &before);
   const std::vector<uint8_t> blob = world.serialize();
+  bool held = false;
+  for (const int id : s.balls) held = held || (readPos(world, id) - MAGNET_CENTER).length() < 0.5f;
+  CHECK(held);
 
   std::vector<uint32_t> original;
   Touches touched;

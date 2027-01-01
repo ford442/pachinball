@@ -116,6 +116,7 @@ native/
 │   ├── snapshot_test.cpp        World snapshot: rewind / fresh-table restore bit-exact, manifold, mismatch, malformed (#422)
 │   ├── sleeper_contact_test.cpp Sleeping balls stay collidable: kinematic / rolling ball wakes one on contact, proximity does not
 │   ├── axis_pull_field_test.cpp Axis-pull well: horizontal pull, linear falloff, extents, flags, groups, wake, snapshot hash
+│   ├── point_pull_field_test.cpp Magnet: catch and release, clamp, falloff, braking, flags, groups, snapshot mid-hold
 │   ├── state_hash_test.cpp      getStateHash(): plunge scene determinism, one-ulp sensitivity, restore round trip, parity fixture (#459)
 │   ├── golden_trace_test.cpp    Golden traces: committed FNV-1a hashes of three scenes — any numeric drift fails here (#442)
 │   ├── broadphase_test.cpp      Cell coordinates clamp before the int cast: playfield cells unchanged, NaN / ±inf / 1e25 finite (#487)
@@ -609,7 +610,7 @@ Negative handle ranges, one per shape family (see `native/src/StaticShapes.h`):
 
 **Force fields** (`native/src/ForceField.cpp`) push every Dynamic body inside a
 region once per substep, before integration, so the contribution lands in the same
-accumulator as gravity. A kinematic (captured) ball is steered, never pushed. Two
+accumulator as gravity. A kinematic (captured) ball is steered, never pushed. Three
 modes share one id space (`-7000`) and one `ForceFieldDesc`:
 
 - **`Directional`** (default): an oriented box with a constant `force` vector —
@@ -624,6 +625,15 @@ modes share one id space (`-7000`) and one `ForceFieldDesc`:
   stays dormant (`-1`). The mode and strength join the static-content hash only for
   non-`Directional` fields, so directional-only worlds hash and snapshot exactly as
   before (no `SNAPSHOT_VERSION` change).
+- **`Point`** (`addPointPullField`, #673): a sphere — `halfExtents.x` is its radius — that pulls bodies
+  toward its **centre** with `min(strength × (1 − d / radius), maxPull)` and brakes them by the same
+  falloff (`damping × (1 − d / radius) × v`, capped so a step never reverses a body). A playfield
+  magnet. Inside 0.25 of the centre the pull scales down to zero, so a held ball comes to rest instead of
+  chattering across the middle. The braking is what makes it a magnet: with the pull alone a passing ball
+  leaves as fast as it came. Square root only, no trigonometry. On the TS side it is `mode: 'point'` on the
+  same command; mode, strength, `maxPull` and `damping` join the static hash for `Point` fields only. Whether a
+  magnet is on is its collision groups, which the snapshot already carried, so the layout is unchanged:
+  `SNAPSHOT_VERSION` stays, and the frame-0 snapshots inside existing tapes restore as before.
 
 **Sphere vs cylinder** is closed form (`native/src/StaticShapes.cpp`). The ball
 centre is transformed into the cylinder's local frame and clamped
@@ -762,6 +772,9 @@ Test scenarios (friction and hinge cases live in `hinge_friction_test.cpp`):
 | `axis pull does nothing outside its radius or its height` / `… applies nothing on the axis itself` / `… honours the acceleration flag` (`axis_pull_field_test.cpp`) | Cylinder extents, the dead zone at the axis, m/s² vs newtons |
 | `a captured kinematic ball is not pulled` / `axis pull respects group masks and the enabled flag` / `… wakes a sleeping ball inside it` (`axis_pull_field_test.cpp`) | Dynamic-only, group-gated, wakes sleepers |
 | `a snapshot refuses a world whose well was built differently` / `directional fields hash exactly as they did before AxisPull existed` (`axis_pull_field_test.cpp`) | Mode + strength are static params; legacy hashes are stable |
+| `point pull draws a ball straight at the centre, from any side` / `… fades to the rim and never exceeds its maximum` / `… shrinks to nothing at the centre itself` (`point_pull_field_test.cpp`) | Point is radial in 3D, `min(strength × (1 − d / radius), maxPull)`, still at the centre |
+| `braking is what lets a magnet hold the ball it catches` / `braking never turns a body around, however hard` (`point_pull_field_test.cpp`) | The damping term, and its cap |
+| `a snapshot taken mid-hold plays on bit for bit` / `a snapshot refuses a table whose magnet was built differently` (`point_pull_field_test.cpp`) | The on / off state is in the blob; the magnet's numbers are static params |
 | `a ball hitting the slant gets the slant normal` (`cone_test.cpp`, + apex / base / inside / rotated / groups) | Sphere-vs-cone regions and handle family |
 | `a ball falling through a 12x12 field contacts its pins` (`pin_field_test.cpp`) | Pin-field narrowphase, lattice sub-index in contacts |
 | `a keep-out AABB holds no pin` / `an occupancy mask punches a hole` (`pin_field_test.cpp`) | Lattice resolution rules shared with `src/core/pin-field.ts` |
@@ -1011,6 +1024,7 @@ Rapier collider:
 | fixed | box / capsule / cylinder / sphere / cone | `addStaticBox` / `addStaticCapsule` / `addStaticCylinder` / `addStaticSphere` / `addStaticCone` |
 | fixed | pin field (`WasmTableWorld.createPinField`) | `addPinField` — one id for the whole lattice |
 | fixed | axis-pull well (`WasmTableWorld.createAxisPullField`) | `addForceField` with `mode: 'axis-pull'` — a force field, not geometry; disabling the body gates it through its collision groups |
+| fixed | playfield magnet (`WasmTableWorld.createPointPullField`) | `addForceField` with `mode: 'point'` — the same: the body is the switch |
 | any | sensor box / cylinder / sphere | `addSensorVolume` |
 | kinematic | box / cylinder | `addKinematicMover`, posed each tick from the body's target |
 | any | convex hull, kinematic capsule / cone / sphere, unlinked dynamic | reported, not exported |
@@ -1024,7 +1038,7 @@ bodies the C++ world simulates: everything with a mesh binding (walls,
 slingshots, bumpers, pachinko pins and targets, decoration rails), the lane
 rollover sensors and the drain; `GamePhysicsController` adds the ball traps
 (funnel cone + chamber sensor, #420) and MagSpin's well (an axis-pull force
-field). Every other authored body — RailBuilder's
+field). A machine's magnets are `MagnetBank`'s bodies. Every other authored body — RailBuilder's
 rails and guards, the plunger body, the spinner / launcher / gate, the other
 four feeders' well geometry, the LCD ground (the owner's ground plane replaces it)
 — is recorded but held out, and listed with a reason by `WasmOwner.getTableUnsupported()`. Those

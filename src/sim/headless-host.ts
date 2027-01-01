@@ -200,7 +200,7 @@ export class HeadlessHost implements PhysicsHost, InputActionsHost {
     getScoringBreakdownManager().reset()
     this.simFaultPolicy.reset()
     resetRunState(this)
-    this.gameObjects.resetTargets()
+    this.gameObjects.resetPlayfield()
     this.ballManager.removeExtraBalls()
     this.resetBall()
     this.setGameState(GameState.PLAYING)
