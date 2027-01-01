@@ -8,6 +8,7 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color'
 import type { Scene } from '@babylonjs/core/scene'
 import type { EventBus } from '../core/event-bus'
+import { smoothingFactor } from '../core/smoothing'
 import { DisplayState } from '../display/display-types'
 import type { BackboxScreenBorder } from '../display/backbox-screen-border'
 import type { ScreenBorderAccessibility } from '../display/screen-border-model'
@@ -40,6 +41,10 @@ export interface CabinetLightingConfig {
  * edge light reaches all of them, so it runs at half; matched by image (docs/RENDER_BUDGET.md).
  */
 const EDGE_GAIN = 0.5
+
+/** How fast the lights ease toward a state's colour and intensity (1/s). */
+const COLOR_RATE = 3
+const INTENSITY_RATE = 2
 
 interface LightingState {
   currentColor: Color3
@@ -293,7 +298,8 @@ export class CabinetLighting {
     // Decay event burst
     if (this.eventBurstTime < this.eventBurstDuration) {
       this.eventBurstTime += dt
-      const burstAlpha = 1 - this.eventBurstTime / this.eventBurstDuration
+      // A long frame can step past the end of the burst: a negative alpha would brighten the light.
+      const burstAlpha = Math.max(0, 1 - this.eventBurstTime / this.eventBurstDuration)
       const burstIntensity = burstAlpha * 0.3 // Decay intensity
 
       if (this.edgeLight) {
@@ -312,14 +318,10 @@ export class CabinetLighting {
     dt: number
   ): void {
     // Smooth color transition
-    const colorLerpSpeed = 3 // transitions per second
-    state.currentColor.r += (state.targetColor.r - state.currentColor.r) * colorLerpSpeed * dt
-    state.currentColor.g += (state.targetColor.g - state.currentColor.g) * colorLerpSpeed * dt
-    state.currentColor.b += (state.targetColor.b - state.currentColor.b) * colorLerpSpeed * dt
+    Color3.LerpToRef(state.currentColor, state.targetColor, smoothingFactor(COLOR_RATE, dt), state.currentColor)
 
     // Smooth intensity transition
-    const intensityLerpSpeed = 2
-    state.intensity += (state.targetIntensity - state.intensity) * intensityLerpSpeed * dt
+    state.intensity += (state.targetIntensity - state.intensity) * smoothingFactor(INTENSITY_RATE, dt)
 
     // Pulsing animation
     state.pulsePhase += dt * 2 // Adjust speed

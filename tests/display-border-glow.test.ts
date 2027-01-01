@@ -18,6 +18,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { DisplayState } from '../src/display/display-types'
 import type { AccessibilityConfig } from '../src/game-elements/accessibility-config'
 import type { QualityTier as QualityTierEnum } from '../src/game-elements/visual-palette'
+import { frameSchedules } from './helpers/frame-schedules'
 
 // ---------------------------------------------------------------------------
 // Hoisted shared state — evaluated before vi.mock() factories run
@@ -249,6 +250,22 @@ describe('BackboxBorderGlow', () => {
       for (let i = 0; i < 60; i++) glow.update(0.016)
       const em = clones[0].emissiveColor as InstanceType<typeof hoisted.FC3>
       expect(em.r + em.g + em.b).toBeGreaterThan(0)
+    })
+
+    it('fades to a steady state by elapsed time, whatever the frame rate (#677)', () => {
+      const ends = frameSchedules(0.5).map(({ frames }) => {
+        clones.length = 0
+        const glow = new BackboxBorderGlow(makeMesh() as never, {} as never, QualityTier.MEDIUM, DEFAULT_ACCESSIBILITY)
+        glow.onDisplaySet(DisplayState.ADVENTURE) // no pulse: the target holds still
+        for (const dt of frames) glow.update(dt)
+        const em = clones[0].emissiveColor
+        return [em.r, em.g, em.b]
+      })
+      expect(ends[0]![2]).toBeGreaterThan(0.1)
+      expect(ends[0]![2]).toBeLessThan(0.7) // still on its way to 0.8
+      for (const end of ends.slice(1)) {
+        end.forEach((v, c) => expect(Math.abs(v - ends[0]![c]!)).toBeLessThan(1e-6))
+      }
     })
 
     it('FEVER produces higher total emissive than IDLE', () => {

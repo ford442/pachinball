@@ -21,6 +21,7 @@
  */
 
 import { DisplayState } from './display-types'
+import { smoothingFactor } from '../core/smoothing'
 import { INTENSITY, PALETTE } from '../game-elements/visual-language'
 
 export type Rgb = [number, number, number]
@@ -147,7 +148,7 @@ export class ScreenBorderModel {
     const target = this.targets()
     const fade = a.photosensitiveMode === true ? FADE_PHOTOSENSITIVE : FADE_DEFAULT
     // Reduced motion cuts to each state's end state; the first frame snaps too.
-    const k = a.reducedMotion || this.snap ? 1 : Math.min(dt * fade, 1)
+    const k = a.reducedMotion || this.snap ? 1 : smoothingFactor(fade, dt)
     this.snap = false
 
     this.contactLevel = Math.max(0, this.contactLevel - (CONTACT_BOOST / CONTACT_DECAY_S) * dt)

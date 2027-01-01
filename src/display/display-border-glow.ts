@@ -25,6 +25,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { Scene } from '@babylonjs/core/scene'
 import { DisplayState } from './display-types'
+import { smoothingFactor } from '../core/smoothing'
 import { QualityTier, PALETTE, INTENSITY, emissive, STATE_COLORS } from '../game-elements/visual-language'
 import { type AccessibilityConfig, DEFAULT_ACCESSIBILITY } from '../game-elements/accessibility-config'
 import type { EffectsSystem } from '../effects/effects-core'
@@ -194,7 +195,7 @@ export class BackboxBorderGlow {
     Color3.LerpToRef(
       this._currentColor,
       this._targetColor,
-      Math.min(dt * this._lerpSpeed, 1),
+      smoothingFactor(this._lerpSpeed, dt),
       this._currentColor,
     )
     this._ownedMaterial.emissiveColor = this._currentColor.scale(intensityScale)
