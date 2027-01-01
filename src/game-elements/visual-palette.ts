@@ -32,7 +32,13 @@ export const PALETTE = {
   AMBIENT: '#001133',
 } as const
 
-/** Standardized emissive intensity multipliers */
+/**
+ * Standardized emissive intensity multipliers.
+ *
+ * Tuned for Khronos PBR Neutral tone mapping (#672), which passes values below ~0.76 through
+ * unchanged and compresses and desaturates above it. Up to `ACTIVE` the palette keeps its hues;
+ * the levels above it are for brief or small highlights.
+ */
 export const INTENSITY = {
   /** Subtle ambient glow - background elements */
   AMBIENT: 0.2,
@@ -44,13 +50,13 @@ export const INTENSITY = {
   ACTIVE: 1.0,
   
   /** High energy - fever, jackpot, special modes */
-  HIGH: 1.5,
+  HIGH: 1.15,
   
   /** Maximum flash - impacts, transitions */
-  FLASH: 2.0,
+  FLASH: 1.5,
   
   /** Bloom threshold kick - brief spikes */
-  BURST: 3.0,
+  BURST: 2.2,
 } satisfies Record<string, number>
 
 export enum QualityTier {

@@ -49,10 +49,27 @@ test('Stage Map shows the spine and its branches, and starts a reached stage', a
   await waitForCampaignStage(page, 'NEON_HELIX')
 })
 
-test('cabinet selector offers every preset, including wide', async ({ page }) => {
+test('a stage picked from Pause moves the run into it instead of starting a new one', async ({ page }) => {
   await openMenu(page)
   await page.locator('#start-btn').click()
   await expect(page.locator('#menu-overlay')).toBeHidden({ timeout: 30_000 })
+  await page.evaluate(() => {
+    ;(window as unknown as { game: { score: number } }).game.score = 4200
+  })
+
+  await page.keyboard.press('p')
+  await page.locator('#pause-menu-panel #levels-btn').click()
+  const map = page.locator('[data-testid="campaign-map"]')
+  await expect(map).toBeVisible({ timeout: 30_000 })
+  await map.locator('[data-testid="campaign-stage-NEON_HELIX"]').click()
+
+  await expect(page.locator('#pause-overlay')).toBeHidden()
+  await waitForCampaignStage(page, 'NEON_HELIX')
+  expect(await page.evaluate(() => (window as unknown as { game: { score: number } }).game.score)).toBeGreaterThanOrEqual(4200)
+})
+
+test('cabinet selector offers every preset, including wide', async ({ page }) => {
+  await openMenu(page)
 
   const buttons = page.locator('#cabinet-selector .cabinet-btn')
   await expect(buttons).toHaveCount(4)

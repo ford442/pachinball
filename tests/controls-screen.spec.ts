@@ -132,3 +132,23 @@ test('rebind with a gamepad alone', async ({ page }) => {
   await expect(page.locator('#settings-overlay')).toBeHidden()
   expect(await page.evaluate(() => (window as Win).game!.stateManager.isPlaying())).toBe(false)
 })
+
+test('without a layout map, keys are named as on a US keyboard and marked as positions', async ({ page }) => {
+  test.setTimeout(180_000)
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'keyboard', { configurable: true, value: undefined })
+  })
+  await page.goto('/?renderer=webgl2&noopt=1')
+  await page.waitForFunction(() => !!(window as Win).game?.ready, undefined, { timeout: 120_000 })
+  await expect(page.locator('#hint-flip')).toHaveText('1 / 0, ← / →, A / D to Flip')
+  await expect(page.locator('#controls-hint')).not.toContainText(/Key[A-Z]|Slash/)
+
+  await page.locator('#settings-btn').click()
+  await page.locator('#settings-overlay [data-open-controls]').click()
+  const screen = page.locator('#controls-screen')
+  await expect(screen.getByRole('button', { name: 'A key position, remove from Left flipper' })).toHaveText('A ×')
+  await expect(screen.locator('.controls-positions')).toBeVisible()
+  // The digit row reads the same everywhere.
+  await expect(screen.getByRole('button', { name: '1, remove from Left flipper' })).not.toHaveClass(/controls-position/)
+  await expectNoSeriousViolations(page, '#controls-screen')
+})

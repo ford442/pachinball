@@ -1,52 +1,58 @@
 /* ========================================================================
-   MAP SELECTOR - Floating LCD-style panel
+   TABLE PICKERS - cabinet, map and campaign, in the menu and Pause (#672)
    ======================================================================== */
 
-#map-selector {
-  position: absolute;
-  bottom: 16px;
-  right: 16px;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-  padding: 10px;
-  background: rgba(0, 10, 20, 0.75);
-  border: 1px solid rgba(0, 217, 255, 0.35);
-  border-radius: 6px;
-  backdrop-filter: blur(6px);
-  z-index: 50;
-  box-shadow:
-    0 0 0 1px rgba(0, 0, 0, 0.5),
-    0 4px 20px rgba(0, 0, 0, 0.4),
-    inset 0 0 20px rgba(0, 217, 255, 0.05);
-  /* Scanline overlay */
-  overflow: hidden;
-}
-
-#map-selector::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: repeating-linear-gradient(
-    0deg,
-    rgba(0, 0, 0, 0.15) 0px,
-    rgba(0, 0, 0, 0.15) 1px,
-    transparent 1px,
-    transparent 3px
-  );
-  opacity: 0.6;
-}
-
-.map-hint {
-  grid-column: span 4;
+#table-pickers {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 1rem;
   text-align: center;
-  font-size: 0.55rem;
+}
+
+#table-pickers button {
+  margin: 0;
+}
+
+#cabinet-selector,
+#map-selector {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid rgba(0, 217, 255, 0.3);
+  border-radius: 6px;
+  background: rgba(0, 10, 20, 0.5);
+}
+
+/* The headings, and the "+ Add New Map" link, take a row of their own. */
+.map-hint,
+.cabinet-hint,
+#map-selector .map-add-hint {
+  flex-basis: 100%;
+}
+
+.map-hint,
+.cabinet-hint {
+  font-size: 0.6rem;
   letter-spacing: 2px;
-  color: rgba(255, 255, 255, 0.5);
+  color: rgba(255, 255, 255, 0.7);
   text-transform: uppercase;
-  padding-bottom: 4px;
-  pointer-events: none;
+}
+
+#table-pickers kbd {
+  font-family: var(--font-ui);
+  opacity: 0.7;
+  margin-left: 0.5em;
+}
+
+/* A key letter means nothing to a finger. */
+@media (pointer: coarse) {
+  #table-pickers kbd {
+    display: none;
+  }
 }
 
 .map-btn {
@@ -121,59 +127,6 @@
   }
 }
 
-/* Mobile responsiveness */
-@media (max-width: 480px) {
-  #map-selector {
-    bottom: 10px;
-    right: 10px;
-    padding: 8px;
-    gap: 5px;
-  }
-  .map-btn {
-    width: 28px;
-    height: 26px;
-    font-size: 0.65rem;
-  }
-  .map-hint {
-    font-size: 0.5rem;
-  }
-  #cabinet-selector {
-    bottom: 10px;
-    left: 10px;
-    padding: 8px;
-  }
-  .cabinet-btn {
-    padding: 6px 10px;
-    font-size: 0.65rem;
-  }
-}
-
-/* Cabinet Selector */
-#cabinet-selector {
-  position: absolute;
-  bottom: 20px;
-  left: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px;
-  background: rgba(0, 0, 0, 0.5);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
-  backdrop-filter: blur(10px);
-  z-index: 50;
-}
-
-.cabinet-hint {
-  text-align: center;
-  font-size: 0.55rem;
-  letter-spacing: 2px;
-  color: rgba(255, 255, 255, 0.5);
-  text-transform: uppercase;
-  padding-bottom: 4px;
-  pointer-events: none;
-}
-
 .cabinet-btn {
   padding: 8px 14px;
   font-family: var(--font-ui);
@@ -195,7 +148,7 @@
   background: rgba(255, 255, 255, 0.1);
   border-color: rgba(255, 255, 255, 0.5);
   color: #fff;
-  transform: translateX(2px);
+  transform: translateY(-1px);
 }
 
 .cabinet-btn:active {
@@ -212,32 +165,6 @@
     0 0 10px rgba(255, 255, 255, 0.5),
     0 0 20px rgba(255, 255, 255, 0.3),
     inset 0 0 8px rgba(0, 0, 0, 0.2);
-}
-
-/* Levels Selector */
-#levels-selector {
-  position: absolute;
-  bottom: 20px;
-  left: 140px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px;
-  background: rgba(0, 0, 0, 0.5);
-  border: 1px solid rgba(0, 217, 255, 0.3);
-  border-radius: 8px;
-  backdrop-filter: blur(10px);
-  z-index: 50;
-}
-
-.levels-hint {
-  text-align: center;
-  font-size: 0.55rem;
-  letter-spacing: 2px;
-  color: rgba(0, 217, 255, 0.7);
-  text-transform: uppercase;
-  padding-bottom: 4px;
-  pointer-events: none;
 }
 
 .levels-btn {
@@ -270,41 +197,11 @@
   transition: transform 0.05s ease;
 }
 
-/* Mobile responsive for levels selector */
-@media (max-width: 768px) {
-  #levels-selector {
-    bottom: 10px;
-    left: 110px;
-    padding: 6px;
-  }
-  .levels-btn {
-    padding: 6px 10px;
-    font-size: 0.65rem;
-  }
-}
-
-/* In-play widgets (z-index 50) sit above every overlay (z-index 30) and
-   intercept clicks. Hide them while the menu (MENU and GAME_OVER), the pause
-   menu or the settings panel is showing; keyboard shortcuts C / M / L still work. */
-#menu-overlay:not(.hidden) ~ #map-selector,
-#menu-overlay:not(.hidden) ~ #cabinet-selector,
-#menu-overlay:not(.hidden) ~ #levels-selector,
-#pause-overlay:not(.hidden) ~ #map-selector,
-#pause-overlay:not(.hidden) ~ #cabinet-selector,
-#pause-overlay:not(.hidden) ~ #levels-selector,
-#settings-overlay:not(.hidden) ~ #map-selector,
-#settings-overlay:not(.hidden) ~ #cabinet-selector,
-#settings-overlay:not(.hidden) ~ #levels-selector {
+/* The start screen already has a Stage Map button. */
+#start-screen #levels-selector {
   display: none;
 }
 
-/* Last in the cascade on purpose: the pickers' own `display` above would otherwise win (#577). */
-/* The cabinet / map / campaign pickers are mouse tools: on a touch layout they sat on top of
-   the flipper buttons (and the stage map and Settings have their own entry in the menu). */
-@media (pointer: coarse), (max-width: 768px) {
-  #cabinet-selector,
-  #map-selector,
-  #levels-selector {
-    display: none;
-  }
+#levels-selector .levels-btn {
+  width: 100%;
 }

@@ -21,11 +21,11 @@ import type { BloomImageProcessingSurface, BloomPipelineController } from '../ef
  * The image-processing node's knobs. `version` moves whenever a value does, so the graph can skip a
  * frame cheaply.
  *
- * The defaults are `ImageProcessingConfiguration`'s own (no tone mapping, contrast and exposure 1,
- * vignette off at weight 1.5): the look the game has always shipped. `DefaultRenderingPipeline`'s
- * setup meant to apply an ACES grade, but ran it before the pipeline had built its image-processing
- * stage, so none of it ever took effect (docs/FRAME_GRAPH.md, "The cabinet grade"). `?tonemap=`
- * turns a tone-mapping operator on for review.
+ * The defaults are Khronos PBR Neutral tone mapping (#672) on top of
+ * `ImageProcessingConfiguration`'s own (contrast and exposure 1, vignette off at weight 1.5). Without
+ * a tone-mapping operator every bright colour clipped towards white. The emissive scale
+ * (`INTENSITY`, visual-palette.ts) is tuned for it: see docs/FRAME_GRAPH.md, "The cabinet grade".
+ * `?tonemap=aces|off` compares other looks.
  */
 export class ScenePostImageProcessing implements BloomImageProcessingSurface {
   /** Bumped on every effective change. */
@@ -39,8 +39,8 @@ export class ScenePostImageProcessing implements BloomImageProcessingSurface {
   private _vignetteEnabled = false
   private _colorCurvesEnabled = false
   private _colorGradingEnabled = false
-  private _toneMappingEnabled = false
-  private _toneMappingType = 0
+  private _toneMappingEnabled = true
+  private _toneMappingType: number = DEFAULT_TONE_MAPPING
   private _contrast = 1
   private _exposure = 1
 
@@ -82,21 +82,45 @@ export class ScenePostImageProcessing implements BloomImageProcessingSurface {
   }
 }
 
+/** `ImageProcessingConfiguration.TONEMAPPING_KHR_PBR_NEUTRAL`, inlined: see `parseToneMapping`. */
+const DEFAULT_TONE_MAPPING = 2
+
 /**
- * `?tonemap=aces|neutral|off`: the tone-mapping operator of the image-processing node, as Babylon's
+ * `?tonemap=aces|neutral|off`: the tone-mapping operator of the whole picture, as Babylon's
  * `ImageProcessingConfiguration.TONEMAPPING_*` value (inlined: this entry-chunk module imports no
- * Babylon runtime code but `Color4`). Null is off, the default until a look is picked. Only the
- * scene graph's image-processing node applies it, so it does nothing without that node.
+ * Babylon runtime code but `Color4`). Null is off; anything else, no flag included, is Neutral.
  */
 export function parseToneMapping(search: string): number | null {
   switch (new URLSearchParams(search).get('tonemap')) {
     case 'aces':
       return 1 // TONEMAPPING_ACES
-    case 'neutral':
-      return 2 // TONEMAPPING_KHR_PBR_NEUTRAL
-    default:
+    case 'off':
       return null
+    default:
+      return DEFAULT_TONE_MAPPING
   }
+}
+
+/** The fields of `ImageProcessingConfiguration` the base grade sets. */
+export interface BaseGradeTarget {
+  exposure: number
+  contrast: number
+  toneMappingEnabled: boolean
+  toneMappingType: number
+  vignetteEnabled: boolean
+}
+
+/**
+ * The grade with nothing flashing: what materials apply themselves whenever no image-processing node
+ * runs (`?nopp=1`, tier `none`, `bloom-only`, before the graph is built). The picture is tone mapped
+ * either way, so switching post-processing off does not change its colours.
+ */
+export function applyBaseGrade(config: BaseGradeTarget, toneMapping: number | null): void {
+  config.exposure = 1
+  config.contrast = 1
+  config.vignetteEnabled = false
+  config.toneMappingEnabled = toneMapping !== null
+  if (toneMapping !== null) config.toneMappingType = toneMapping
 }
 
 /** The graph, as the controller sees it. */
@@ -116,6 +140,8 @@ export class ScenePostController implements BloomPipelineController {
 
   private _bloomScale = 0.5
   private readonly _imageProcessing = new ScenePostImageProcessing()
+  /** The tone mapping the session boots with: the node's default, and what materials use without it. */
+  private _baseToneMapping: number | null = DEFAULT_TONE_MAPPING
   private hasImageProcessing = false
   private owner: ScenePostOwner | null = null
 
@@ -132,6 +158,17 @@ export class ScenePostController implements BloomPipelineController {
   /** The knobs of the image-processing node; null when the plan left that node out (`bloom-only` and below). */
   get imageProcessing(): ScenePostImageProcessing | null {
     return this.hasImageProcessing ? this._imageProcessing : null
+  }
+
+  get baseToneMapping(): number | null {
+    return this._baseToneMapping
+  }
+
+  /** Set once at boot (`?tonemap=`): the node's operator, and the one materials fall back to. */
+  setBaseToneMapping(toneMapping: number | null): void {
+    this._baseToneMapping = toneMapping
+    this._imageProcessing.toneMappingEnabled = toneMapping !== null
+    if (toneMapping !== null) this._imageProcessing.toneMappingType = toneMapping
   }
 
   /** The graph reads this directly: it exists whether or not the node does. */

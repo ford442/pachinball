@@ -613,7 +613,7 @@ test.describe('render hygiene (#443)', () => {
         getMeshByName: (n: string) => { material: { name: string } } | null
       }
       const names = ['arcadePillars', 'arcadePillarCores', 'ceilingTubes', 'dataFallMagenta', 'dataFallCyan']
-      const originals = ['arcadePillar0', 'arcadePillar5', 'pillarCore3', 'ceilingTube2', 'dataFall0', 'dataFall6']
+      const originals = ['arcadePillar0', 'arcadePillar5', 'pillarCore3', 'ceilingTube1', 'dataFall0', 'dataFall6']
       return {
         merged: Object.fromEntries(names.map((n) => [n, scene.getMeshByName(n)?.material.name ?? null])),
         originalsGone: originals.every((n) => scene.getMeshByName(n) === null),

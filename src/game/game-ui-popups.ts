@@ -299,7 +299,7 @@ export function showMessage(state: GameUIRuntimeState, message: string, duration
   msgEl.textContent = message
   msgEl.style.cssText = `
     position: absolute;
-    bottom: 100px;
+    bottom: calc(var(--touch-strip, 84px) + 16px);
     left: 50%;
     transform: translateX(-50%);
     background: rgba(0,0,0,0.8);

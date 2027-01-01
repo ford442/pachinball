@@ -18,6 +18,18 @@ function createCameraStub() {
   } as unknown as import('@babylonjs/core/Cameras/targetCamera').TargetCamera
 }
 
+function createFramedStub() {
+  return {
+    position: new Vector3(0, 16, -21),
+    target: new Vector3(0, 2, 6),
+    fov: 0.85,
+    setTarget(t: Vector3) { this.target = t },
+  }
+}
+
+const asCamera = (stub: ReturnType<typeof createFramedStub>) =>
+  stub as unknown as import('@babylonjs/core/Cameras/targetCamera').TargetCamera
+
 describe('CameraController', () => {
   it('widens FOV under sustained high speed and stays bounded', () => {
     const tableCam = createCameraStub()
@@ -85,5 +97,57 @@ describe('CameraController', () => {
     controller.setMachineView(false)
     expect([tableCam.position.x, tableCam.position.y, tableCam.position.z]).toEqual([0, 16, -21])
     expect([tableCam.target.x, tableCam.target.y, tableCam.target.z]).toEqual([0, 2, 6])
+  })
+
+  it('frames a portrait canvas from above, and puts the landscape view back', () => {
+    const tableCam = createFramedStub()
+    const controller = new CameraController(asCamera(tableCam))
+
+    controller.setViewAspect(0.57)
+    expect(tableCam.position.y).toBeGreaterThan(40)
+    const tallFov = tableCam.fov
+    expect(tallFov).toBeGreaterThan(0.85)
+
+    // The ball does not pan the portrait view: the whole table is already in it.
+    for (let i = 0; i < 40; i += 1) {
+      controller.update(1 / 60, new Vector3(6, 0, -9), new Vector3(0, 0, 30), CameraMode.IDLE, createPolicy())
+    }
+    expect([tableCam.target.x, tableCam.target.z]).toEqual([0.75, 5.8])
+    expect(tableCam.fov).toBe(tallFov)
+
+    controller.setViewAspect(1 / 1.1)
+    expect([tableCam.position.x, tableCam.position.y, tableCam.position.z]).toEqual([0, 16, -21])
+    expect([tableCam.target.x, tableCam.target.y, tableCam.target.z]).toEqual([0, 2, 6])
+    expect(tableCam.fov).toBeCloseTo(0.85, 5)
+  })
+
+  it('still follows the ball on a portrait canvas when the follow camera is on', () => {
+    const tableCam = createFramedStub()
+    const controller = new CameraController(asCamera(tableCam))
+    controller.setViewAspect(0.57)
+    for (let i = 0; i < 60; i += 1) {
+      controller.update(1 / 60, new Vector3(6, 0, -9), new Vector3(0, 0, 0), CameraMode.BALL_FOLLOW, createPolicy())
+    }
+    expect(tableCam.target.x).toBeGreaterThan(1)
+    expect(tableCam.target.z).toBeLessThan(0)
+  })
+
+  it('keeps the menu view over a resize, then returns to the framing of the new shape', () => {
+    const tableCam = createFramedStub()
+    const controller = new CameraController(asCamera(tableCam))
+    controller.setMachineView(true)
+    const menuHeight = tableCam.position.y
+
+    controller.setViewAspect(0.57)
+    expect(tableCam.position.y).toBe(menuHeight)
+    expect(tableCam.fov).toBeGreaterThan(0.85) // widened, so the machine's sides stay in view
+
+    controller.setMachineView(false)
+    expect(tableCam.position.y).toBeGreaterThan(40)
+
+    controller.setMachineView(true)
+    controller.setViewAspect(1 / 1.1)
+    controller.setMachineView(false)
+    expect([tableCam.position.x, tableCam.position.y, tableCam.position.z]).toEqual([0, 16, -21])
   })
 })

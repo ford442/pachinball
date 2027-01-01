@@ -119,6 +119,35 @@
             Try WebGPU (experimental)
           </button>
           <button id="settings-btn">Settings</button>
+
+          <!-- Cabinet, map and campaign pickers (#672). Here and, moved there by the pause menu,
+               in Pause: never over the table during play. -->
+          <div id="table-pickers">
+            <div id="cabinet-selector" role="group" aria-label="Cabinet">
+              <div class="cabinet-hint" title="Press V to cycle">Cabinet <kbd>V</kbd></div>
+              <button class="cabinet-btn active" data-cabinet="classic" title="Classic Pinball">Classic</button>
+              <button class="cabinet-btn" data-cabinet="neo" title="Neo Arcade">Neo</button>
+              <button class="cabinet-btn" data-cabinet="vertical" title="Vertical Shooter">Vertical</button>
+              <button class="cabinet-btn" data-cabinet="wide" title="Deluxe Wide">Wide</button>
+            </div>
+
+            <div id="map-selector" role="group" aria-label="Table map">
+              <div class="map-hint" title="Press M to cycle while playing">Map <kbd>M</kbd></div>
+              <button class="map-btn" data-map="neon-helix" title="Neon Helix">1</button>
+              <button class="map-btn" data-map="cyber-core" title="Cyber Core">2</button>
+              <button class="map-btn" data-map="quantum-grid" title="Quantum Grid">3</button>
+              <button class="map-btn" data-map="singularity-well" title="Singularity Well">4</button>
+              <button class="map-btn" data-map="glitch-spire" title="Glitch Spire">5</button>
+              <button class="map-btn" data-map="matrix-core" title="Matrix Core">6</button>
+              <button class="map-btn" data-map="cyan-void" title="Cyan Void">7</button>
+              <button class="map-btn" data-map="magenta-dream" title="Magenta Dream">8</button>
+            </div>
+
+            <!-- Pause only: the start screen has its own Stage Map button. -->
+            <div id="levels-selector">
+              <button class="levels-btn" id="levels-btn" title="Campaign stage map (L)">Campaign <kbd>L</kbd></button>
+            </div>
+          </div>
         </div>
         <div id="game-over-screen" class="screen hidden">
           <h2>Game Over</h2>
@@ -320,31 +349,6 @@
           </div>
           <span class="flipper-label">RIGHT</span>
         </button>
-      </div>
-
-      <div id="map-selector">
-        <div class="map-hint" title="Press M to cycle">M</div>
-        <button class="map-btn" data-map="neon-helix" title="Neon Helix">1</button>
-        <button class="map-btn" data-map="cyber-core" title="Cyber Core">2</button>
-        <button class="map-btn" data-map="quantum-grid" title="Quantum Grid">3</button>
-        <button class="map-btn" data-map="singularity-well" title="Singularity Well">4</button>
-        <button class="map-btn" data-map="glitch-spire" title="Glitch Spire">5</button>
-        <button class="map-btn" data-map="matrix-core" title="Matrix Core">6</button>
-        <button class="map-btn" data-map="cyan-void" title="Cyan Void">7</button>
-        <button class="map-btn" data-map="magenta-dream" title="Magenta Dream">8</button>
-      </div>
-
-      <div id="cabinet-selector">
-        <div class="cabinet-hint" title="Press C to cycle">C</div>
-        <button class="cabinet-btn active" data-cabinet="classic" title="Classic Pinball">Classic</button>
-        <button class="cabinet-btn" data-cabinet="neo" title="Neo Arcade">Neo</button>
-        <button class="cabinet-btn" data-cabinet="vertical" title="Vertical Shooter">Vertical</button>
-        <button class="cabinet-btn" data-cabinet="wide" title="Deluxe Wide">Wide</button>
-      </div>
-
-      <div id="levels-selector">
-        <div class="levels-hint" title="Press L for the campaign stage map">L</div>
-        <button class="levels-btn" id="levels-btn" title="Campaign stage map">Campaign</button>
       </div>
 
     </div>

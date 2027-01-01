@@ -39,6 +39,12 @@
 }
 .hidden { display: none !important; }
 
+/* The pause menu sits above the chain meter, the ball counter and the touch buttons (#672):
+   on a phone they covered it. */
+#pause-overlay {
+  z-index: 170;
+}
+
 /* The menu grew a "Today's machine" panel; on short viewports (720p, phones
    where the cabinet box is ~390px tall) its content is taller than the
    overlay. Scroll instead of clipping, and keep the top reachable. */

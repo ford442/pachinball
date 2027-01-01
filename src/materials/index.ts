@@ -195,6 +195,10 @@ export class MaterialLibrary extends MaterialLibraryBase {
     return this.interactiveMats.updateBumperMaterialColor(bodyMat, ringMat, mapColorHex)
   }
 
+  getBumperShellMaterial(baseColor: string): PBRMaterial {
+    return this.interactiveMats.getBumperShellMaterial(baseColor)
+  }
+
   getNeonFlipperMaterial(): PBRMaterial {
     return this.interactiveMats.getNeonFlipperMaterial()
   }

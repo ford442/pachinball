@@ -43,9 +43,10 @@ export function createCabinetLighting(scene: Scene, cabinetLights: CabinetLight[
       color: baseColor,
       intensity: INTENSITY.NORMAL,
     },
+    // A rail across the back. It was 32 deep: a sheet over the whole table that hazed it (#672).
     {
-      pos: new Vector3(0.75, 5.5, 5),
-      size: { width: 26, height: 0.2, depth: 32 },
+      pos: new Vector3(0.75, 5.5, 21),
+      size: { width: 26, height: 0.2, depth: 0.2 },
       color: accentColor,
       intensity: INTENSITY.AMBIENT,
     },

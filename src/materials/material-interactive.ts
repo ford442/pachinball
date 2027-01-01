@@ -21,6 +21,11 @@ import {
   stateEmissive,
 } from '../game-elements/visual-language'
 
+/** Used as linear colour: on screen (tone mapped, then gamma encoded) it reads as gold. */
+const FLIPPER_GOLD = '#ff9900'
+/** Self-glow of the flippers; the lit albedo on top takes them to about 1. */
+const FLIPPER_GLOW = 0.75
+
 export class InteractiveMaterials extends MaterialLibraryBase {
   // ============================================================================
   // BUMPER MATERIALS
@@ -63,8 +68,8 @@ export class InteractiveMaterials extends MaterialLibraryBase {
       mat.roughness = 0.25
       mat.environmentIntensity = 0.7
       
-      // Strong emissive for neon glow
-      mat.emissiveColor = emissive(baseColor, INTENSITY.HIGH)
+      // Neon glow. `updateBumpers` drives it from the same level during play.
+      mat.emissiveColor = emissive(baseColor, INTENSITY.ACTIVE)
       mat.emissiveIntensity = 1.0
       
       // Subsurface scattering for organic look
@@ -97,8 +102,8 @@ export class InteractiveMaterials extends MaterialLibraryBase {
       mat.roughness = 0.3
       
       // Deep emissive ring
-      mat.emissiveColor = emissive(baseColor, INTENSITY.BURST)
-      mat.emissiveIntensity = 2.0
+      mat.emissiveColor = emissive(baseColor, INTENSITY.HIGH)
+      mat.emissiveIntensity = 1.0
       mat.environmentIntensity = 0.5
 
       return mat
@@ -114,7 +119,26 @@ export class InteractiveMaterials extends MaterialLibraryBase {
     if (bodyMat.subSurface.isScatteringEnabled) {
       bodyMat.subSurface.tintColor = mapColor
     }
-    ringMat.emissiveColor = emissive(mapColorHex, INTENSITY.BURST)
+    ringMat.emissiveColor = emissive(mapColorHex, INTENSITY.HIGH)
+  }
+
+  /**
+   * The tall wireframe shell around a bumper, in that bumper's colour. Faint, and thinned further
+   * by `updateBumpers` when a ball is behind it, so it never hides the table.
+   */
+  getBumperShellMaterial(baseColor: string): PBRMaterial {
+    const cacheKey = `bumperShell_${baseColor}`
+    return this.getCachedPBR(cacheKey, () => {
+      const mat = new PBRMaterial(`bumperShellMat_${baseColor}`, this.scene)
+      mat.wireframe = true
+      mat.albedoColor = Color3.Black()
+      mat.emissiveColor = emissive(baseColor, INTENSITY.ACTIVE)
+      mat.alpha = 0.16
+      mat.metallic = METALLIC.NON_METAL
+      mat.roughness = ROUGHNESS.SATIN
+      mat.disableLighting = true
+      return mat
+    })
   }
 
   // ============================================================================
@@ -151,9 +175,9 @@ export class InteractiveMaterials extends MaterialLibraryBase {
     return this.getCachedPBR('enhancedFlipper', () => {
       const mat = new PBRMaterial('enhancedFlipperMat', this.scene)
 
-      // Warm interactive paddle — readable on the dark LCD even when IBL is weak
+      // Gold paddle — readable on the dark LCD even when IBL is weak
       // (LOW quality tier drops environment intensity toward 0).
-      mat.albedoColor = color(PALETTE.ALERT).scale(0.55)
+      mat.albedoColor = color(FLIPPER_GOLD).scale(0.3)
       mat.metallic = 0.25
       mat.roughness = 0.4
       mat.environmentIntensity = 0.6
@@ -163,8 +187,8 @@ export class InteractiveMaterials extends MaterialLibraryBase {
       mat.clearCoat.roughness = 0.25
 
       // Self-lit neon edge so flippers stay visible without relying on reflections
-      mat.emissiveColor = emissive(PALETTE.ALERT, INTENSITY.HIGH)
-      mat.emissiveIntensity = 1.35
+      mat.emissiveColor = emissive(FLIPPER_GOLD, FLIPPER_GLOW)
+      mat.emissiveIntensity = 1.0
       // Sit above the tilted LCD playfield to avoid z-fighting that hides paddles.
       mat.zOffset = -4
 
@@ -222,11 +246,11 @@ export class InteractiveMaterials extends MaterialLibraryBase {
   updateFlipperMaterialEmissive(mapColorHex: string): void {
     const mat = this.materialCache.get('enhancedFlipper') as PBRMaterial | undefined
     if (mat) {
-      // Keep ALERT base readable; blend a little map color on top.
+      // Flippers stay gold: only a trace of the map colour goes on top.
       const mapTint = emissive(mapColorHex, INTENSITY.NORMAL)
-      const base = emissive(PALETTE.ALERT, INTENSITY.HIGH)
-      mat.emissiveColor = Color3.Lerp(base, mapTint, 0.35)
-      mat.emissiveIntensity = 1.35
+      const base = emissive(FLIPPER_GOLD, FLIPPER_GLOW)
+      mat.emissiveColor = Color3.Lerp(base, mapTint, 0.1)
+      mat.emissiveIntensity = 1.0
     }
   }
 
@@ -324,8 +348,8 @@ export class InteractiveMaterials extends MaterialLibraryBase {
       const mat = new PBRMaterial(`hologramMat_${baseColor}`, this.scene)
       mat.wireframe = wireframe
       mat.albedoColor = Color3.Black()
-      mat.emissiveColor = emissive(baseColor, INTENSITY.HIGH)
-      mat.emissiveIntensity = 1.2
+      mat.emissiveColor = emissive(baseColor, INTENSITY.ACTIVE)
+      mat.emissiveIntensity = 1.0
       mat.alpha = wireframe ? 0.5 : 0.3
       mat.metallic = METALLIC.FULL
       mat.roughness = ROUGHNESS.MIRROR
@@ -343,8 +367,8 @@ export class InteractiveMaterials extends MaterialLibraryBase {
       // Fresnel rim glow: sheen creates grazing-angle brightness (MEDIUM+)
       if (this._qualityTier !== QualityTier.LOW) {
         mat.sheen.isEnabled = true
-        mat.sheen.intensity = 1.5
-        mat.sheen.color = emissive(baseColor, INTENSITY.HIGH)
+        mat.sheen.intensity = 0.4
+        mat.sheen.color = color(baseColor)
       }
 
       return mat
@@ -405,7 +429,7 @@ export class InteractiveMaterials extends MaterialLibraryBase {
       const mat = new PBRMaterial(`cabinetNeonMat_${baseColor}`, this.scene)
       mat.albedoColor = Color3.Black()
       mat.emissiveColor = emissive(baseColor, INTENSITY.HIGH)
-      mat.emissiveIntensity = 1.8
+      mat.emissiveIntensity = 1.0
       mat.metallic = METALLIC.NON_METAL
       mat.roughness = ROUGHNESS.SMOOTH
       mat.disableLighting = true

@@ -156,7 +156,14 @@ export class GameSceneBuilder {
     }
 
     if (tableCam) {
-      this.host.cameraController = new CameraController(tableCam)
+      const controller = new CameraController(tableCam)
+      this.host.cameraController = controller
+      // A rotated or resized canvas is framed again (#672).
+      const engine = scene.getEngine()
+      const reframe = (): void => controller.setViewAspect(engine.getAspectRatio(tableCam))
+      const observer = engine.onResizeObservable.add(reframe)
+      scene.onDisposeObservable.addOnce(() => engine.onResizeObservable.remove(observer))
+      reframe()
     }
   }
 

@@ -67,7 +67,6 @@ refresh them from the CI artifact rather than loosening the tolerance.
 - **Flaky delivery from the audit sandbox**: ~17 % of requests to the staging host failed (000 / 502) and a boot that loses a
   chunk stalls on "Loading cabinet…" until the 30 s watchdog banner. The staging runs went through a retrying local relay
   (see the State of the App report); CI's network does not need it.
-- On touch layouts the cabinet picker is hidden (it had no usable place); the menu has no cabinet entry yet.
 - Name entry and the leaderboard are built from inline styles, not CSS classes, which is why their fonts were
   missed by the stylesheet.
 - `tests/mobile-touch-smoke.spec.ts` fails in a sandbox whose Chromium is not the Playwright-pinned build

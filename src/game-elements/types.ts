@@ -4,10 +4,20 @@ import type { Color3 } from '@babylonjs/core/Maths/math.color'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { PhysicsBody } from '../core/physics-api'
+import type { Vec3Like } from '../core/vec3-scalar'
 
 export interface PhysicsBinding {
   mesh: TransformNode
   rigidBody: PhysicsBody
+}
+
+/** What the bumper visuals need to know about one rendered frame. */
+export interface BumperView {
+  /** The camera: a bumper's shell thins out when it stands between this and a ball. */
+  eye: Vec3Like
+  balls: readonly { translation(): Vec3Like }[]
+  /** Photosensitive or reduced-motion mode: no white flashes. */
+  calm: boolean
 }
 
 /**
@@ -37,6 +47,8 @@ export interface BumperVisual extends BumperRef {
   currentEmissive?: Color3
   /** Flash timer for state entry white flash */
   flashTimer?: number
+  /** The bumper's own colour, restored in IDLE (`color` follows the map theme). */
+  ownColor?: string
   /** Thin wireframe hologram ring floating above the bumper */
   wireframeRing?: Mesh
 }

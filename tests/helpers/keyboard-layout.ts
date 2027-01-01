@@ -1,8 +1,9 @@
 import type { Page } from '@playwright/test'
 
 /**
- * Pin a US layout map, for specs that assert key names. Without a map `keyLabel` shows the raw code
- * (`KeyA`), and whether headless Chromium returns one depends on the machine: CI's does not.
+ * Pin a US layout map, for specs that assert key names. Without a map `keyLabel` names key positions
+ * (and the controls screen marks them), and whether headless Chromium returns a map depends on the
+ * machine: CI's does not.
  */
 export async function pinUsLayout(page: Page): Promise<void> {
   await page.addInitScript(() => {

@@ -18,7 +18,7 @@ import {
 } from './actions'
 import { loadBindings, resetBindings, saveBinding } from './bindings'
 import { controlsScreenStyles } from './controls-screen-styles'
-import { keyLabel, loadLayoutMap, padLabel, type LayoutMap } from './key-labels'
+import { isKeyPosition, keyLabel, loadLayoutMap, padLabel, type LayoutMap } from './key-labels'
 import { firstPad, focusStops, PadNavigator } from './pad-nav'
 
 export interface ControlsScreenHost {
@@ -94,7 +94,9 @@ export class ControlsScreen {
     const list = element('ul', 'controls-list')
     const footer = element('div', 'controls-footer')
     footer.append(button('reset', 'Reset to defaults', 'Reset to defaults'), button('done', 'Done', 'Done'))
-    panel.append(header, status, list, footer)
+    const positions = element('p', 'controls-positions',
+      'Underlined keys are positions, named as on a US keyboard: this browser does not report your layout.')
+    panel.append(header, status, positions, list, footer)
     container.append(style, panel)
     this.container = container
     ;(document.getElementById('game-cabinet') ?? document.body).appendChild(container)
@@ -168,8 +170,15 @@ export class ControlsScreen {
         for (const code of codes) {
           const fixed = device === 'keys' && code === FIXED_PAUSE_KEY
           const text = this.label(device, code)
+          // Without a layout map a letter or symbol names a key's place, not what is printed on it.
+          const position = device === 'keys' && isKeyPosition(code, this.layout)
+          const spoken = position ? `${text} key position` : text
           const chip = button(`remove:${device}:${action}:${code}`, fixed ? text : `${text} ×`,
-            fixed ? `${text} always pauses` : `${text}, remove ${device === 'pad' ? 'gamepad button ' : ''}from ${name}`)
+            fixed ? `${spoken} always pauses` : `${spoken}, remove ${device === 'pad' ? 'gamepad button ' : ''}from ${name}`)
+          if (position) {
+            chip.classList.add('controls-position')
+            chip.title = 'Key position, named as on a US keyboard'
+          }
           chip.disabled = fixed
           group.append(chip)
         }
@@ -185,6 +194,9 @@ export class ControlsScreen {
       if (warnings.length > 0) row.append(element('p', 'controls-warning', warnings.join(' ')))
       return row
     }))
+
+    const note = this.container!.querySelector<HTMLElement>('.controls-positions')
+    if (note) note.hidden = list.querySelector('.controls-position') === null
 
     if (focusedId) {
       const stops = focusStops(this.container!)
@@ -273,7 +285,9 @@ export class ControlsScreen {
         if (event.repeat) return
         if (event.code === FIXED_PAUSE_KEY) this.stopCapture('Cancelled.')
         else if (this.capture.device === 'keys') {
-          if (isReservedKey(event.code, this.capture.action)) this.say(`${event.code} cannot be bound. Press another key, or Esc.`)
+          if (isReservedKey(event.code, this.capture.action)) {
+            this.say(`${this.label('keys', event.code)} cannot be bound. Press another key, or Esc.`)
+          }
           else this.bind(event.code)
         }
         return

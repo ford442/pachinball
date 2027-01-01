@@ -254,7 +254,7 @@ renderHeight ≈ clientHeight × renderScale
   change** (a query only matches the DPR it names). It is the only thing that writes the hardware scaling level
   after boot.
 - The scene Frame Graph rebuilds at the new size (`RESIZE_SETTLE_FRAMES`), double-buffered, so a step never
-  shows an unprocessed frame. The bloom kernel scales with the level.
+  shows an unprocessed frame. The bloom kernel is a share of the render height, so the glow looks the same.
 
 (Babylon applies internal rounding; use `engine.getRenderWidth()` / `getRenderHeight()` for ground truth.)
 

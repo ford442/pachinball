@@ -89,6 +89,12 @@ class MockColor3 {
   scale(s: number) {
     return new MockColor3(this.r * s, this.g * s, this.b * s)
   }
+  add(c: MockColor3) {
+    return new MockColor3(this.r + c.r, this.g + c.g, this.b + c.b)
+  }
+  equals(c: MockColor3) {
+    return this.r === c.r && this.g === c.g && this.b === c.b
+  }
   copyFrom(c: MockColor3) {
     this.r = c.r
     this.g = c.g

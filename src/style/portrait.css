@@ -1,0 +1,68 @@
+/* ===================================================================
+   PORTRAIT PHONES (#672)
+   The cabinet is the whole screen inside the safe areas, and the table is drawn above a strip of its
+   own for the touch buttons, so no button can cover a flipper in any cabinet. The camera is framed
+   for the tall canvas by CameraController.setViewAspect.
+   =================================================================== */
+@media (orientation: portrait) and (max-width: 600px) {
+  :root {
+    /* The body's padding already holds the safe areas. */
+    --cabinet-width: calc(100vw - var(--safe-area-left) - var(--safe-area-right));
+    --cabinet-height: calc(100vh - var(--safe-area-top) - var(--safe-area-bottom));
+    --touch-strip: 116px;
+  }
+  @supports (height: 100dvh) {
+    :root { --cabinet-height: calc(100dvh - var(--safe-area-top) - var(--safe-area-bottom)); }
+  }
+
+  #game-cabinet {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  #pachinball-canvas { height: calc(100% - var(--touch-strip)); }
+
+  /* The head / table split would run a bar across the playfield here. */
+  #machine-head::after { content: none; }
+  #cabinet-divider { visibility: hidden; }
+
+  #hud {
+    top: 10px;
+    left: 8px;
+    right: 96px; /* the pause button */
+  }
+  /* The HUD is at the top here, where the menu has its title. */
+  #game-cabinet:has(#menu-overlay:not(.hidden)) #hud { visibility: hidden; }
+  #combo-chain-meter { top: 84px !important; left: 8px !important; }
+  #gold-ball-counter { top: 68px !important; right: 8px !important; }
+  /* The adventure timer goes under the HUD row, and the campaign panel above the button strip. */
+  #campaign-countdown-timer { top: 44px !important; }
+  #adventure-hud {
+    bottom: calc(var(--touch-strip) + 8px);
+    left: 8px;
+    right: 8px;
+  }
+
+  #touch-controls {
+    height: var(--touch-strip);
+    align-items: center;
+    gap: 10px;
+    padding: 0 10px;
+    border-top: 1px solid rgba(0, 217, 255, 0.25);
+  }
+  /* Each flipper takes its whole side of the strip. The margin is the global button's, which would
+     push it off centre and against the screen edge. */
+  .flipper-btn {
+    margin: 0;
+    flex: 1;
+    width: auto;
+    height: 96px;
+  }
+  .center-controls {
+    flex-direction: row;
+    gap: 8px;
+  }
+  .touch-plunger { width: 60px; height: 60px; }
+  .touch-nudge { width: 44px; height: 44px; }
+}

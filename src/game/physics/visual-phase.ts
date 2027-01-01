@@ -10,6 +10,7 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { PhysicsFrameState, PhysicsHost } from './types'
 import type { MeshInterpolationSystem } from './mesh-interpolation'
 import type { PhysicsBody } from '../../core/physics-api'
+import type { BumperView } from '../../game-elements/types'
 import { BallType } from '../../config'
 import { CameraMode } from '../../game-elements'
 import { QualityTier } from '../../game-elements/visual-language'
@@ -38,12 +39,26 @@ export class VisualPhase {
   private readonly trailInfos: TrailInfo[] = []
   private readonly trailInfoPool: TrailInfo[] = []
   private readonly trailMeshByBody = new Map<PhysicsBody, Mesh>()
+  private readonly bumperView: BumperView = { eye: { x: 0, y: 0, z: 0 }, balls: NO_BODIES, calm: false }
 
   constructor(
     private readonly host: PhysicsHost,
     private readonly meshInterpolation: MeshInterpolationSystem,
     private readonly frame: PhysicsFrameState,
   ) {}
+
+  private updateBumpers(dt: number): void {
+    const eye = this.host.tableCam?.globalPosition
+    if (!eye) {
+      this.host.gameObjects?.updateBumpers(dt)
+      return
+    }
+    const { accessibility } = this.host
+    this.bumperView.eye = eye
+    this.bumperView.balls = this.host.ballManager?.getBallBodies() ?? NO_BODIES
+    this.bumperView.calm = accessibility.reducedMotion || accessibility.photosensitiveMode === true
+    this.host.gameObjects?.updateBumpers(dt, this.bumperView)
+  }
 
   update(): void {
     if (!this.frame.stepped) return
@@ -80,7 +95,7 @@ export class VisualPhase {
       }
     }
 
-    this.host.gameObjects?.updateBumpers(dt)
+    this.updateBumpers(dt)
 
     // Shards, bloom, cabinet and slot lighting advance in `effects.update()` below — once per frame.
     effects?.updateAtmosphere(dt, ballPos)

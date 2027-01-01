@@ -13,6 +13,8 @@ import {
   SCENE_NODE_ORDER,
   SCENE_MSAA_SAMPLES,
   SSAO_SAMPLES,
+  BLOOM_REFERENCE_HEIGHT,
+  bloomKernelForHeight,
   planSceneGraph,
   sameSceneGraph,
   type SceneGraphFlags,
@@ -233,5 +235,17 @@ describe('BLOOM_QUALITY_PROFILE', () => {
       expect(planSceneGraph(FLAGS).ssaoSamples).toBe(0)
       expect(SSAO_SAMPLES.desktop).toBeLessThan(32)
     })
+  })
+})
+
+describe('bloomKernelForHeight', () => {
+  it('keeps the blur the same share of the picture at every render height (#672)', () => {
+    expect(bloomKernelForHeight(32, BLOOM_REFERENCE_HEIGHT)).toBe(32)
+    expect(bloomKernelForHeight(32, BLOOM_REFERENCE_HEIGHT / 2)).toBe(16)
+    expect(bloomKernelForHeight(32, BLOOM_REFERENCE_HEIGHT * 2)).toBe(64)
+  })
+
+  it('never shrinks to nothing on a tiny canvas', () => {
+    expect(bloomKernelForHeight(16, 40)).toBe(4)
   })
 })

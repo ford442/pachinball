@@ -177,8 +177,8 @@ export abstract class GameDelegates extends GameFields {
 
   /**
    * Campaign front door: play `trackId` (a reached stage), or the current one. From the
-   * menu or game-over screen this starts a game in Campaign mode; mid-game it moves the
-   * live ball into that stage. The stage is recorded as progression's current track,
+   * menu or game-over screen this starts a game in Campaign mode; mid-game (paused
+   * included) it moves the live ball into that stage. The stage is recorded as progression's current track,
    * which is persisted, so Play Again and the next session resume there.
    */
   async startCampaign(trackId?: string): Promise<void> {
@@ -191,6 +191,8 @@ export abstract class GameDelegates extends GameFields {
     this.campaignStartSelected = true
     getDailyCascadeState().setMode('vanilla')
     refreshDailyCascadeUI()
+    // Picked from Pause: resume this run. `startGame` below would replace it with a new one.
+    if (this.stateManager.isPaused()) this.lifecycle?.togglePause()
     if (this.stateManager.isPlaying()) {
       runMidRunSwitch(this, () => this.enterCampaignStage())
       return

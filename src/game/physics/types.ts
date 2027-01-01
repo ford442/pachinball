@@ -84,7 +84,7 @@ export interface TableObjectsSim {
   getBumperVisuals(): readonly BumperRef[]
   getAllFlippers(): ReadonlyMap<string, { body: PhysicsBody }>
   updateTargets(dt: number): void
-  updateBumpers(dt: number): void
+  updateBumpers(dt: number, view?: import('../../game-elements/types').BumperView): void
   getWasmExportBodies(): PhysicsBody[]
   getTargetBodies(): PhysicsBody[]
   getLaneSensors(): LaneSensorDef[]

@@ -10,7 +10,7 @@ import { Scene } from '@babylonjs/core/scene'
 import { getMaterialLibrary } from '../materials'
 import type { PhysicsApi, PhysicsBody, PhysicsImpulseJoint, PhysicsWorldSink } from '../core/physics-api'
 import { GameConfig } from '../config'
-import type { PhysicsBinding, BumperVisual } from '../game-elements/types'
+import type { PhysicsBinding, BumperVisual, BumperView } from '../game-elements/types'
 import { CATCHER_TARGET_ID, TargetBank, type TargetHit } from '../table/target-bank'
 import { authorDeathZone, authorPlungerBody, PLUNGER_REST_Z, type PlayfieldPins } from '../table/table-colliders'
 import { playfieldBumpers, playfieldPins, type TablePlayfield } from '../table/playfield'
@@ -346,8 +346,8 @@ export class GameObjects {
     this.pinballMeshes.push(...result.meshes)
   }
 
-  updateBumpers(dt: number): void {
-    this.bumperBuilder.updateBumpers(dt, this.bumperVisuals)
+  updateBumpers(dt: number, view?: BumperView): void {
+    this.bumperBuilder.updateBumpers(dt, this.bumperVisuals, view)
   }
 
   updateTargets(dt: number): void {
