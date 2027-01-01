@@ -1,9 +1,9 @@
 {
   "name": "weeks-on-fire",
-  "description": "The shipped Weeks on Fire machine (#658 slice 2): both target banks completed, the On Fire mode doubling awards, and the FIRE bank standing up again when it ends. Replays in Node.",
+  "description": "Weeks on Fire as it shipped in 2026 (#658 slice 2), before its magnet: both target banks completed, the On Fire mode doubling awards, and the FIRE bank standing up again when it ends. Replays in Node.",
   "scenario": {
     "seed": 659008,
-    "machine": "public/machines/weeks-on-fire.json",
+    "machine": "tests/fixtures/machines/weeks-on-fire-2026.json",
     "setup": [
       {
         "action": "ontoBumper",

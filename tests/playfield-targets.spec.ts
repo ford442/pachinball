@@ -64,5 +64,15 @@ test('a ball knocks a target down and the frozen scene draws it down', async ({ 
   await frozen(page)
   await page.evaluate(() => window.game!.gameObjects!.resetTargetBank('fire'))
   await expect.poll(() => drawn(page), { timeout: 30_000 }).toEqual(up)
+
+  // And a magnet switched on lights its ring (#673), the same way.
+  const ring = () => page.evaluate(() => new Promise<string>((resolve) => {
+    const mesh = window.game!.scene!.getMeshByName('playfieldMagnet') as Mesh
+    mesh.onBeforeDrawObservable.addOnce(() => resolve(mesh.material!.name))
+  }))
+  await frozen(page)
+  const dark = await ring()
+  await page.evaluate(() => window.game!.gameObjects!.setMagnet('forge', null))
+  await expect.poll(ring, { timeout: 30_000 }).not.toBe(dark)
   expect(errors).toEqual([])
 })

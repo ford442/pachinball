@@ -79,7 +79,7 @@ sends those tapes to Chromium; `verify:replay:node` reports them as skipped.
 | The backbox leaving IDLE | the slot machine (RNG, `slot:win` points) runs inside `DisplaySystem` | move `SlotMachine`'s spin plan out of the display |
 | A jackpot | the phase clock is owned by `EffectsSystem` | own the `JackpotPhaseClock` in the sim |
 
-The golden tapes today: vanilla-rally, free-cascade, multiball, playfield-machine and weeks-on-fire replay in Node; the
+The golden tapes today: vanilla-rally, free-cascade, multiball, playfield-machine, weeks-on-fire and weeks-on-fire-magnet replay in Node; the
 three adventure tapes and magspin-capture are Chromium-only. The vanilla table arms every feeder, so a
 plain vanilla run is one of the unsupported ones; a machine's playfield can omit the nano loom and the
 prism core (docs/MACHINES.md). The run's scoring is its rules program (#556,

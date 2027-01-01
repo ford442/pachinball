@@ -54,17 +54,17 @@
       "counters": {
         "weeks": {
           "initial": 0
+        },
+        "streak": {
+          "initial": 1
         }
       },
       "timers": {
         "stoke": {
           "ticks": 900
-        }
-      },
-      "modes": {
-        "onFire": {
-          "ticks": 900,
-          "multiplier": 2
+        },
+        "cooling": {
+          "ticks": 3600
         }
       },
       "handlers": [
@@ -264,12 +264,21 @@
               }
             },
             {
-              "startMode": "onFire"
+              "magnetPulse": {
+                "magnet": "forge",
+                "ticks": 3600
+              }
+            },
+            {
+              "startTimer": "cooling"
+            },
+            {
+              "light": "forge"
             },
             {
               "cue": {
                 "message": {
-                  "text": "ON FIRE! 2X SCORING",
+                  "text": "THE FORGE IS LIT: FEED IT A BALL",
                   "ms": 2500
                 }
               }
@@ -277,7 +286,7 @@
             {
               "cue": {
                 "lighting": {
-                  "mode": "fever",
+                  "mode": "reach",
                   "seconds": 0
                 }
               }
@@ -320,8 +329,203 @@
           ]
         },
         {
-          "on": "modeEnd",
-          "id": "onFire",
+          "on": "magnetCapture",
+          "id": "forge",
+          "if": [
+            {
+              "lt": [
+                "counter.streak",
+                4
+              ]
+            }
+          ],
+          "do": [
+            {
+              "add": {
+                "counter": "streak",
+                "value": 1
+              }
+            }
+          ]
+        },
+        {
+          "on": "magnetCapture",
+          "id": "forge",
+          "do": [
+            {
+              "magnetOff": "forge"
+            },
+            {
+              "stopTimer": "cooling"
+            },
+            {
+              "resetBank": "fire"
+            },
+            {
+              "unlight": "f"
+            },
+            {
+              "unlight": "i"
+            },
+            {
+              "unlight": "r"
+            },
+            {
+              "unlight": "e"
+            },
+            {
+              "unlight": "forge"
+            },
+            {
+              "multiplier": "counter.streak"
+            },
+            {
+              "award": {
+                "points": 500,
+                "source": "forge-throw"
+              }
+            },
+            {
+              "cue": {
+                "beep": 1320
+              }
+            },
+            {
+              "cue": {
+                "haptic": "jackpot"
+              }
+            }
+          ]
+        },
+        {
+          "on": "magnetCapture",
+          "id": "forge",
+          "if": [
+            {
+              "eq": [
+                "counter.streak",
+                2
+              ]
+            }
+          ],
+          "do": [
+            {
+              "light": "x2"
+            },
+            {
+              "kickback": {
+                "impulse": [
+                  -9,
+                  0,
+                  -10.5
+                ]
+              }
+            },
+            {
+              "cue": {
+                "message": {
+                  "text": "ON FIRE: 2X UNTIL THE BALL DRAINS",
+                  "ms": 2500
+                }
+              }
+            }
+          ]
+        },
+        {
+          "on": "magnetCapture",
+          "id": "forge",
+          "if": [
+            {
+              "eq": [
+                "counter.streak",
+                3
+              ]
+            }
+          ],
+          "do": [
+            {
+              "light": "x3"
+            },
+            {
+              "kickback": {
+                "impulse": [
+                  9,
+                  0,
+                  -10.5
+                ]
+              }
+            },
+            {
+              "cue": {
+                "message": {
+                  "text": "ON FIRE: 3X",
+                  "ms": 2500
+                }
+              }
+            }
+          ]
+        },
+        {
+          "on": "magnetCapture",
+          "id": "forge",
+          "if": [
+            {
+              "eq": [
+                "counter.streak",
+                4
+              ]
+            }
+          ],
+          "do": [
+            {
+              "light": "x4"
+            },
+            {
+              "kickback": {
+                "impulse": [
+                  -9,
+                  0,
+                  -10.5
+                ]
+              }
+            },
+            {
+              "cue": {
+                "message": {
+                  "text": "ON FIRE: 4X",
+                  "ms": 2500
+                }
+              }
+            }
+          ]
+        },
+        {
+          "on": "magnetCapture",
+          "id": "forge",
+          "if": [
+            {
+              "display": "idle"
+            }
+          ],
+          "do": [
+            {
+              "cue": {
+                "lighting": {
+                  "mode": "normal",
+                  "seconds": 0
+                }
+              }
+            },
+            {
+              "cue": {
+                "atmosphere": "IDLE"
+              }
+            }
+          ]
+        },
+        {
+          "on": "timer",
+          "id": "cooling",
           "do": [
             {
               "resetBank": "fire"
@@ -337,12 +541,23 @@
             },
             {
               "unlight": "e"
+            },
+            {
+              "unlight": "forge"
+            },
+            {
+              "cue": {
+                "message": {
+                  "text": "THE FORGE WENT COLD",
+                  "ms": 2000
+                }
+              }
             }
           ]
         },
         {
-          "on": "modeEnd",
-          "id": "onFire",
+          "on": "timer",
+          "id": "cooling",
           "if": [
             {
               "display": "idle"
@@ -372,14 +587,26 @@
                 "event.primary",
                 1
               ]
-            },
-            {
-              "mode": "onFire"
             }
           ],
           "do": [
             {
-              "endMode": "onFire"
+              "set": {
+                "counter": "streak",
+                "value": 1
+              }
+            },
+            {
+              "multiplier": 1
+            },
+            {
+              "unlight": "x2"
+            },
+            {
+              "unlight": "x3"
+            },
+            {
+              "unlight": "x4"
             }
           ]
         },
@@ -717,11 +944,11 @@
         "kind": "wall",
         "from": {
           "x": -9.9,
-          "z": 5
+          "z": 7
         },
         "to": {
-          "x": -7.2,
-          "z": 2.6
+          "x": -4.6,
+          "z": 3.6
         },
         "color": "#ff5a1f"
       },
@@ -729,11 +956,11 @@
         "kind": "wall",
         "from": {
           "x": 8.4,
-          "z": 5
+          "z": 7
         },
         "to": {
-          "x": 7.2,
-          "z": 2.6
+          "x": 4.6,
+          "z": 3.6
         },
         "color": "#ff5a1f"
       },
@@ -820,6 +1047,14 @@
         "id": "emberR",
         "bank": "embers",
         "color": "#ffc400"
+      },
+      {
+        "kind": "magnet",
+        "x": 0,
+        "z": 2.5,
+        "id": "forge",
+        "color": "#ff7a00",
+        "radius": 3
       }
     ]
   },
@@ -852,6 +1087,30 @@
       "x": 0,
       "z": -4,
       "radius": 0.6,
+      "color": "#ffc400"
+    },
+    "forge": {
+      "x": 0,
+      "z": 2.5,
+      "radius": 0.5,
+      "color": "#ff7a00"
+    },
+    "x2": {
+      "x": -1.5,
+      "z": -2.4,
+      "radius": 0.4,
+      "color": "#ffc400"
+    },
+    "x3": {
+      "x": 0,
+      "z": -2.4,
+      "radius": 0.4,
+      "color": "#ffc400"
+    },
+    "x4": {
+      "x": 1.5,
+      "z": -2.4,
+      "radius": 0.4,
       "color": "#ffc400"
     }
   },
