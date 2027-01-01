@@ -39,7 +39,7 @@ export class DailyCascadeState {
   private layout: TableLayout | null = null
   /** True after a mutator layout was applied; vanilla start must rebuild once. */
   private mutatorApplied = false
-  /** The player's own selection while a replay borrows the state (`beginReplay`). */
+  /** The player's own selection while a replay or a party match borrows the state (`beginReplay`). */
   private saved: SavedSelection | null = null
   /** The weekly machine built for the current game, whichever way it was selected (mode, share link, replay). */
   private weekly: { seed: number; layout: TableLayout } | null = null
@@ -191,7 +191,7 @@ export class DailyCascadeState {
   /**
    * Play a replay on the cascade table it was recorded on, whatever the
    * player has selected (null: the vanilla table). `endReplay` puts the
-   * player's selection back.
+   * player's selection back. A party match pins its table the same way.
    */
   beginReplay(cascade: ReplayCascade | null): void {
     this.saved ??= { mode: this.mode, seed: this.seed, seedId: this.seedId, layout: this.layout }
