@@ -51,8 +51,10 @@
     padding: 0 10px;
     border-top: 1px solid rgba(0, 217, 255, 0.25);
   }
-  /* Each flipper takes its whole side of the strip. */
+  /* Each flipper takes its whole side of the strip. The margin is the global button's, which would
+     push it off centre and against the screen edge. */
   .flipper-btn {
+    margin: 0;
     flex: 1;
     width: auto;
     height: 96px;

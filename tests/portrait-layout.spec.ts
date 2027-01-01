@@ -94,7 +94,8 @@ test.describe('Portrait phone layout', () => {
         for (const selector of BUTTONS) {
           const button = (await page.locator(selector).boundingBox())!
           const box = { left: button.x, top: button.y, right: button.x + button.width, bottom: button.y + button.height }
-          expect(box.bottom, `${cabinet}: ${selector} on screen`).toBeLessThanOrEqual(HEIGHT)
+          // Clear of the edge, where a phone takes the swipe and the button's 8px depth is drawn.
+          expect(box.bottom, `${cabinet}: ${selector} on screen`).toBeLessThanOrEqual(HEIGHT - 8)
           expect(overlaps(box, flipper), `${cabinet}: ${selector} over a flipper`).toBe(false)
         }
       }
