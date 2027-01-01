@@ -106,6 +106,12 @@ export class GhostRace {
     this.startStep = simClockSteps()
   }
 
+  /** No race in this game: the ghosts wait for the next `begin`. */
+  stop(): void {
+    this.startStep = null
+    for (const lane of this.lanes) lane.renderer.hide()
+  }
+
   /** Once per render frame. */
   update(): void {
     if (this.startStep === null) return

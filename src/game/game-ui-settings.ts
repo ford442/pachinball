@@ -96,7 +96,9 @@ export function showPauseMenu(
   })
 
   panel.querySelector('[data-action="resume"]')?.addEventListener('click', handlers.onResume)
-  panel.querySelector('[data-action="restart"]')?.addEventListener('click', handlers.onRestart)
+  const restart = panel.querySelector('[data-action="restart"]')
+  if (restart && handlers.restartLabel) restart.textContent = handlers.restartLabel
+  restart?.addEventListener('click', handlers.onRestart)
 
   panel.querySelector('input[type="range"]')?.addEventListener('input', () => handlers.onSettingsChange(next()))
   panel.querySelectorAll('input[data-setting],select[data-setting]').forEach((el) => {

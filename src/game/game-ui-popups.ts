@@ -253,6 +253,13 @@ export function setStartButtonEnabled(enabled: boolean, error?: string): void {
   btn.style.cursor = enabled ? 'pointer' : 'not-allowed'
   btn.title = enabled ? '' : (error ?? 'Loading cabinet…')
   if (error) btn.textContent = 'Load failed'
+  // A party match starts games too: its button is live when Start is.
+  const party = document.querySelector<HTMLButtonElement>('#start-screen [data-open-party]')
+  if (party) {
+    party.disabled = !enabled
+    party.style.opacity = btn.style.opacity
+    party.style.cursor = btn.style.cursor
+  }
   // The progress line under the menu: shown while booting, the failure text if it failed, gone once live.
   const progress = document.getElementById('boot-progress')
   if (progress) {

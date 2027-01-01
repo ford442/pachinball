@@ -41,6 +41,8 @@ export interface LiveUIHost {
     getBallMeshesByType(type: BallType): Array<{ isVisible: boolean }>
   } | null
   readonly stateManager: { isPlaying(): boolean }
+  /** A party turn is other people's play: it is never broadcast. */
+  readonly party: { isActive(): boolean }
   readonly ghostBallRenderer: GhostBallRenderer | null
   readonly currentMapId?: string | null
   readonly score: number
@@ -102,7 +104,7 @@ export class LiveUI {
 
   constructor(private readonly host: LiveUIHost) {
     host.afterFixedStep = () => {
-      this.broadcast?.onStep()
+      if (!host.party.isActive()) this.broadcast?.onStep()
       this.spectator?.onStep()
     }
     this.observer = host.scene?.onBeforeRenderObservable.add(() => this.onFrame()) ?? null

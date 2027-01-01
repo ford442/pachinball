@@ -161,6 +161,12 @@ export class WasmOwner implements WasmContactBridge {
     this.idEpoch++
   }
 
+  /** Let go of both flippers: a party turn starts with nothing held by the last player. */
+  releaseFlippers(): void {
+    this.leftPressed = this.rightPressed = false
+    this.leftHoldTime = this.rightHoldTime = 0
+  }
+
   driveFlippers(frame: InputFrame | null, dt: number): void {
     if (frame) {
       if (frame.flipperLeft !== null) this.leftPressed = frame.flipperLeft

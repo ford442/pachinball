@@ -156,6 +156,8 @@ function makeHost(over: Record<string, unknown> = {}) {
     timers: { setTimeout: vi.fn() },
     signal: new AbortController().signal,
     machine: null,
+    // No party match: every start is a single-player one.
+    party: { claimStart: () => null },
     // Optional collaborators startGame reaches through `?.`: absent here.
     uiManager: null,
     ballManager: null,
@@ -218,6 +220,32 @@ describe('startGame order', () => {
     await new GameLifecycle(host).startGame()
     expect(calls[0]!.machine).toEqual({ kind: 'vanilla' })
     expect(recorderStart.mock.calls[0]![0]).not.toHaveProperty('machine')
+  })
+
+  it('plays a party turn on the match’s seed and table, whatever link or start mode the page has', async () => {
+    getChallengeSystem().setActiveChallenge({ seed: 20261029, targetScore: 1000, mapId: 'neon-helix' })
+    const match = { seed: 42, table: { kind: 'vanilla' } }
+    const enterCampaignStage = vi.fn()
+    const begin = vi.fn()
+    const { host, calls, recorderStart } = makeHost({
+      party: { claimStart: () => match },
+      campaignStartSelected: true,
+      enterCampaignStage,
+      ghostRace: { begin },
+    })
+    await new GameLifecycle(host).startGame()
+
+    expect(calls).toEqual([{ machine: { kind: 'vanilla' }, sessionSeed: 42 }])
+    expect(recorderStart).toHaveBeenCalledWith(expect.objectContaining({ seed: 42 }))
+    expect(enterCampaignStage).not.toHaveBeenCalled()
+    expect(begin).not.toHaveBeenCalled()
+  })
+
+  it('starts nothing when a party match refuses the start', async () => {
+    const { host, calls, recorderStart } = makeHost({ party: { claimStart: () => 'refused' } })
+    await new GameLifecycle(host).startGame()
+    expect(calls).toEqual([])
+    expect(recorderStart).not.toHaveBeenCalled()
   })
 
   it('a spectator of a weekly tape rebuilds the recorder’s descriptor from the tape’s seed', async () => {

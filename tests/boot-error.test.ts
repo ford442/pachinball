@@ -85,6 +85,15 @@ describe('describeProgress', () => {
 })
 
 describe('boot failure banner (#449)', () => {
+  it('keeps "Party match" disabled exactly as long as Start', () => {
+    const party = document.querySelector<HTMLButtonElement>('#start-screen [data-open-party]')!
+    expect(party.disabled).toBe(true)
+    setStartButtonEnabled(true)
+    expect(party.disabled).toBe(false)
+    setStartButtonEnabled(false, 'no physics')
+    expect(party.disabled).toBe(true)
+  })
+
   it('ships hidden, with Start disabled and a ?renderer=webgl2 link', () => {
     expect(banner().hidden).toBe(true)
     expect(startBtn().disabled).toBe(true)

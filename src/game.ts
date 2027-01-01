@@ -43,6 +43,7 @@ import { engineDrawCallCount } from './engine/create-engine'
 import type { MachineDescriptor } from './schemas/machine'
 import { MachineMenu } from './machine/machine-menu'
 import { ControlsMenu } from './controls/controls-menu'
+import { PartyMenu, type PartyContext } from './party/party-menu'
 import { runPlayfieldOf } from './table/playfield'
 import { resolveGameScreens } from './game/game-screens'
 import { profileStore } from './profile/profile-store'
@@ -78,6 +79,8 @@ export class Game
   readonly machineMenu: MachineMenu
   /** The controls screen's buttons, the key hints and gamepad menu navigation (#659). */
   readonly controlsMenu: ControlsMenu
+  /** Local party matches: pass the device around (`src/party/`). */
+  readonly party: PartyMenu
 
   constructor(engine: Engine | WebGPUEngine, physics: PhysicsSystem = new PhysicsSystem(), options: GameOptions = {}) {
     super(engine)
@@ -103,6 +106,33 @@ export class Game
       isOtherDialogOpen: () => this.machineMenu.isOpen(),
       onError: (message) => this.uiManager?.showMessage(message, 3000),
     })
+    this.party = new PartyMenu(this.partyContext())
+  }
+
+  private partyContext(): PartyContext {
+    return {
+      signal: this.signal,
+      frames: this.frameScheduler,
+      machine: this.machine,
+      isCampaignSelected: () => this.campaignStartSelected,
+      isReplaying: () => this.replayRunner.isPlaying(),
+      isPlaying: () => this.stateManager?.isPlaying() ?? false,
+      score: () => this.score,
+      startGame: async () => { await this.lifecycle?.startGame() },
+      returnToMenu: () => {
+        // Left from the pause menu: resume first, so the audio context runs again.
+        if (this.stateManager.isPaused()) this.lifecycle?.togglePause()
+        this.setGameState(GameState.MENU)
+      },
+      stopRecording: (score) => this.replayRecorder.stop(score) ?? this.replayRecorder.getLastPayload(),
+      prepareSharedStart: (start) => this.physicsController?.prepareSharedStart(start),
+      stopGhost: () => this.ghostRace?.stop(),
+      announce: (text) => this.display?.setCallout(text),
+      showBackbox: () => this.cameraController?.setMachineView(true),
+      burst: (rarity, durationMs) => this.cabinetLighting?.triggerRewardBurst(rarity, durationMs),
+      prefersCalm: () => this.accessibility.reducedMotion || this.accessibility.photosensitiveMode === true,
+      onError: (message) => this.uiManager?.showMessage(message, 3000),
+    }
   }
 
   /** What a physics / sim fault does to the run (#503 A3). */
@@ -219,6 +249,7 @@ export class Game
 
       this.machineMenu.bind()
       this.controlsMenu.bind()
+      this.party.bind()
       this.bestScore = profileStore.getBest(this.machineMenu.bestKey)
 
       const settings = SettingsManager.load()
@@ -305,6 +336,10 @@ export class Game
       // Provide scene reference so the per-frame plunger animation can find meshes by name
       // The rod's charge glow is presentation: the cyan emissive at the given intensity.
       this.inputActions?.setScene(scene, (mat, level) => mat.emissiveColor?.copyFrom(emissive(PALETTE.CYAN, level)))
+      // Keys and buttons that change the table or the run: off while a party match is on.
+      const solo = <A extends unknown[]>(run: (...args: A) => void) => (...args: A): void => {
+        if (!this.party.isActive()) run(...args)
+      }
       this.inputManager = new GameInputManager(scene, this.physics, {
         onFlipperLeft: (pressed) => this.inputActions?.handleFlipperLeft(pressed),
         onFlipperRight: (pressed) => this.inputActions?.handleFlipperRight(pressed),
@@ -323,36 +358,36 @@ export class Game
         },
         onNudge: (direction) => this.physicsController?.applyNudge(direction),
         onPause: () => this.lifecycle?.togglePause(),
-        onReset: () => runBallReset(this, () => this.resetBall()),
+        onReset: solo(() => runBallReset(this, () => this.resetBall())),
         onStart: () => { if (!this.machineMenu.isOpen()) void this.lifecycle?.startGame() },
-        onMachines: () => { if (!this.machineMenu.isOpen()) void this.machineMenu.open() },
-        isSuspended: () => this.controlsMenu.isBlocking(),
-        onAdventureToggle: () => runMidRunSwitch(this, () => this.toggleAdventure()),
+        onMachines: solo(() => { if (!this.machineMenu.isOpen()) void this.machineMenu.open() }),
+        isSuspended: () => this.controlsMenu.isBlocking() || this.party.isOpen(),
+        onAdventureToggle: solo(() => runMidRunSwitch(this, () => this.toggleAdventure())),
         onTrackNext: () => this.cycleTrackCheat(1),
         onTrackPrev: () => this.cycleTrackCheat(-1),
-        onJackpotTrigger: () => runDevCheat(this, () => this.lifecycle?.triggerJackpot()),
+        onJackpotTrigger: solo(() => runDevCheat(this, () => this.lifecycle?.triggerJackpot())),
         onDebugHUD: () => {
           if (!this.isDebugHUDKeyboardEnabled()) return
           this.debugHUD?.toggle()
         },
-        onForceSlotSpin: () => runDevCheat(this, () => this.slotAdventure?.forceSlotSpin()),
-        onMapSwitch: (index) => {
+        onForceSlotSpin: solo(() => runDevCheat(this, () => this.slotAdventure?.forceSlotSpin())),
+        onMapSwitch: solo((index: number) => {
           const mapId = this.mapManager?.getMapSystem().getMapIds()[index]
           if (mapId !== undefined) {
             this.mapManager?.switchTableMap(mapId)
           }
-        },
-        onMapCycle: () => this.mapManager?.cycleTableMap(),
-        onCabinetCycle: () => { void this.cabinetManager?.cycleCabinetPreset() },
+        }),
+        onMapCycle: solo(() => this.mapManager?.cycleTableMap()),
+        onCabinetCycle: solo(() => { void this.cabinetManager?.cycleCabinetPreset() }),
         onCameraToggle: () => { this.isCameraFollowMode = !this.isCameraFollowMode },
         onLevelSelectToggle: () => { void this.toggleCampaignMap() },
-        onLeaderboardToggle: () => {
+        onLeaderboardToggle: solo(() => {
           void this.overlays.ensure().then(() => {
             if (!this.signal.aborted) this.overlays.leaderboard.toggle()
           })
-        },
-        onDynamicModeToggle: () => this.scenarioManager?.toggleDynamicMode(),
-        onScenarioCycle: () => this.scenarioManager?.cycleScenario(),
+        }),
+        onDynamicModeToggle: solo(() => this.scenarioManager?.toggleDynamicMode()),
+        onScenarioCycle: solo(() => this.scenarioManager?.cycleScenario()),
         onPerfMonitorToggle: () => this.togglePerformanceMonitor(),
         onFreeMapTestToggle: () => { void this.toggleFreeMapTestMode() },
         getState: () => this.stateManager.getState(),
